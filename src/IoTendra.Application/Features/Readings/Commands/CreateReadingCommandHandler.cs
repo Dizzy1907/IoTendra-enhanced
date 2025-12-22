@@ -10,17 +10,20 @@ namespace IoTendra.Application.Features.Readings.Commands
     public class CreateReadingCommandHandler : IRequestHandler<CreateReadingCommand, Guid>
     {
         private readonly IApplicationDbContext _context;
+        private readonly ISensorReadingRepository _sensorRepository;
         private readonly RuleEngineService _ruleEngine;
         private readonly INotificationService _notifier;
         private readonly IDeviceHealthRuleService _healthRuleService;
 
         public CreateReadingCommandHandler(
-            IApplicationDbContext context, 
+            IApplicationDbContext context,
+            ISensorReadingRepository sensorRepository,
             RuleEngineService ruleEngine, 
             INotificationService notifier,
             IDeviceHealthRuleService healthRuleService)
         {
             _context = context;
+            _sensorRepository = sensorRepository;
             _ruleEngine = ruleEngine;
             _notifier = notifier;
             _healthRuleService = healthRuleService;
@@ -28,7 +31,7 @@ namespace IoTendra.Application.Features.Readings.Commands
 
         public async Task<Guid> Handle(CreateReadingCommand request, CancellationToken cancellationToken)
         {
-            // 1. Cihazı Bul veya Oluştur
+            // 1. Cihazı Bul veya Oluştur (SQLite - reference data)
             var device = await _context.Devices
                 .FirstOrDefaultAsync(d => d.Name == request.DeviceName, cancellationToken);
 
@@ -42,13 +45,13 @@ namespace IoTendra.Application.Features.Readings.Commands
             }
             
             device.UpdateLastSeen();
-
-            // 2. Veriyi Kaydet
-            var reading = new SensorReading(device.Id, request.Value, request.Unit);
-            _context.SensorReadings.Add(reading);
             
-            // Veritabanına işle
+            // Save device changes to SQLite
             await _context.SaveChangesAsync(cancellationToken);
+
+            // 2. Sensör Verisini MongoDB'ye Kaydet (high-frequency data)
+            var reading = new SensorReading(device.Id, request.Value, request.Unit);
+            await _sensorRepository.InsertAsync(reading, cancellationToken);
 
             // 3. Yeni cihaz ise health check rules oluştur
             if (isNewDevice)

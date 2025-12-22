@@ -13,6 +13,8 @@ using Microsoft.IdentityModel.Tokens;
 using System.Text;
 using Serilog;
 using FluentValidation;
+using MongoDB.Driver;
+using IoTendra.Infrastructure.Persistence.Mongo;
 
 // Serilog Yapılandırması
 Log.Logger = new LoggerConfiguration()
@@ -45,13 +47,27 @@ builder.Services.AddCors(options =>
 
 // --- 1. Altyapı Servislerinin Kaydı ---
 
-// SQLite Veritabanı Bağlantısı
+// SQLite Veritabanı Bağlantısı (Reference Data: Device, User, AutomationRule)
 // Bağlantı dizesi appsettings.json dosyasından okunmalıdır.
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection") 
                       ?? "Data Source=IoTendra_Local.db";
 
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
     options.UseSqlite(connectionString));
+
+// --- MongoDB Configuration (High-Frequency Data: SensorReading, AuditLog) ---
+builder.Services.Configure<MongoDbSettings>(
+    builder.Configuration.GetSection(MongoDbSettings.SectionName));
+
+builder.Services.AddSingleton<IMongoClient>(sp =>
+{
+    var settings = builder.Configuration.GetSection(MongoDbSettings.SectionName).Get<MongoDbSettings>();
+    return new MongoClient(settings?.ConnectionString ?? "mongodb://localhost:27017");
+});
+
+// MongoDB Repositories for high-frequency data
+builder.Services.AddScoped<ISensorReadingRepository, MongoSensorReadingRepository>();
+builder.Services.AddScoped<IAuditLogRepository, MongoAuditLogRepository>();
 
 // MQTT Arka Plan Servisi (Hosted Service)
 // builder.Services.AddHostedService<MqttWorkerService>();

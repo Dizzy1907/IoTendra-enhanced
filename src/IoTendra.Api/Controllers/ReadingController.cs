@@ -1,7 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
 using MediatR;
 using IoTendra.Application.Features.Readings.Commands;
-using IoTendra.Infrastructure.Persistence;
+using IoTendra.Application.Common.Interfaces;
 using Microsoft.EntityFrameworkCore;
 
 namespace IoTendra.Api.Controllers
@@ -11,11 +11,16 @@ namespace IoTendra.Api.Controllers
     public class ReadingsController : ControllerBase
     {
         private readonly IMediator _mediator;
-        private readonly ApplicationDbContext _context;
+        private readonly ISensorReadingRepository _sensorRepository;
+        private readonly IApplicationDbContext _context;
 
-        public ReadingsController(IMediator mediator, ApplicationDbContext context)
+        public ReadingsController(
+            IMediator mediator, 
+            ISensorReadingRepository sensorRepository,
+            IApplicationDbContext context)
         {
             _mediator = mediator;
+            _sensorRepository = sensorRepository;
             _context = context;
         }
 
@@ -35,21 +40,20 @@ namespace IoTendra.Api.Controllers
         [HttpGet]
         public async Task<ActionResult> GetAll([FromQuery] int page = 1, [FromQuery] int size = 50)
         {
-            var readings = await _context.SensorReadings
-                .Include(r => r.Device)
-                .OrderByDescending(r => r.Timestamp)
-                .Skip((page - 1) * size)
-                .Take(size)
-                .Select(r => new {
-                    r.Id,
-                    r.Value,
-                    r.Unit,
-                    r.Timestamp,
-                    DeviceName = r.Device.Name
-                })
-                .ToListAsync();
+            var to = DateTime.UtcNow;
+            var from = DateTime.UtcNow.AddDays(-30); // Last 30 days
+            
+            var readings = await _sensorRepository.GetByTimeRangeAsync(from, to, size);
+            
+            var result = readings.Select(r => new {
+                r.Id,
+                r.Value,
+                r.Unit,
+                r.Timestamp,
+                DeviceId = r.DeviceId
+            }).Skip((page - 1) * size).Take(size);
 
-            return Ok(readings);
+            return Ok(result);
         }
 
         /// <summary>
@@ -58,21 +62,26 @@ namespace IoTendra.Api.Controllers
         [HttpGet("device/{deviceName}")]
         public async Task<ActionResult> GetByDevice(string deviceName, [FromQuery] int hours = 24)
         {
-            var since = DateTime.UtcNow.AddHours(-hours);
+            // Find device by name to get its ID
+            var device = await _context.Devices
+                .Where(d => d.Name == deviceName)
+                .FirstOrDefaultAsync();
             
-            var readings = await _context.SensorReadings
-                .Include(r => r.Device)
-                .Where(r => r.Device.Name == deviceName && r.Timestamp >= since)
-                .OrderByDescending(r => r.Timestamp)
-                .Select(r => new {
-                    r.Id,
-                    r.Value,
-                    r.Unit,
-                    r.Timestamp
-                })
-                .ToListAsync();
+            if (device == null)
+                return NotFound($"Device '{deviceName}' not found");
 
-            return Ok(readings);
+            var since = DateTime.UtcNow.AddHours(-hours);
+            var readings = await _sensorRepository.GetByDeviceAndTimeRangeAsync(
+                device.Id, since, DateTime.UtcNow, 1000);
+            
+            var result = readings.Select(r => new {
+                r.Id,
+                r.Value,
+                r.Unit,
+                r.Timestamp
+            });
+
+            return Ok(result);
         }
 
         /// <summary>
@@ -81,18 +90,23 @@ namespace IoTendra.Api.Controllers
         [HttpGet("latest")]
         public async Task<ActionResult> GetLatest()
         {
-            var latestReadings = await _context.SensorReadings
-                .Include(r => r.Device)
-                .GroupBy(r => r.Device.Name)
-                .Select(g => g.OrderByDescending(r => r.Timestamp).First())
-                .Select(r => new {
-                    r.Id,
-                    r.Value,
-                    r.Unit,
-                    r.Timestamp,
-                    DeviceName = r.Device.Name
-                })
-                .ToListAsync();
+            var devices = await _context.Devices.ToListAsync();
+            var latestReadings = new List<object>();
+            
+            foreach (var device in devices)
+            {
+                var reading = await _sensorRepository.GetLatestByDeviceAsync(device.Id);
+                if (reading != null)
+                {
+                    latestReadings.Add(new {
+                        reading.Id,
+                        reading.Value,
+                        reading.Unit,
+                        reading.Timestamp,
+                        DeviceName = device.Name
+                    });
+                }
+            }
 
             return Ok(latestReadings);
         }

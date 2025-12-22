@@ -10,15 +10,18 @@ namespace IoTendra.Application.Common.Services
     public class RuleEngineService
     {
         private readonly IApplicationDbContext _context;
+        private readonly ISensorReadingRepository _sensorRepository;
         private readonly ILogger<RuleEngineService> _logger;
         private readonly INotificationService _notifier;
 
         public RuleEngineService(
             IApplicationDbContext context,
+            ISensorReadingRepository sensorRepository,
             ILogger<RuleEngineService> logger,
             INotificationService notifier)
         {
             _context = context;
+            _sensorRepository = sensorRepository;
             _logger = logger;
             _notifier = notifier;
         }
@@ -67,10 +70,14 @@ namespace IoTendra.Application.Common.Services
 
         private async Task CheckAnomaliesAsync(string deviceName, double currentValue, CancellationToken cancellationToken)
         {
-            var lastReading = await _context.SensorReadings
-                .Where(r => r.DeviceId.ToString() == deviceName)
-                .OrderByDescending(r => r.Timestamp)
-                .FirstOrDefaultAsync(cancellationToken);
+            // Get device to find its ID
+            var device = await _context.Devices
+                .FirstOrDefaultAsync(d => d.Name == deviceName, cancellationToken);
+            
+            if (device == null) return;
+
+            // Get latest reading from MongoDB
+            var lastReading = await _sensorRepository.GetLatestByDeviceAsync(device.Id, cancellationToken);
 
             if (lastReading == null) return;
 

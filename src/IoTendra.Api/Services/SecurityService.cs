@@ -7,25 +7,24 @@ namespace IoTendra.Api.Services
     public class SecurityService
     {
         private readonly IApplicationDbContext _context;
+        private readonly IAuditLogRepository _auditRepository;
 
-        public SecurityService(IApplicationDbContext context)
+        public SecurityService(IApplicationDbContext context, IAuditLogRepository auditRepository)
         {
             _context = context;
+            _auditRepository = auditRepository;
         }
 
         public async Task LogActivityAsync(string username, string eventType, string? actor = null, string? details = null)
         {
             var log = new AuditLog(username, eventType, actor, details);
-            _context.AuditLogs.Add(log);
-            await _context.SaveChangesAsync(CancellationToken.None);
+            await _auditRepository.InsertAsync(log);
         }
 
         public async Task<List<AuditLog>> GetAuditLogsAsync(int count = 100)
         {
-            return await _context.AuditLogs
-                .OrderByDescending(l => l.Timestamp)
-                .Take(count)
-                .ToListAsync();
+            var logs = await _auditRepository.GetRecentAsync(count);
+            return logs.ToList();
         }
 
         public async Task<List<User>> GetUsersAsync()

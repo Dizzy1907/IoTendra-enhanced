@@ -13,10 +13,13 @@ git clone https://github.com/YOUR_USERNAME/IoTendra.git
 cd IoTendra
 ```
 
-### 2. Start MQTT Broker
+### 2. Start MongoDB & MQTT Broker
 ```bash
 docker-compose up -d
 ```
+This starts:
+- **MongoDB** on port 27017 (sensor data storage)
+- **Mosquitto MQTT** on port 1883 (IoT messaging)
 
 ### 3. Initialize Database & Run Backend
 ```bash
@@ -25,7 +28,9 @@ dotnet restore
 dotnet run
 ```
 
-**The database will be created automatically with all migrations applied!**
+**The databases will be created automatically:**
+- SQLite: `IoTendra_Local.db` (users, devices, rules)
+- MongoDB: `IoTendra` database (sensor readings, audit logs)
 
 ### 4. Run Frontend
 ```bash
@@ -36,10 +41,11 @@ npm start
 
 ## What Happens on First Run?
 
-1. ✅ Database file `IoTendra_Local.db` is created automatically
-2. ✅ All migrations are applied in order
-3. ✅ WAL mode is enabled for better performance
-4. ✅ Health check rules are seeded
+1. ✅ SQLite database file `IoTendra_Local.db` is created automatically
+2. ✅ MongoDB collections are created with proper indexes
+3. ✅ WAL mode is enabled for SQLite performance
+4. ✅ Default admin user is seeded (username: `admin`, password: `123456`)
+5. ✅ Health check rules are seeded
 
 ## Verify Setup
 
@@ -55,15 +61,42 @@ mosquitto_pub -h localhost -p 1883 -u admin -P 123456 \
   -m '{"deviceName": "test-sensor", "temperature": 25.5, "humidity": 60}'
 ```
 
+## Database Configuration
+
+### MongoDB (High-Frequency Data)
+In `appsettings.json`:
+```json
+{
+  "MongoDB": {
+    "ConnectionString": "mongodb://localhost:27017",
+    "DatabaseName": "IoTendra"
+  }
+}
+```
+
+### SQLite (Reference Data)
+```json
+{
+  "ConnectionStrings": {
+    "DefaultConnection": "Data Source=IoTendra_Local.db"
+  }
+}
+```
+
 ## Troubleshooting
 
-**Database not created?**
+**MongoDB not connecting?**
+- Verify Docker is running: `docker ps`
+- Check MongoDB logs: `docker logs mongodb`
+- Ensure port 27017 is available
+
+**SQLite database not created?**
 - Check logs in `logs/` folder
 - Ensure .NET 8 SDK is installed: `dotnet --version`
 
 **MQTT not connecting?**
 - Verify Docker is running: `docker ps`
-- Check MQTT broker: `docker logs iotendra-mosquitto`
+- Check MQTT broker: `docker logs mqtt_broker`
 
 **Frontend errors?**
 - Clear node_modules: `rm -rf node_modules && npm install`

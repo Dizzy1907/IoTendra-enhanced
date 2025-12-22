@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Authorization;
-using IoTendra.Infrastructure.Persistence;
+using IoTendra.Application.Common.Interfaces;
 using Microsoft.EntityFrameworkCore;
 
 namespace IoTendra.Api.Controllers
@@ -10,11 +10,13 @@ namespace IoTendra.Api.Controllers
     [Authorize]
     public class DevicesController : ControllerBase
     {
-        private readonly ApplicationDbContext _context;
+        private readonly IApplicationDbContext _context;
+        private readonly ISensorReadingRepository _sensorRepository;
 
-        public DevicesController(ApplicationDbContext context)
+        public DevicesController(IApplicationDbContext context, ISensorReadingRepository sensorRepository)
         {
             _context = context;
+            _sensorRepository = sensorRepository;
         }
 
         /// <summary>
@@ -23,19 +25,24 @@ namespace IoTendra.Api.Controllers
         [HttpGet]
         public async Task<ActionResult> GetAll()
         {
-            var devices = await _context.Devices
-                .Select(d => new {
+            var devices = await _context.Devices.ToListAsync();
+            
+            var result = new List<object>();
+            foreach (var d in devices)
+            {
+                var readingCount = await _sensorRepository.CountByDeviceAsync(d.Id);
+                result.Add(new {
                     d.Id,
                     d.Name,
                     d.Type,
                     d.MqttTopic,
                     d.IsActive,
                     d.LastSeen,
-                    ReadingCount = _context.SensorReadings.Count(r => r.DeviceId == d.Id)
-                })
-                .ToListAsync();
+                    ReadingCount = readingCount
+                });
+            }
 
-            return Ok(devices);
+            return Ok(result);
         }
 
         /// <summary>
@@ -46,20 +53,26 @@ namespace IoTendra.Api.Controllers
         {
             var activeDevices = await _context.Devices
                 .Where(d => d.IsActive)
-                .Select(d => new {
+                .ToListAsync();
+            
+            var result = new List<object>();
+            foreach (var d in activeDevices)
+            {
+                var lastReading = await _sensorRepository.GetLatestByDeviceAsync(d.Id);
+                result.Add(new {
                     d.Id,
                     d.Name,
                     d.Type,
                     d.LastSeen,
-                    LastReading = _context.SensorReadings
-                        .Where(r => r.DeviceId == d.Id)
-                        .OrderByDescending(r => r.Timestamp)
-                        .Select(r => new { r.Value, r.Unit, r.Timestamp })
-                        .FirstOrDefault()
-                })
-                .ToListAsync();
+                    LastReading = lastReading != null ? new { 
+                        lastReading.Value, 
+                        lastReading.Unit, 
+                        lastReading.Timestamp 
+                    } : null
+                });
+            }
 
-            return Ok(activeDevices);
+            return Ok(result);
         }
 
         /// <summary>
@@ -69,27 +82,26 @@ namespace IoTendra.Api.Controllers
         public async Task<ActionResult> GetById(Guid id)
         {
             var device = await _context.Devices
-                .Where(d => d.Id == id)
-                .Select(d => new {
-                    d.Id,
-                    d.Name,
-                    d.Type,
-                    d.MqttTopic,
-                    d.IsActive,
-                    d.LastSeen,
-                    RecentReadings = _context.SensorReadings
-                        .Where(r => r.DeviceId == d.Id)
-                        .OrderByDescending(r => r.Timestamp)
-                        .Take(10)
-                        .Select(r => new { r.Value, r.Unit, r.Timestamp })
-                        .ToList()
-                })
-                .FirstOrDefaultAsync();
+                .FirstOrDefaultAsync(d => d.Id == id);
 
             if (device == null)
                 return NotFound();
 
-            return Ok(device);
+            var recentReadings = await _sensorRepository.GetByDeviceAsync(id, 10);
+
+            return Ok(new {
+                device.Id,
+                device.Name,
+                device.Type,
+                device.MqttTopic,
+                device.IsActive,
+                device.LastSeen,
+                RecentReadings = recentReadings.Select(r => new { 
+                    r.Value, 
+                    r.Unit, 
+                    r.Timestamp 
+                }).ToList()
+            });
         }
     }
 }

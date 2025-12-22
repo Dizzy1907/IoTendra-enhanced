@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Authorization;
-using IoTendra.Infrastructure.Persistence;
+using IoTendra.Application.Common.Interfaces;
 using Microsoft.EntityFrameworkCore;
 
 namespace IoTendra.Api.Controllers
@@ -10,11 +10,13 @@ namespace IoTendra.Api.Controllers
     [Authorize]
     public class DashboardController : ControllerBase
     {
-        private readonly ApplicationDbContext _context;
+        private readonly IApplicationDbContext _context;
+        private readonly ISensorReadingRepository _sensorRepository;
 
-        public DashboardController(ApplicationDbContext context)
+        public DashboardController(IApplicationDbContext context, ISensorReadingRepository sensorRepository)
         {
             _context = context;
+            _sensorRepository = sensorRepository;
         }
 
         /// <summary>
@@ -25,21 +27,31 @@ namespace IoTendra.Api.Controllers
         {
             var totalDevices = await _context.Devices.CountAsync();
             var activeDevices = await _context.Devices.CountAsync(d => d.IsActive);
-            var totalReadings = await _context.SensorReadings.CountAsync();
-            var todayReadings = await _context.SensorReadings
-                .CountAsync(r => r.Timestamp.Date == DateTime.Today);
+            
+            // Get readings from MongoDB
+            var today = DateTime.UtcNow.Date;
+            var todayReadings = (await _sensorRepository.GetByTimeRangeAsync(today, DateTime.UtcNow, 10000))
+                .Count();
+            
+            var recentReadingsData = await _sensorRepository.GetByTimeRangeAsync(
+                DateTime.UtcNow.AddHours(-24), DateTime.UtcNow, 5);
+            
+            // Get device names for recent readings
+            var deviceIds = recentReadingsData.Select(r => r.DeviceId).Distinct().ToList();
+            var devices = await _context.Devices
+                .Where(d => deviceIds.Contains(d.Id))
+                .ToDictionaryAsync(d => d.Id, d => d.Name);
 
-            var recentReadings = await _context.SensorReadings
-                .Include(r => r.Device)
-                .OrderByDescending(r => r.Timestamp)
-                .Take(5)
-                .Select(r => new {
-                    DeviceName = r.Device.Name,
-                    r.Value,
-                    r.Unit,
-                    r.Timestamp
-                })
-                .ToListAsync();
+            var recentReadings = recentReadingsData.Select(r => new {
+                DeviceName = devices.GetValueOrDefault(r.DeviceId, "Unknown"),
+                r.Value,
+                r.Unit,
+                r.Timestamp
+            }).ToList();
+
+            // Estimate total readings (MongoDB doesn't support CountAsync easily without a filter)
+            var totalReadings = (await _sensorRepository.GetByTimeRangeAsync(
+                DateTime.UtcNow.AddDays(-365), DateTime.UtcNow, 100000)).Count();
 
             return Ok(new {
                 TotalDevices = totalDevices,
@@ -56,19 +68,24 @@ namespace IoTendra.Api.Controllers
         [HttpGet("device-status")]
         public async Task<ActionResult> GetDeviceStatus()
         {
-            var deviceStatus = await _context.Devices
-                .Select(d => new {
+            var devices = await _context.Devices.ToListAsync();
+            
+            var deviceStatus = new List<object>();
+            foreach (var d in devices)
+            {
+                var lastReading = await _sensorRepository.GetLatestByDeviceAsync(d.Id);
+                deviceStatus.Add(new {
                     d.Name,
                     d.IsActive,
                     d.LastSeen,
-                    LastReading = _context.SensorReadings
-                        .Where(r => r.DeviceId == d.Id)
-                        .OrderByDescending(r => r.Timestamp)
-                        .Select(r => new { r.Value, r.Unit, r.Timestamp })
-                        .FirstOrDefault(),
+                    LastReading = lastReading != null ? new { 
+                        lastReading.Value, 
+                        lastReading.Unit, 
+                        lastReading.Timestamp 
+                    } : null,
                     Status = d.LastSeen > DateTime.UtcNow.AddMinutes(-5) ? "Online" : "Offline"
-                })
-                .ToListAsync();
+                });
+            }
 
             return Ok(deviceStatus);
         }
@@ -76,22 +93,26 @@ namespace IoTendra.Api.Controllers
         [HttpGet("notifications")]
         public async Task<ActionResult> GetNotifications()
         {
-            // Get latest 10 sensor readings as "notifications"
-            var readings = await _context.SensorReadings
-                .Include(r => r.Device)
-                .OrderByDescending(r => r.Timestamp)
-                .Take(10)
-                .Select(r => new 
-                {
-                    Id = r.Id.ToString(),
-                    Title = r.Device.Name ?? "Unknown Device",
-                    Message = $"Value: {r.Value} {r.Unit}",
-                    Time = r.Timestamp,
-                    Type = "info" // Default type
-                })
-                .ToListAsync();
+            // Get latest 10 sensor readings as "notifications" from MongoDB
+            var readings = await _sensorRepository.GetByTimeRangeAsync(
+                DateTime.UtcNow.AddDays(-1), DateTime.UtcNow, 10);
+            
+            // Get device names
+            var deviceIds = readings.Select(r => r.DeviceId).Distinct().ToList();
+            var devices = await _context.Devices
+                .Where(d => deviceIds.Contains(d.Id))
+                .ToDictionaryAsync(d => d.Id, d => d.Name);
 
-            return Ok(readings);
+            var result = readings.Select(r => new 
+            {
+                Id = r.Id.ToString(),
+                Title = devices.GetValueOrDefault(r.DeviceId, "Unknown Device"),
+                Message = $"Value: {r.Value} {r.Unit}",
+                Time = r.Timestamp,
+                Type = "info" // Default type
+            }).ToList();
+
+            return Ok(result);
         }
 
         // --- SMART RECOMMENDATIONS ---
@@ -127,10 +148,10 @@ namespace IoTendra.Api.Controllers
 
     public class RecommendationModel
     {
-        public string Id { get; set; }
-        public string Icon { get; set; }
-        public string Title { get; set; }
-        public string Description { get; set; }
+        public string Id { get; set; } = string.Empty;
+        public string Icon { get; set; } = string.Empty;
+        public string Title { get; set; } = string.Empty;
+        public string Description { get; set; } = string.Empty;
         public bool IsActive { get; set; }
     }
 
