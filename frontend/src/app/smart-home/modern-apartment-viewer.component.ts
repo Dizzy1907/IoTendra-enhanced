@@ -14,10 +14,12 @@ import { CommonModule } from '@angular/common';
       display: block;
       width: 100%;
       height: 100%;
+      min-height: 100vh;
     }
     .renderer-container {
       width: 100%;
       height: 100%;
+      min-height: 100vh;
       overflow: hidden;
       outline: none; /* remove focus outline */
     }
@@ -92,7 +94,7 @@ export class ModernApartmentViewerComponent implements AfterViewInit, OnDestroy 
         this.scene.background = new THREE.Color(0x1a1a1a);
 
         this.camera = new THREE.PerspectiveCamera(75, width / height, 0.1, 1000);
-        this.camera.position.set(0, 1.6, 5); // Eye level
+        this.camera.position.set(0, 1.6, 0); // Eye level at origin
 
         this.renderer = new THREE.WebGLRenderer({ antialias: true });
         this.renderer.setSize(width, height);
@@ -101,7 +103,8 @@ export class ModernApartmentViewerComponent implements AfterViewInit, OnDestroy 
 
         this.controls = new OrbitControls(this.camera, this.renderer.domElement);
         this.controls.enableDamping = true;
-        this.controls.target.set(0, 1.6, 0);
+        this.controls.target.set(0, 1.6, 5); // Look forward
+        this.controls.update();
 
         // Lights
         const ambientLight = new THREE.AmbientLight(0xffffff, 1.0);

@@ -3,7 +3,6 @@ body {
   height: 100%;
 }
 
-
 @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;700&display=swap');
 
 :root {
@@ -46,11 +45,6 @@ body {
   /* Bright Rose */
   --bord: rgba(148, 163, 184, 0.2);
   /* Cool Gray Border */
-}
-
-html,
-body {
-  height: 100%;
 }
 
 body {

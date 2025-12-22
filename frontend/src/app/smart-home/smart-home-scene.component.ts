@@ -57,16 +57,87 @@ type WalkButtonDirection =
       <!-- Kontrol bilgisi -->
       <div class="controls-hint">
         <span *ngIf="viewMode === 'exterior'">
-          3D Ev Görünümü · Mouse: Orbit · Scroll: Zoom
-        </span>
+          3D Ev Görünümü · Mouse: Orbit · Scroll: Zoom        </span>
         <span *ngIf="viewMode === 'interiorTop'">
           Modern Daire · Kuş Bakışı · Mouse: Pan/Zoom · V: Dış görünüm
         </span>
         <span *ngIf="viewMode === 'interiorWalk'">
-          Modern Daire İçi · WASD: Hareket · Çif Tıkla: İlerle · Mouse (basılı tut): Bakış · V: Kuş
-          bakışı
+          Modern Daire İçi · WASD: Hareket · Çif Tıkla: İlerle · Mouse (basılı tut): Bakış · V: Kuş          bakışı
         </span>
       </div>
+
+
+      <!-- Walk modu için ekranda yön tuşları -->
+      <div class="walk-overlay" *ngIf="viewMode === 'interiorWalk'">
+        <div class="walk-pad">
+          <button
+            class="walk-btn up"
+            (mousedown)="walkButtonDown('forward')"
+            (mouseup)="walkButtonUp('forward')"
+            (mouseleave)="walkButtonUp('forward')"
+            (touchstart)="walkButtonDown('forward')"
+            (touchend)="walkButtonUp('forward')"
+          >
+            ↑
+          </button>
+          <div class="walk-middle-row">
+            <button
+              class="walk-btn left"
+              (mousedown)="walkButtonDown('left')"
+              (mouseup)="walkButtonUp('left')"
+              (mouseleave)="walkButtonUp('left')"
+              (touchstart)="walkButtonDown('left')"
+              (touchend)="walkButtonUp('left')"
+            >
+              ←
+            </button>
+            <button
+              class="walk-btn down"
+              (mousedown)="walkButtonDown('back')"
+              (mouseup)="walkButtonUp('back')"
+              (mouseleave)="walkButtonUp('back')"
+              (touchstart)="walkButtonDown('back')"
+              (touchend)="walkButtonUp('back')"
+            >
+              ↓
+            </button>
+            <button
+              class="walk-btn right"
+              (mousedown)="walkButtonDown('right')"
+              (mouseup)="walkButtonUp('right')"
+              (mouseleave)="walkButtonUp('right')"
+              (touchstart)="walkButtonDown('right')"
+              (touchend)="walkButtonUp('right')"
+            >
+              →
+            </button>
+          </div>
+        </div>
+
+        <div class="turn-pad">
+          <button
+            class="walk-btn turn-left"
+            (mousedown)="walkButtonDown('turnLeft')"
+            (mouseup)="walkButtonUp('turnLeft')"
+            (mouseleave)="walkButtonUp('turnLeft')"
+            (touchstart)="walkButtonDown('turnLeft')"
+            (touchend)="walkButtonUp('turnLeft')"
+          >
+            ↺
+          </button>
+          <button
+            class="walk-btn turn-right"
+            (mousedown)="walkButtonDown('turnRight')"
+            (mouseup)="walkButtonUp('turnRight')"
+            (mouseleave)="walkButtonUp('turnRight')"
+            (touchstart)="walkButtonDown('turnRight')"
+            (touchend)="walkButtonUp('turnRight')"
+          >
+            ↻
+          </button>
+        </div>
+      </div>
+
 
       <!-- Sensör tooltip -->
       <div
@@ -155,8 +226,7 @@ type WalkButtonDirection =
         pointer-events: auto;
       }
 
-      /* TOOLTIP */
-      .sensor-tooltip {
+      /* TOOLTIP */      .sensor-tooltip {
         position: absolute;
         transform: translate(-50%, -120%);
         background: rgba(255, 255, 255, 0.95);
@@ -228,8 +298,7 @@ type WalkButtonDirection =
         to {
           opacity: 1;
           transform: translateY(0) translateX(-50%);
-        }
-      }
+        }      }
     `,
   ],
 })
@@ -243,7 +312,6 @@ export class SmartHomeSceneComponent
   @Input() interiorModelUrl = 'assets/models/modern_apartment.glb';
 
   viewMode: ViewMode = 'exterior';
-
   private renderer!: THREE.WebGLRenderer;
   private scene!: THREE.Scene;
   private camera!: THREE.PerspectiveCamera;
@@ -265,6 +333,14 @@ export class SmartHomeSceneComponent
 
   // Walk controls
   private keys = { w: false, a: false, s: false, d: false };
+  private walkButtonState = {
+    forward: false,
+    back: false,
+    left: false,
+    right: false,
+    turnLeft: false,
+    turnRight: false
+  };
   private walkYaw = 0;
   private walkPitch = 0;
   currentRoomLabel: string | null = null;
@@ -287,8 +363,7 @@ export class SmartHomeSceneComponent
   rooms: Room[] = [
     {
       name: 'SALON',
-      bounds: { minX: -5, maxX: 3, minZ: -3, maxZ: 3 },
-      center: { x: -1, z: 0 },
+      bounds: { minX: -5, maxX: 3, minZ: -3, maxZ: 3 },      center: { x: -1, z: 0 },
     },
     {
       name: 'MUTFAK',
@@ -442,7 +517,6 @@ export class SmartHomeSceneComponent
         return mesh;
       },
     };
-
   constructor(private sensorState: SensorStateService) {
     // Alias common sensor types
     this.sensorObjectRegistry['LEAK'] = this.sensorObjectRegistry['WATER_LEAK'];
@@ -515,54 +589,7 @@ export class SmartHomeSceneComponent
       window.removeEventListener('keyup', this.onKeyUp);
       window.removeEventListener('click', this.onClick);
       window.removeEventListener('dblclick', this.onDoubleClick);
-      window.removeEventListener('mousemove', this.onMouseMove);
-      window.removeEventListener('wheel', this.onWheel);
     }
-  }
-
-  // ------------- THREE KURULUM -------------
-
-  private initThree(): void {
-    const canvas = this.rendererCanvas.nativeElement;
-
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-    this.renderer.setPixelRatio(devicePixelRatio);
-    this.renderer.setSize(canvas.clientWidth, canvas.clientHeight);
-
-    this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0x87ceeb);
-
-    const aspect = canvas.clientWidth / canvas.clientHeight;
-    this.camera = new THREE.PerspectiveCamera(58, aspect, 0.1, 300);
-
-    this.camera.position.set(24, 20, 24);
-    this.camera.lookAt(this.orbitTarget);
-
-    const hemi = new THREE.HemisphereLight(0xffffff, 0x87ceeb, 1.2);
-    this.scene.add(hemi);
-
-    const dir = new THREE.DirectionalLight(0xffffff, 1.5);
-    dir.position.set(20, 40, 10);
-    dir.castShadow = true;
-    this.scene.add(dir);
-
-    this.scene.add(this.exteriorGroup);
-    this.scene.add(this.interiorGroup);
-
-    this.buildExterior();
-    this.buildInterior();
-  }
-
-  private setupEventListeners(): void {
-    if (typeof window === 'undefined') return;
-
-    window.addEventListener('resize', this.onResize);
-    window.addEventListener('keydown', this.onKeyDown);
-    window.addEventListener('keyup', this.onKeyUp);
-    window.addEventListener('click', this.onClick);
-    window.addEventListener('dblclick', this.onDoubleClick);
-    window.addEventListener('mousemove', this.onMouseMove);
-    window.addEventListener('wheel', this.onWheel);
   }
 
   // ------------- 3D MODEL LOADING -------------
@@ -578,17 +605,18 @@ export class SmartHomeSceneComponent
       SMOKE: 'Global Warming.png',
       CO2: 'Global Warming.png',
       SMOKE_CO2: 'Global Warming.png',
-      CURTAIN: 'blinds.png',
+      CURTAIN: 'blinds.png'
     };
 
-    Object.entries(sensorIconMap).forEach(([key, filename]) => {
+    Object.keys(sensorIconMap).forEach((key) => {
+      const filename = sensorIconMap[key as keyof typeof sensorIconMap];
       textureLoader.load(
         `assets/models/${filename}`,
         (texture) => {
           this.sensorTextures[key] = texture;
         },
         undefined,
-        (error) => console.warn(`Failed to load texture ${filename}:`, error)
+        (err) => console.warn(`Failed to load sensor texture: ${filename}`, err)
       );
     });
   }
@@ -596,28 +624,29 @@ export class SmartHomeSceneComponent
   private loadModels(): void {
     const loader = new GLTFLoader();
 
-    // Exterior
+    // Load exterior model
     loader.load(
       this.exteriorModelUrl,
       (gltf) => {
-        if (this.exteriorModel) this.exteriorGroup.remove(this.exteriorModel);
+        if (this.exteriorModel) {
+          this.exteriorGroup.remove(this.exteriorModel);
+        }
         this.exteriorModel = gltf.scene;
-        this.exteriorModel.scale.set(1.5, 1.5, 1.5);
+        this.exteriorModel.scale.set(1, 1, 1);
+        this.exteriorModel.position.set(0, 0, 0);
         this.exteriorGroup.add(this.exteriorModel);
       },
       undefined,
-      (error) => {
-        console.error('Error loading exterior model:', error);
-        console.error('Attempted to load:', this.exteriorModelUrl);
-      }
+      (err) => console.error('Error loading exterior model:', err)
     );
 
-    // Interior
+    // Load interior model (modern apartment)
     loader.load(
       this.interiorModelUrl,
       (gltf) => {
-        if (this.modernApartmentModel)
+        if (this.modernApartmentModel) {
           this.interiorGroup.remove(this.modernApartmentModel);
+        }
         this.modernApartmentModel = gltf.scene;
         this.modernApartmentModel.scale.set(1, 1, 1);
         this.modernApartmentModel.position.set(0, 0, 0);
@@ -699,22 +728,16 @@ export class SmartHomeSceneComponent
           if (m.userData['type'] === 'curtain') this.linkCurtainToLights(m);
         });
 
-        // Center Model Logic (Optional - Reference code did it but we manually positioned interior group? check)
-        // Reference code centered it. Here we trust 0,0,0 or existing logic.
-        // Let's keep 0,0,0 for now as previously set.
+        // Center model
+        const box = new THREE.Box3().setFromObject(this.modernApartmentModel);
+        const center = box.getCenter(new THREE.Vector3());
+        this.modernApartmentModel.position.sub(center);
 
-        // Eğer şu an iç view’deysek direkt ekle
-        if (this.viewMode === 'interiorTop' || this.viewMode === 'interiorWalk') {
-          if (!this.interiorGroup.children.includes(this.modernApartmentModel)) {
-            this.interiorGroup.add(this.modernApartmentModel);
-          }
-        }
+        // Add to interior group
+        this.interiorGroup.add(this.modernApartmentModel);
       },
       undefined,
-      (error) => {
-        console.error('Error loading modern apartment model:', error);
-        console.error('Attempted to load:', this.interiorModelUrl);
-      }
+      (err) => console.error('Error loading interior model:', err)
     );
   }
 
@@ -748,16 +771,16 @@ export class SmartHomeSceneComponent
       new THREE.MeshBasicMaterial({
         color: 0xf0f8ff,
         transparent: true,
-        opacity: 0.8,
+        opacity: 0.3,
         side: THREE.DoubleSide,
       })
     );
     groundPlane.rotation.x = -Math.PI / 2;
-    groundPlane.position.set(0, -0.45, 0);
+    groundPlane.position.set(0, -0.5, 0);
     this.interiorGroup.add(groundPlane);
 
     const grid = new THREE.GridHelper(40, 40, 0x87ceeb, 0x4682b4);
-    grid.position.set(0, -0.449, 0);
+    grid.position.set(0, -0.49, 0);
     this.interiorGroup.add(grid);
   }
 
@@ -794,20 +817,19 @@ export class SmartHomeSceneComponent
   };
 
   private updateWalkMovement(): void {
-    const speed = 0.08;
-
-    const forward = this.keys.w;
-    const back = this.keys.s;
-    const left = this.keys.a;
-    const right = this.keys.d;
-
+    const { w: forward, a: left, s: back, d: right } = this.keys;
+    const { forward: btnForward, back: btnBack, left: btnLeft, right: btnRight, turnLeft, turnRight } = this.walkButtonState;
+    
     let moveX = 0;
     let moveZ = 0;
 
-    if (forward) moveZ -= 1;
-    if (back) moveZ += 1;
-    if (left) moveX -= 1;
-    if (right) moveX += 1;
+    if (forward || btnForward) moveZ -= 1;
+    if (back || btnBack) moveZ += 1;
+    if (left || btnLeft) moveX -= 1;
+    if (right || btnRight) moveX += 1;
+
+    if (turnLeft) this.walkYaw += 0.03;
+    if (turnRight) this.walkYaw -= 0.03;
 
     if (moveX !== 0 || moveZ !== 0) {
       const len = Math.hypot(moveX, moveZ) || 1;
@@ -823,6 +845,7 @@ export class SmartHomeSceneComponent
       // Cancel target movement if user moves manually
       this.targetPosition = null;
 
+      const speed = 0.15;
       const newPos = this.camera.position.clone();
       newPos.x += dirX * speed;
       newPos.z += dirZ * speed;
@@ -832,7 +855,6 @@ export class SmartHomeSceneComponent
       }
     }
 
-    // Mouse look rotation
     this.applyWalkCameraRotation();
   }
 
@@ -914,6 +936,12 @@ export class SmartHomeSceneComponent
         break;
       case 'KeyD':
         this.keys.d = false;
+        break;
+      case 'ArrowLeft':
+        this.walkButtonState.turnLeft = false;
+        break;
+      case 'ArrowRight':
+        this.walkButtonState.turnRight = false;
         break;
     }
   };
@@ -1013,14 +1041,10 @@ export class SmartHomeSceneComponent
     }
   };
 
-  // ------------- GÖRÜNÜM DEĞİŞTİRME -------------
-
   public switchToExterior(): void {
     this.viewMode = 'exterior';
     this.exteriorGroup.visible = true;
     this.interiorGroup.visible = false;
-
-    this.orbitTarget.set(0, 3, 0);
     this.camera.position.set(24, 20, 24);
     this.camera.lookAt(this.orbitTarget);
   }
@@ -1030,14 +1054,14 @@ export class SmartHomeSceneComponent
     this.exteriorGroup.visible = false;
     this.interiorGroup.visible = true;
 
-    // Make apartment usage
     if (this.modernApartmentModel) {
+      this.modernApartmentModel.visible = true;
       if (!this.interiorGroup.children.includes(this.modernApartmentModel)) {
         this.interiorGroup.add(this.modernApartmentModel);
       }
     }
 
-    this.camera.position.set(0, 15, 0.01);
+    this.camera.position.set(0, 20, 0);
     this.camera.lookAt(0, 0, 0);
   }
 
@@ -1046,18 +1070,73 @@ export class SmartHomeSceneComponent
     this.exteriorGroup.visible = false;
     this.interiorGroup.visible = true;
 
-    // Make apartment usage
     if (this.modernApartmentModel) {
+      this.modernApartmentModel.visible = true;
       if (!this.interiorGroup.children.includes(this.modernApartmentModel)) {
         this.interiorGroup.add(this.modernApartmentModel);
       }
     }
 
-    // Default start pos
-    this.camera.position.set(5, 1.5, 5); // Mutfak civarı
-    this.walkYaw = Math.PI; // İçeri bak
+    this.camera.position.set(5, 1.5, 5);
+    this.walkYaw = Math.PI;
     this.walkPitch = 0;
     this.applyWalkCameraRotation();
+  }
+
+  // Walk button handlers
+  walkButtonDown(dir: WalkButtonDirection): void {
+    this.walkButtonState[dir] = true;
+  }
+
+  walkButtonUp(dir: WalkButtonDirection): void {
+    this.walkButtonState[dir] = false;
+  }
+
+  // Initialize Three.js
+  private initThree(): void {
+    const canvas = this.rendererCanvas.nativeElement;
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+    this.renderer.setPixelRatio(window.devicePixelRatio);
+    this.renderer.setSize(canvas.clientWidth, canvas.clientHeight);
+    this.renderer.shadowMap.enabled = true;
+
+    this.scene = new THREE.Scene();
+    this.scene.background = new THREE.Color(0x87ceeb);
+
+    this.camera = new THREE.PerspectiveCamera(
+      60,
+      canvas.clientWidth / canvas.clientHeight,
+      0.1,
+      1000
+    );
+    this.camera.position.set(24, 20, 24);
+
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+    this.scene.add(ambientLight);
+
+    const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
+    dirLight.position.set(10, 20, 10);
+    dirLight.castShadow = true;
+    this.scene.add(dirLight);
+
+    this.scene.add(this.exteriorGroup);
+    this.scene.add(this.interiorGroup);
+
+    this.buildExterior();
+    this.buildInterior();
+
+    this.exteriorGroup.visible = true;
+    this.interiorGroup.visible = false;
+
+    if (typeof window !== 'undefined') {
+      window.addEventListener('resize', this.onResize);
+      window.addEventListener('keydown', this.onKeyDown);
+      window.addEventListener('keyup', this.onKeyUp);
+      window.addEventListener('mousemove', this.onMouseMove);
+      window.addEventListener('wheel', this.onWheel);
+      window.addEventListener('click', this.onClick);
+      window.addEventListener('dblclick', this.onDoubleClick);
+    }
   }
 
   // ------------- SENSÖR YERLEŞİM (3D) -------------
@@ -1066,8 +1145,7 @@ export class SmartHomeSceneComponent
     const raycaster = new THREE.Raycaster();
     raycaster.setFromCamera(this.mouse, this.camera);
 
-    const intersects = raycaster.intersectObjects(
-      this.interiorGroup.children,
+    const intersects = raycaster.intersectObjects(      this.interiorGroup.children,
       true
     );
 
@@ -1241,7 +1319,6 @@ export class SmartHomeSceneComponent
       document.body.style.cursor = 'pointer';
     } else {
       this.hoveredSensor = null;
-      document.body.style.cursor = 'default';
-    }
+      document.body.style.cursor = 'default';    }
   }
 }

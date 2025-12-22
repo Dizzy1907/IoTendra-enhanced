@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc;
 using IoTendra.Application.Common.Interfaces;
 using IoTendra.Domain.Entities; // Keep for enums and other entities
 using Microsoft.EntityFrameworkCore;
@@ -42,27 +42,6 @@ namespace IoTendra.Api.Controllers
             public string Username { get; set; } = string.Empty;
             public string NewPassword { get; set; } = string.Empty;
         }
-
-        /*
-        [HttpPost("register")]
-        public async Task<IActionResult> Register([FromBody] RegisterRequest request)
-        {
-            // Simplified existing logic
-            if (await _context.Users.AnyAsync(u => u.Email == request.Email))
-                return BadRequest(new { message = "Email exists." });
-
-            var passwordHash = HashPassword(request.Password);
-            var user = new IoTendra.Domain.Entities.User(request.UserName, request.Email, UserRole.Admin); // Self-registered -> Admin for now or default
-            user.SetPassword(passwordHash); // Auto activate for self-register
-            
-            _context.Users.Add(user);
-            await _context.SaveChangesAsync(HttpContext.RequestAborted);
-            
-            await _securityService.LogActivityAsync(user.UserName, "REGISTER");
-
-            return Ok(new { id = user.Id });
-        }
-        */
 
         // POST: api/auth/login
         [HttpPost("login")]

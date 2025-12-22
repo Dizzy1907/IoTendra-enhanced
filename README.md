@@ -1,5 +1,6 @@
 # IoTendra - Smart Home IoT Platform
 
+<<<<<<< HEAD
 MQTT tabanlı, gerçek zamanlı sensör takip sistemi. .NET 8 Backend + Angular Frontend + Flutter Mobile.
 
 ## 🏗️ Mimari
@@ -38,6 +39,16 @@ MQTT tabanlı, gerçek zamanlı sensör takip sistemi. .NET 8 Backend + Angular 
 - ✅ MQTT bağlantısı
 - ✅ Grafikler ve görselleştirme
 - ✅ Push bildirimleri
+=======
+MQTT tabanlı, gerçek zamanlı sensör takip sistemi. .NET 8 Backend + Angular Frontend.
+
+## 🏗️ Mimari
+- **Backend**: .NET 8 Web API (Port: 5083)
+- **Frontend**: Angular 18 (Port: 4201)
+- **Database**: SQLite
+- **Real-time**: SignalR
+- **IoT Protocol**: MQTT
+>>>>>>> 32ab458191adda3d940359d14e57f997a07850b5
 
 ## 🚀 Kurulum
 
@@ -45,7 +56,10 @@ MQTT tabanlı, gerçek zamanlı sensör takip sistemi. .NET 8 Backend + Angular 
 - .NET 8 SDK
 - Node.js 18+
 - Docker Desktop
+<<<<<<< HEAD
 - Flutter SDK (mobil uygulama için)
+=======
+>>>>>>> 32ab458191adda3d940359d14e57f997a07850b5
 
 ### 2. MQTT Broker Başlat
 ```bash
@@ -66,23 +80,33 @@ npm install
 npm start
 ```
 
+<<<<<<< HEAD
 ### 5. Mobile App (Opsiyonel)
 Bakınız: [IoTendra-Mobile/README.md](../IoTendra-Mobile/README.md)
 
+=======
+>>>>>>> 32ab458191adda3d940359d14e57f997a07850b5
 ## 📡 Erişim Adresleri
 - **Frontend**: http://localhost:4201
 - **Backend API**: http://localhost:5083
 - **Swagger**: http://localhost:5083/swagger
 - **SignalR Hub**: http://localhost:5083/hubs/iot
+<<<<<<< HEAD
 - **Health Check**: http://localhost:5083/health
 
 ## 🧪 Test
 
 ### MQTT Mesajı Gönder
+=======
+
+## 🧪 Test
+MQTT mesajı gönder:
+>>>>>>> 32ab458191adda3d940359d14e57f997a07850b5
 ```bash
 mosquitto_pub -h localhost -p 1883 -u admin -P 123456 -t "home/sensors/telemetry" -m '{"deviceName": "test-cihaz", "temperature": 25.5, "humidity": 60}'
 ```
 
+<<<<<<< HEAD
 ### API Test (JWT)
 ```bash
 # Login
@@ -98,12 +122,16 @@ curl -X GET http://localhost:5083/api/sensors \
 ## 🔧 Yapılandırma
 
 ### MQTT Ayarları
+=======
+## 🔧 MQTT Ayarları
+>>>>>>> 32ab458191adda3d940359d14e57f997a07850b5
 - **Host**: localhost
 - **Port**: 1883
 - **Username**: admin
 - **Password**: 123456
 - **Topic**: home/sensors/telemetry
 
+<<<<<<< HEAD
 ### JWT Ayarları
 `appsettings.json` içinde:
 ```json
@@ -195,3 +223,40 @@ Bu proje bir mezuniyet projesidir.
 ## 📄 License
 
 MIT License
+=======
+
+---
+
+### Adım 3: GitHub'a Yükleme (Push)
+
+Şimdi terminalde şu komutları sırasıyla çalıştırarak projeyi GitHub'a gönderelim.
+
+1.  **Git'i Başlat:**
+    ```bash
+    git init
+    ```
+    *(Eğer zaten git varsa sorun yok)*
+
+2.  **Dosyaları Ekle:**
+    ```bash
+    git add .
+    ```
+
+3.  **Kaydet (Commit):**
+    ```bash
+    git commit -m "Backend tamamlandı: MQTT, SignalR, Rule Engine ve SQLite altyapısı hazır."
+    ```
+
+4.  **GitHub Deponu Bağla:**
+    *(GitHub'da yeni bir boş repository açtığını varsayıyorum. Açmadıysan GitHub.com'dan "New Repository" diyip aç)*
+    ```bash
+    git branch -M main
+    git remote add origin https://github.com/KULLANICI_ADIN/PROJE_ADIN.git
+    ```
+    *(Buradaki URL'yi kendi repo adresinle değiştir)*
+
+5.  **Gönder:**
+    ```bash
+    git push -u origin main
+    ```
+>>>>>>> 32ab458191adda3d940359d14e57f997a07850b5

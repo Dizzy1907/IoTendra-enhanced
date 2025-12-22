@@ -6,7 +6,6 @@ import { ModernApartmentViewerComponent } from './modern-apartment-viewer.compon
 import { RouterLink } from '@angular/router';
 import { ThemeService } from '../services/theme.service';
 import { AuthService } from '../services/auth.service';
-
 type ViewMode = '3d-house' | 'birds-eye' | 'modern-apartment';
 
 @Component({
@@ -88,7 +87,7 @@ type ViewMode = '3d-house' | 'birds-eye' | 'modern-apartment';
                       *ngSwitchCase="'3d-house'"
                       [initialViewMode]="'exterior'"
                       [exteriorModelUrl]="houseModelUrl"
-                      [interiorModelUrl]="houseModelUrl"
+                      [interiorModelUrl]="modernApartmentModelUrl"
                       class="scene-comp">
                     </app-smart-home-scene>
 
@@ -246,5 +245,4 @@ export class SmartHomeTourComponent implements OnInit {
       setTimeout(() => {
          this.isLoading = false;
       }, 1000);
-   }
-}
+   }}

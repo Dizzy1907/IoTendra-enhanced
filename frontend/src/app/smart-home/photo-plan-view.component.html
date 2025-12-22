@@ -1,0 +1,85 @@
+<div class="content-root">
+   <div class="instr-bar">
+      <span class="pill">Drag & Drop Sensors</span>
+      <span class="pill">Click to Inspect</span>
+   </div>
+
+   <div class="tour-layout">
+      
+      <div class="plan-wrapper glass" #planWrapper>
+         
+         <div class="image-container">
+            <img 
+              src="assets/models/foto_plan.jpeg" 
+              alt="House Plan" 
+              class="plan-image"
+              (click)="onPlanClick($event)"
+              (load)="onImageLoad()"
+              (error)="onImageError($event)">
+            
+            <div class="sensors-overlay">
+                <div *ngFor="let sp of sensorPositions" 
+                     class="sensor-marker"
+                     [style.left.%]="sp.x" [style.top.%]="sp.y"
+                     [class.highlighted]="highlightedSensorId === sp.id || (highlightedRoom && sp.sensor.roomName === highlightedRoom)"
+                     (click)="onSensorClick(sp, $event)"
+                     (mouseenter)="onSensorHover(sp.sensor, $event)"
+                     (mouseleave)="onSensorLeave()">
+                     
+                     <div class="sensor-icon-container" [style.border-color]="getSensorColor(sp.sensor.type)">
+                        <img [src]="getSensorIcon(sp.sensor.type)" class="s-icon">
+                     </div>
+                     <div class="sensor-pulse" [class.active]="sp.sensor.active"></div>
+                </div>
+            </div>
+
+            <div *ngIf="hoveredSensor && tooltipPosition" class="sensor-tooltip glass" 
+                 [style.left.px]="tooltipPosition.x" [style.top.px]="tooltipPosition.y">
+                <div class="tt-header">
+                  <div class="tt-h">{{ hoveredSensor.name }}</div>
+                  <button class="tt-del" (click)="deleteSensor(hoveredSensor.id, $event)">🗑️</button>
+                </div>
+                <div class="tt-v">{{ getSensorDisplayValue(hoveredSensor) }}</div>
+                <div class="tt-r">📍 {{ hoveredSensor.roomName }}</div>
+            </div>
+         </div>
+
+         <div class="sensor-dock glass">
+            <button *ngFor="let t of sensorTypes" 
+                    class="dock-btn" 
+                    [class.active]="placementType === t.key"
+                    (click)="togglePlacement(t.key)"
+                    [style.--kc]="t.color">
+                <img [src]="t.icon" class="d-icon">
+                <span class="d-lbl">{{ t.label }}</span>
+            </button>
+         </div>
+
+      </div>
+
+      <aside class="tour-side">
+         <h3>Feature Rooms</h3>
+         <div class="side-gallery">
+            <div class="sg-card glass" 
+                 *ngFor="let room of featureRooms"
+                 (click)="highlightRoom(room.name)"
+                 [class.active-room]="highlightedRoom === room.name">
+                <div class="sg-img" [style.background-image]="'url(' + room.image + ')'"></div>
+                <div class="sg-info">
+                   <h4>{{ room.label }}</h4>
+                   <span>{{ room.desc }}</span>
+                   <div class="sg-stats">
+                      <div class="stat-item" *ngIf="getRoomAvgTemp(room.name) as temp">
+                         <span class="si-icon">🌡️</span> {{ temp | number:'1.0-1' }}°C
+                      </div>
+                      <div class="stat-item" *ngIf="isRoomLightOn(room.name)">
+                         <span class="si-icon">💡</span> On
+                      </div>
+                   </div>
+                </div>
+            </div>
+         </div>
+      </aside>
+
+   </div>
+</div>

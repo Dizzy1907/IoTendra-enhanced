@@ -29,10 +29,16 @@ builder.Services.AddCors(options =>
     options.AddPolicy("AllowAngularApp",
         builder =>
         {
-            builder.WithOrigins("http://localhost:4200", "http://localhost:4201", "http://localhost:41103")
-                   .AllowAnyHeader()
-                   .AllowAnyMethod()
-                   .AllowCredentials(); // SignalR ve Cookie/Storage için şart
+            builder.WithOrigins(
+                "http://localhost:4200", 
+                "http://localhost:4201", 
+                "http://localhost:41103",
+                "http://localhost:49672",
+                "http://127.0.0.1:5500"
+            )
+            .AllowAnyHeader()
+            .AllowAnyMethod()
+            .AllowCredentials();
         });
 });
 

@@ -1,4 +1,4 @@
-﻿import {
+import {
   Component,
   OnInit,
   AfterViewInit,
@@ -1362,8 +1362,7 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
           backgroundColor: 'rgba(34, 211, 238, 0.1)',
           fill: true,
           tension: 0.4
-        }]
-      },
+        }]      },
       options: {
         responsive: true,
         maintainAspectRatio: false,
@@ -1544,6 +1543,5 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
       this.lightPercent = Math.min(100, Math.max(0, this.lightPercent + (e.movementX || 0) * 0.5));
       this.lightPercentProxy = this.lightPercent;
       this.lightTargetLux = Math.round(this.lightPercent * 10);
-    }
-  }
+    }  }
 }
