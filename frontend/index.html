@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IoTendra Frontend</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        .status { padding: 10px; margin: 10px 0; border-radius: 5px; }
+        .connected { background: #d4edda; color: #155724; }
+        .disconnected { background: #f8d7da; color: #721c24; }
+        .sensor-data { background: #e3f2fd; padding: 10px; margin: 5px 0; border-radius: 5px; }
+    </style>
+</head>
+<body>
+    <h1>IoTendra - Sensör Takip</h1>
+    
+    <div id="status" class="status disconnected">
+        Bağlantı durumu: Bağlanıyor...
+    </div>
+    
+    <h2>Canlı Sensör Verileri</h2>
+    <div id="sensor-data"></div>
+    
+    <script src="https://unpkg.com/@microsoft/signalr@latest/dist/browser/signalr.min.js"></script>
+    <script>
+        const statusDiv = document.getElementById('status');
+        const sensorDataDiv = document.getElementById('sensor-data');
+        
+        const connection = new signalR.HubConnectionBuilder()
+            .withUrl('http://localhost:5083/hubs/iot')
+            .build();
+        
+        connection.start().then(() => {
+            statusDiv.textContent = 'Bağlantı durumu: ✅ Bağlandı!';
+            statusDiv.className = 'status connected';
+        }).catch(err => {
+            statusDiv.textContent = 'Bağlantı durumu: ❌ Hata: ' + err;
+            statusDiv.className = 'status disconnected';
+        });
+        
+        connection.on('ReceiveSensorData', (data) => {
+            const dataDiv = document.createElement('div');
+            dataDiv.className = 'sensor-data';
+            dataDiv.innerHTML = `
+                📊 <strong>${data.deviceName}</strong>: ${data.value} ${data.unit}
+                <small>(${new Date().toLocaleTimeString()})</small>
+            `;
+            sensorDataDiv.insertBefore(dataDiv, sensorDataDiv.firstChild);
+            
+            // Sadece son 10 veriyi tut
+            while (sensorDataDiv.children.length > 10) {
+                sensorDataDiv.removeChild(sensorDataDiv.lastChild);
+            }
+        });
+    </script>
+</body>
+</html>

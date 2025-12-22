@@ -1,0 +1,98 @@
+# .NET Build outputs
+[Bb]in/
+[Oo]bj/
+[Ll]og/
+[Ll]ogs/
+
+# .NET Core
+project.lock.json
+project.fragment.lock.json
+artifacts/
+
+# NuGet
+*.nupkg
+*.snupkg
+**/packages/*
+!**/packages/build/
+*.nuget.props
+*.nuget.targets
+
+# Visual Studio
+.vs/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.userprefs
+
+# Build results
+[Dd]ebug/
+[Rr]elease/
+x64/
+x86/
+[Aa]rm/
+[Aa]rm64/
+bld/
+
+# Files
+*.cache
+*.dll
+*.pdb
+*.exe
+*.log
+
+# Database
+*.db
+*.db-shm
+*.db-wal
+IoTendra_Local.db*
+
+# Angular
+frontend/node_modules/
+frontend/dist/
+frontend/.angular/
+frontend/npm-debug.log*
+frontend/yarn-error.log*
+
+# IDE
+.vscode/
+.vs/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+*.Zone.Identifier
+
+# Logs
+logs/
+*.log
+
+# Test results
+[Tt]est[Rr]esult*/
+[Bb]uild[Ll]og.*
+*.trx
+*.coverage
+*.coveragexml
+
+# MQTT data
+mosquitto/data/
+
+# Temp files
+example-component.ts
+signalr.service.ts
+
+# EF Core
+**/Migrations/*.Designer.cs
+EfCliTemp/
+
+# History
+.history/
+
+# 3D Models (large files)
+*.glb
+*.gltf
+
+# Package files
+packages-microsoft-prod.deb

@@ -1,0 +1,57 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{A3763F0D-1B13-46AF-8307-60096003758F}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "IoTendra.Domain", "src\IoTendra.Domain\IoTendra.Domain.csproj", "{88E9C4BC-2FF4-4207-BB55-CA04B43E225F}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "IoTendra.Application", "src\IoTendra.Application\IoTendra.Application.csproj", "{5C028CBD-0D2D-418D-975B-3B2FD9451906}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "IoTendra.Infrastructure", "src\IoTendra.Infrastructure\IoTendra.Infrastructure.csproj", "{999C2F51-5CD9-4156-87DD-3B1CDA4153FF}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "IoTendra.Api", "src\IoTendra.Api\IoTendra.Api.csproj", "{410E1B62-0EB2-406D-85DD-6CD57BD179E2}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{42895F29-D69D-42E4-AFAC-D4F1D5B85733}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "IoTendra.Tests", "tests\IoTendra.Tests\IoTendra.Tests.csproj", "{C23C916F-540C-4DF0-B494-3B5EC352F897}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{88E9C4BC-2FF4-4207-BB55-CA04B43E225F}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{88E9C4BC-2FF4-4207-BB55-CA04B43E225F}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{88E9C4BC-2FF4-4207-BB55-CA04B43E225F}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{88E9C4BC-2FF4-4207-BB55-CA04B43E225F}.Release|Any CPU.Build.0 = Release|Any CPU
+		{5C028CBD-0D2D-418D-975B-3B2FD9451906}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{5C028CBD-0D2D-418D-975B-3B2FD9451906}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{5C028CBD-0D2D-418D-975B-3B2FD9451906}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{5C028CBD-0D2D-418D-975B-3B2FD9451906}.Release|Any CPU.Build.0 = Release|Any CPU
+		{999C2F51-5CD9-4156-87DD-3B1CDA4153FF}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{999C2F51-5CD9-4156-87DD-3B1CDA4153FF}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{999C2F51-5CD9-4156-87DD-3B1CDA4153FF}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{999C2F51-5CD9-4156-87DD-3B1CDA4153FF}.Release|Any CPU.Build.0 = Release|Any CPU
+		{410E1B62-0EB2-406D-85DD-6CD57BD179E2}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{410E1B62-0EB2-406D-85DD-6CD57BD179E2}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{410E1B62-0EB2-406D-85DD-6CD57BD179E2}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{410E1B62-0EB2-406D-85DD-6CD57BD179E2}.Release|Any CPU.Build.0 = Release|Any CPU
+		{C23C916F-540C-4DF0-B494-3B5EC352F897}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{C23C916F-540C-4DF0-B494-3B5EC352F897}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{C23C916F-540C-4DF0-B494-3B5EC352F897}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{C23C916F-540C-4DF0-B494-3B5EC352F897}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{88E9C4BC-2FF4-4207-BB55-CA04B43E225F} = {A3763F0D-1B13-46AF-8307-60096003758F}
+		{5C028CBD-0D2D-418D-975B-3B2FD9451906} = {A3763F0D-1B13-46AF-8307-60096003758F}
+		{999C2F51-5CD9-4156-87DD-3B1CDA4153FF} = {A3763F0D-1B13-46AF-8307-60096003758F}
+		{410E1B62-0EB2-406D-85DD-6CD57BD179E2} = {A3763F0D-1B13-46AF-8307-60096003758F}
+		{C23C916F-540C-4DF0-B494-3B5EC352F897} = {42895F29-D69D-42E4-AFAC-D4F1D5B85733}
+	EndGlobalSection
+EndGlobal

@@ -1,0 +1,81 @@
+html,
+body {
+  height: 100%;
+}
+
+
+@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;700&display=swap');
+
+:root {
+  /* Premium Modern Dark Mode */
+  --bg: #0b0c15;
+  /* Deep Matte Black/Blue */
+  --bg-card: rgba(30, 32, 45, 0.7);
+  /* Matte Card with Blur */
+  --glass: rgba(255, 255, 255, 0.03);
+  --txt: #e2e8f0;
+  /* Soft White */
+  --mut: #94a3b8;
+  /* Muted Slate */
+  --pri: #ffd54f;
+  /* Premium Soft Yellow */
+  --sec: #22d3ee;
+  /* Cyan Accent */
+  --warn: #fb7185;
+  /* Soft Red */
+  --bord: rgba(255, 255, 255, 0.06);
+}
+
+[data-theme="light"] {
+  /* Fresh Vibrant Mode with Yellow Accents */
+  --bg: #fdfdfe;
+  /* Crisp White (Cool tint) */
+  --bg-card: rgba(255, 255, 255, 0.85);
+  /* Frosty White */
+  --glass: rgba(255, 255, 255, 0.5);
+  /* Clean Glass */
+  --txt: #0f172a;
+  /* Sharp Navy/Black */
+  --mut: #64748b;
+  /* Cool Slate Gray */
+  --pri: #eab308;
+  /* Vibrant Yellow/Amber for Light Mode visibility */
+  --sec: #ec4899;
+  /* Hot Pink (Vibrant Accent) */
+  --warn: #f43f5e;
+  /* Bright Rose */
+  --bord: rgba(148, 163, 184, 0.2);
+  /* Cool Gray Border */
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: 'Outfit', system-ui, -apple-system, sans-serif;
+  background: var(--bg);
+  color: var(--txt);
+  transition: background 0.3s ease, color 0.3s ease;
+}
+
+/* Background Gradients for Dark Mode */
+:root:not([data-theme="light"]) body {
+  background: radial-gradient(1200px 700px at 10% -10%, rgba(110, 231, 255, 0.18), transparent 55%),
+    radial-gradient(900px 500px at 90% 10%, rgba(255, 106, 193, 0.14), transparent 55%),
+    radial-gradient(900px 600px at 30% 120%, rgba(34, 197, 94, 0.10), transparent 55%),
+    linear-gradient(180deg, #05060a, #070812 60%, #05060a);
+}
+
+/* Background Gradients for Light Mode */
+[data-theme="light"] body {
+  background:
+    radial-gradient(circle at 0% 0%, rgba(14, 165, 233, 0.15), transparent 50%),
+    /* Blue Glow */
+    radial-gradient(circle at 100% 100%, rgba(236, 72, 153, 0.15), transparent 50%),
+    /* Pink Glow */
+    linear-gradient(to bottom, #fdfdfe, #f1f5f9);
+  /* Crisp Cool White Gradient */
+}

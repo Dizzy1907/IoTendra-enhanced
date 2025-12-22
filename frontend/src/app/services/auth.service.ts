@@ -1,0 +1,177 @@
+import { Injectable, InjectionToken, Optional, Inject } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { Router } from '@angular/router';
+import { BehaviorSubject, Observable, tap } from 'rxjs';
+
+export const API_BASE_URL = new InjectionToken<string>('API_BASE_URL');
+
+export interface User {
+  id: string;
+  userName: string;
+  email: string;
+  role: string;
+  profilePictureUrl?: string;
+}
+
+export interface RegisterRequest {
+  userName: string;
+  email: string;
+  password: string;
+}
+
+export interface SetPasswordRequest {
+  username: string;
+  newPassword: string;
+}
+
+export interface LoginRequest {
+  Username: string;
+  Password: string;
+}
+
+export interface UpdateProfileRequest {
+  userName: string;
+  email?: string;
+  profilePictureUrl?: string;
+}
+
+/**
+ * Backend bazen token/role gibi ekstra alanlar döndürebilir.
+ * Bu yüzden response'u esnek tutuyoruz.
+ */
+export type AuthResponse = {
+  status?: string; // SUCCESS or FIRST_LOGIN_REQUIRED
+  token?: string;
+  id?: string;
+  userName?: string;
+  email?: string;
+  role?: string;
+  accessToken?: string;
+};
+
+@Injectable({ providedIn: 'root' })
+export class AuthService {
+  private readonly authRoot: string;
+
+  private readonly STORAGE_USER = 'currentUser';
+  private readonly STORAGE_TOKEN = 'token';
+
+  private currentUserSubject = new BehaviorSubject<User | null>(this.readUserFromStorage());
+  currentUser$ = this.currentUserSubject.asObservable();
+
+  constructor(
+    private http: HttpClient,
+    private router: Router,
+    @Optional() @Inject(API_BASE_URL) baseUrl?: string
+  ) {
+    const normalizedBase = (baseUrl ?? 'http://localhost:5084').replace(/\/+$/, '');
+    this.authRoot = `${normalizedBase}/api/auth`;
+  }
+
+  register(request: RegisterRequest): Observable<AuthResponse> {
+    return this.http.post<AuthResponse>(`${this.authRoot}/register`, request).pipe(
+      tap(res => this.persistAuth(res))
+    );
+  }
+
+  login(request: LoginRequest): Observable<AuthResponse> {
+    return this.http.post<AuthResponse>(`${this.authRoot}/login`, request).pipe(
+      tap(res => {
+        if (res.status === 'SUCCESS' || !res.status) {
+          this.persistAuth(res);
+        }
+      })
+    );
+  }
+
+  setPassword(request: SetPasswordRequest): Observable<AuthResponse> {
+    return this.http.post<AuthResponse>(`${this.authRoot}/set-password`, request).pipe(
+      tap(res => res.token && this.persistAuth(res))
+    );
+  }
+
+  // New Profile Methods
+  updateProfile(request: UpdateProfileRequest): Observable<any> {
+    // We assume backend has a ProfileController at /api/profile
+    const url = this.authRoot.replace('/auth', '/profile');
+    return this.http.put(url, request).pipe(
+      tap(() => {
+        // Update local user state
+        const currentUser = this.currentUserSubject.value;
+        if (currentUser) {
+          const updated = { ...currentUser, ...request };
+          localStorage.setItem(this.STORAGE_USER, JSON.stringify(updated));
+          this.currentUserSubject.next(updated);
+        }
+      })
+    );
+  }
+
+  uploadPhoto(file: File): Observable<{ url: string }> {
+    const url = this.authRoot.replace('/auth', '/profile/upload');
+    const formData = new FormData();
+    formData.append('file', file);
+    return this.http.post<{ url: string }>(url, formData);
+  }
+
+  getPreferences(): Observable<any> {
+    const url = this.authRoot.replace('/auth', '/profile/preferences');
+    return this.http.get<any>(url);
+  }
+
+  updatePreferences(settings: any): Observable<any> {
+    const url = this.authRoot.replace('/auth', '/profile/preferences');
+    return this.http.put(url, settings);
+  }
+
+  logout(): void {
+    localStorage.removeItem(this.STORAGE_USER);
+    localStorage.removeItem(this.STORAGE_TOKEN);
+    this.currentUserSubject.next(null);
+    this.router.navigate(['/']);
+  }
+
+  get currentUser(): User | null {
+    return this.currentUserSubject.value;
+  }
+
+  get isLoggedIn(): boolean {
+    return !!this.currentUserSubject.value;
+  }
+
+  get token(): string | null {
+    return localStorage.getItem(this.STORAGE_TOKEN);
+  }
+
+  // ---- helpers ----
+
+  private persistAuth(res: AuthResponse): void {
+    // user alanlarını kaydet
+    if (!res.id || !res.userName || !res.email) return;
+
+    const user: User = {
+      id: res.id,
+      userName: res.userName,
+      email: res.email,
+      role: res.role || 'User',
+      profilePictureUrl: (res as any).profilePictureUrl // Optional field from backend
+    };
+
+    localStorage.setItem(this.STORAGE_USER, JSON.stringify(user));
+    this.currentUserSubject.next(user);
+
+    // token alan isimleri backend'e göre değişebilir
+    const t = res.token ?? res.accessToken ?? null;
+    if (t) localStorage.setItem(this.STORAGE_TOKEN, t);
+  }
+
+  private readUserFromStorage(): User | null {
+    const raw = localStorage.getItem(this.STORAGE_USER);
+    if (!raw) return null;
+    try {
+      return JSON.parse(raw) as User;
+    } catch {
+      return null;
+    }
+  }
+}
