@@ -78,7 +78,7 @@ namespace IoTendra.Api.Controllers
             // Success
             user.RecordLogin();
             await _context.SaveChangesAsync(HttpContext.RequestAborted);
-            await _securityService.LogActivityAsync(user.UserName, "LOGIN_SUCCESS");
+            try { await _securityService.LogActivityAsync(user.UserName, "LOGIN_SUCCESS"); } catch { /* MongoDB may not be running */ }
 
             var token = _jwtService.GenerateToken(user.Id.ToString(), user.Email, user.UserName, user.Role.ToString());
 
@@ -108,7 +108,7 @@ namespace IoTendra.Api.Controllers
             user.RecordLogin();
             
             await _context.SaveChangesAsync(HttpContext.RequestAborted);
-            await _securityService.LogActivityAsync(user.UserName, "PASSWORD_SET_FIRST_TIME");
+            try { await _securityService.LogActivityAsync(user.UserName, "PASSWORD_SET_FIRST_TIME"); } catch { /* MongoDB may not be running */ }
             
             var token = _jwtService.GenerateToken(user.Id.ToString(), user.Email, user.UserName, user.Role.ToString());
 

@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Options;
 using MongoDB.Driver;
+using MongoDB.Bson;
 using IoTendra.Application.Common.Interfaces;
 using IoTendra.Domain.Entities;
 using IoTendra.Infrastructure.Persistence.Mongo.Documents;
@@ -8,42 +9,60 @@ namespace IoTendra.Infrastructure.Persistence.Mongo
 {
     /// <summary>
     /// MongoDB implementation of the sensor reading repository.
-    /// Optimized for high-frequency time-series data with 3-second intervals.
+    /// Uses Time-Series collection for optimal high-frequency IoT data (3-second intervals).
     /// </summary>
     public class MongoSensorReadingRepository : ISensorReadingRepository
     {
         private readonly IMongoCollection<SensorReadingDocument> _collection;
+        private readonly IMongoDatabase _database;
         private const string CollectionName = "sensor_readings";
 
         public MongoSensorReadingRepository(IMongoClient mongoClient, IOptions<MongoDbSettings> settings)
         {
-            var database = mongoClient.GetDatabase(settings.Value.DatabaseName);
-            _collection = database.GetCollection<SensorReadingDocument>(CollectionName);
+            _database = mongoClient.GetDatabase(settings.Value.DatabaseName);
             
-            // Ensure indexes for optimal query performance
-            EnsureIndexesAsync().GetAwaiter().GetResult();
+            // Create Time-Series collection if it doesn't exist
+            EnsureTimeSeriesCollectionAsync().GetAwaiter().GetResult();
+            
+            _collection = _database.GetCollection<SensorReadingDocument>(CollectionName);
         }
 
-        private async Task EnsureIndexesAsync()
+        /// <summary>
+        /// Creates a Time-Series collection optimized for IoT sensor data.
+        /// MongoDB 5.0+ feature that provides:
+        /// - Automatic bucketing of time-series data
+        /// - Improved query performance for time-range queries
+        /// - Reduced storage through compression
+        /// - Automatic TTL-based data expiry
+        /// </summary>
+        private async Task EnsureTimeSeriesCollectionAsync()
         {
-            // Index on timestamp for time-range queries (descending for recent-first queries)
-            var timestampIndex = new CreateIndexModel<SensorReadingDocument>(
-                Builders<SensorReadingDocument>.IndexKeys.Descending(x => x.Timestamp),
-                new CreateIndexOptions { Name = "idx_timestamp" });
+            // Check if collection already exists
+            var collections = await _database.ListCollectionNamesAsync();
+            var collectionList = await collections.ToListAsync();
             
-            // Compound index for device + timestamp queries
-            var deviceTimestampIndex = new CreateIndexModel<SensorReadingDocument>(
-                Builders<SensorReadingDocument>.IndexKeys
-                    .Ascending(x => x.DeviceId)
-                    .Descending(x => x.Timestamp),
-                new CreateIndexOptions { Name = "idx_device_timestamp" });
-            
-            // Index on deviceId for device-specific queries
-            var deviceIndex = new CreateIndexModel<SensorReadingDocument>(
-                Builders<SensorReadingDocument>.IndexKeys.Ascending(x => x.DeviceId),
-                new CreateIndexOptions { Name = "idx_device" });
+            if (!collectionList.Contains(CollectionName))
+            {
+                try
+                {
+                    // Create Time-Series collection with optimized settings
+                    var options = new CreateCollectionOptions
+                    {
+                        TimeSeriesOptions = new TimeSeriesOptions(
+                            timeField: "timestamp",           // The field containing the timestamp
+                            metaField: "deviceId",            // Field for grouping data (by device)
+                            granularity: TimeSeriesGranularity.Seconds  // 3-second intervals = seconds granularity
+                        ),
+                        ExpireAfter = TimeSpan.FromDays(90)   // Auto-delete data older than 90 days
+                    };
 
-            await _collection.Indexes.CreateManyAsync(new[] { timestampIndex, deviceTimestampIndex, deviceIndex });
+                    await _database.CreateCollectionAsync(CollectionName, options);
+                }
+                catch (MongoCommandException ex) when (ex.Code == 48)
+                {
+                    // Collection already exists (race condition), ignore
+                }
+            }
         }
 
         public async Task InsertAsync(SensorReading reading, CancellationToken cancellationToken = default)

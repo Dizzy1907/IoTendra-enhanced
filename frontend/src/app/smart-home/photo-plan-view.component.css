@@ -61,4 +61,4 @@
 
 .glass { backdrop-filter: blur(12px); }
 
-@media(max-width: 1000px) { .tour-layout { flex-direction: column; overflow: visible; } .tour-side { width: 100%; flexDirection: row; height: auto; } }
+@media(max-width: 1000px) { .tour-layout { flex-direction: column; overflow: visible; } .tour-side { width: 100%; flex-direction: row; height: auto; } }

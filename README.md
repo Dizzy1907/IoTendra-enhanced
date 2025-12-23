@@ -164,11 +164,17 @@ IoTendra-Mobile/                   # Flutter App (ayrı dizin)
 
 | Data Type | Database | Reason |
 |-----------|----------|--------|
-| **SensorReading** | MongoDB | High-frequency (3-second intervals), time-series optimized |
+| **SensorReading** | MongoDB Time-Series | High-frequency (3-second intervals), auto-bucketing, 90-day TTL |
 | **AuditLog** | MongoDB | Append-only, high-volume logging |
 | **Device** | SQLite | Reference data, ACID guarantees needed |
 | **User** | SQLite | Authentication, strong consistency |
 | **AutomationRule** | SQLite | Complex relationships, transactional |
+
+### MongoDB Time-Series Benefits
+- ⚡ **Automatic Bucketing** - Groups data by time intervals for faster queries
+- 📦 **Compression** - Up to 90% storage reduction
+- 🕐 **TTL Expiry** - Old data auto-deleted after 90 days
+- 🔍 **Optimized Queries** - Built-in time-range indexing
 
 ## 🎓 Graduation Project Features
 
