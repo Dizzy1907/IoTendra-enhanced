@@ -156,8 +156,6 @@ export class DashboardApiService {
   }
 
   activateScene(sceneId: string, config?: any): Observable<boolean> {
-    // Simulator
-    console.log('Activating scene:', sceneId, 'with config:', config);
     return of(true).pipe(delay(600));
   }
 

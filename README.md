@@ -566,6 +566,6 @@ Bu proje **MIT License** altında lisanslanmıştır. Detaylar için [LICENSE](L
 
 **⭐ Bu projeyi beğendiyseniz yıldız vermeyi unutmayın!**
 
-Made with ❤️ by [Ahmet Özer](https://github.com/ahmetozer06)
+Made with  by [Ahmet Özer](https://github.com/ahmetozer06)
 
 </div>

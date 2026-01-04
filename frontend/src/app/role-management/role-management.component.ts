@@ -37,17 +37,14 @@ export class RoleManagementComponent implements OnInit {
   constructor(private roleService: RoleService) { }
 
   ngOnInit() {
-    console.log('RoleManagementComponent initialized');
     this.loadRoles();
     this.loadRooms();
     this.loadDevices();
   }
 
   loadRoles() {
-    console.log('Loading roles...');
     this.roleService.getRoles().subscribe({
       next: (roles) => {
-        console.log('Roles loaded:', roles);
         this.roles = roles.map(role => ({ ...role, isEditable: true }));
       },
       error: (err) => console.error('Failed to load roles', err)
@@ -69,14 +66,11 @@ export class RoleManagementComponent implements OnInit {
   }
 
   onRoleClick(role: Role) {
-    console.log('onRoleClick triggered for role:', role);
     this.selectRole(role);
   }
 
   selectRole(role: Role) {
-    console.log('Role clicked:', role);
     if (!role.isEditable) {
-      console.log('Role not editable');
       return;
     }
 
@@ -158,7 +152,6 @@ export class RoleManagementComponent implements OnInit {
 
     this.roleService.updateRole(this.selectedRole.id, this.editForm).subscribe({
       next: () => {
-        console.log('Role updated successfully');
         this.closeEditor();
         this.loadRoles();
       },

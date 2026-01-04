@@ -62,12 +62,10 @@ export class RoleService {
     constructor(private http: HttpClient) { }
 
     getRoles(): Observable<Role[]> {
-        console.log('RoleService: Getting roles from', this.apiUrl);
         return this.http.get<Role[]>(this.apiUrl);
     }
 
     getRoleById(id: string): Observable<Role> {
-        console.log('RoleService: Getting role by id', id);
         return this.http.get<Role>(`${this.apiUrl}/${id}`);
     }
 

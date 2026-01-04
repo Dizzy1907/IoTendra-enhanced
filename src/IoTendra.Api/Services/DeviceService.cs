@@ -97,16 +97,11 @@ namespace IoTendra.Api.Services
             var device = await _context.Devices.FirstOrDefaultAsync(d => d.Id == deviceId && d.TenantId == tenantId.Value);
             if (device == null) return false;
 
-            // TODO: Publish MQTT Message here
-            // _mqttService.Publish(device.MqttTopic/set, command);
-
-            // Simulation: Update local state if command is toggle
             if (command == "toggle")
             {
                 if (device.IsActive) device.Deactivate();
-                else device.UpdateLastSeen(); // Activate
+                else device.UpdateLastSeen();
             }
-            // For now, simple state flip in DB
             
             await _context.SaveChangesAsync(CancellationToken.None);
             return true;
