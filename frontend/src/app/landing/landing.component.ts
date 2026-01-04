@@ -34,12 +34,12 @@ import { Router } from '@angular/router';
     
     .video-background { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 0; }
     video { object-fit: cover; width: 100%; height: 100%; }
-    .overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: linear-gradient(135deg, rgba(15, 23, 42, 0.85), rgba(34, 211, 238, 0.2)); backdrop-filter: blur(2px); }
+    .overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: linear-gradient(135deg, rgba(10, 14, 23, 0.9), rgba(59, 130, 246, 0.2), rgba(249, 115, 22, 0.15)); backdrop-filter: blur(2px); }
 
     .content { position: relative; z-index: 10; height: 100%; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; padding: 20px; }
 
     h1 { font-size: 4rem; margin-bottom: 20px; text-shadow: 0 0 30px rgba(0,0,0,0.5); font-weight: 700; letter-spacing: -1px; }
-    .highlight { color: #22d3ee; text-shadow: 0 0 20px rgba(34, 211, 238, 0.6); }
+    .highlight { color: #3b82f6; text-shadow: 0 0 20px rgba(59, 130, 246, 0.6); }
 
     p { font-size: 1.5rem; color: #cbd5e1; margin-bottom: 40px; max-width: 600px; font-weight: 300; }
 
@@ -47,8 +47,8 @@ import { Router } from '@angular/router';
     
     button { padding: 15px 40px; border-radius: 30px; border: none; font-size: 1.1rem; font-weight: 600; cursor: pointer; transition: all 0.3s ease; text-transform: uppercase; letter-spacing: 1px; }
     
-    .btn-primary { background: #22d3ee; color: #0f172a; box-shadow: 0 0 20px rgba(34, 211, 238, 0.4); }
-    .btn-primary:hover { transform: translateY(-5px); box-shadow: 0 10px 30px rgba(34, 211, 238, 0.6); background: #67e8f9; }
+    .btn-primary { background: linear-gradient(135deg, #3b82f6 0%, #f97316 100%); color: #fff; box-shadow: 0 0 20px rgba(59, 130, 246, 0.4); }
+    .btn-primary:hover { transform: translateY(-5px); box-shadow: 0 10px 30px rgba(59, 130, 246, 0.6); background: linear-gradient(135deg, #60a5fa 0%, #fb923c 100%); }
 
     .btn-secondary { background: rgba(255,255,255,0.1); color: #fff; border: 1px solid rgba(255,255,255,0.2); backdrop-filter: blur(5px); }
     .btn-secondary:hover { background: rgba(255,255,255,0.2); transform: translateY(-5px); }

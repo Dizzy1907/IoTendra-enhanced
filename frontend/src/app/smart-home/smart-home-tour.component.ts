@@ -6,6 +6,7 @@ import { ModernApartmentViewerComponent } from './modern-apartment-viewer.compon
 import { RouterLink } from '@angular/router';
 import { ThemeService } from '../services/theme.service';
 import { AuthService } from '../services/auth.service';
+import { DeviceService } from '../services/device.service';
 type ViewMode = '3d-house' | 'birds-eye' | 'modern-apartment';
 
 @Component({
@@ -98,7 +99,9 @@ type ViewMode = '3d-house' | 'birds-eye' | 'modern-apartment';
 
                     <app-modern-apartment-viewer
                       *ngSwitchCase="'modern-apartment'"
-                      class="scene-comp">
+                      class="scene-comp"
+                      [devices]="(devices$ | async) || []"
+                      (deviceToggled)="onDeviceToggled($event)">
                     </app-modern-apartment-viewer>
 
                   </ng-container>
@@ -208,12 +211,15 @@ export class SmartHomeTourComponent implements OnInit {
    currentView: ViewMode = '3d-house';
    isLoading = false;
 
-   houseModelUrl = 'assets/models/zort.glb';
-   modernApartmentModelUrl = 'assets/models/zort.glb';
+   houseModelUrl = '';
+   modernApartmentModelUrl = '';
+
+   devices$ = this.deviceService.getMyDevices();
 
    constructor(
       public themeService: ThemeService,
-      public authService: AuthService
+      public authService: AuthService,
+      private deviceService: DeviceService
    ) { }
 
    ngOnInit() {
@@ -230,7 +236,7 @@ export class SmartHomeTourComponent implements OnInit {
    resolveUrl(url: string | undefined): string {
       if (!url) return '';
       if (url.startsWith('http')) return url;
-      return `http://localhost:5084${url}`;
+      return `http://localhost:5083${url}`;
    }
 
    switchView(view: ViewMode): void {
@@ -245,4 +251,27 @@ export class SmartHomeTourComponent implements OnInit {
       setTimeout(() => {
          this.isLoading = false;
       }, 1000);
-   }}
+   }
+
+   onDeviceToggled(event: { deviceId?: string, name: string, state: boolean }) {
+      console.log('Toggling device:', event);
+      // 1. Find device by name if ID not provided (mapping 3D object -> Device)
+      // This logic ideally happens in the Viewer, but here is fine too if we pass the full map.
+      // Actually, best to find the real device ID from the list
+      this.devices$.subscribe(devices => {
+         const match = devices.find(d =>
+            d.name.toLowerCase().includes(event.name.toLowerCase()) ||
+            d.serialNumber.toLowerCase() === event.name.toLowerCase()
+         );
+
+         if (match) {
+            this.deviceService.controlDevice(match.id, 'toggle').subscribe({
+               next: () => console.log('Device toggled successfully'),
+               error: (err) => console.error('Failed to toggle device', err)
+            });
+         } else {
+            console.warn('No matching real device found for 3D object:', event.name);
+         }
+      });
+   }
+}

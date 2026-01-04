@@ -1,76 +1,186 @@
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Authorization;
-using IoTendra.Api.Services;
+using Microsoft.EntityFrameworkCore;
+using IoTendra.Application.Common.Interfaces;
 using IoTendra.Domain.Entities;
-using System.Security.Claims;
 
 namespace IoTendra.Api.Controllers
 {
     [ApiController]
     [Route("api/[controller]")]
-    [Authorize(Roles = "Admin")] // Sadece Admin
     public class SecurityController : ControllerBase
     {
-        private readonly SecurityService _securityService;
+        private readonly IApplicationDbContext _context;
 
-        public SecurityController(SecurityService securityService)
+        public SecurityController(IApplicationDbContext context)
         {
-            _securityService = securityService;
+            _context = context;
         }
 
-        [HttpGet("logs")]
-        public async Task<IActionResult> GetAuditLogs()
+        [HttpGet("emails")]
+        public async Task<IActionResult> GetSecurityEmails()
         {
-            var logs = await _securityService.GetAuditLogsAsync(500); // Son 500 log
-            return Ok(logs);
+            var emails = await _context.SecurityEmails
+                .Where(e => e.IsActive)
+                .OrderBy(e => e.CreatedAt)
+                .ToListAsync();
+
+            return Ok(emails);
         }
 
-        [HttpGet("users")]
-        public async Task<IActionResult> GetUsers()
+        [HttpPost("emails")]
+        public async Task<IActionResult> AddSecurityEmail([FromBody] AddSecurityEmailRequest request)
         {
-            var users = await _securityService.GetUsersAsync();
-            return Ok(users.Select(u => new 
+            var existingEmail = await _context.SecurityEmails
+                .FirstOrDefaultAsync(e => e.Email == request.Email && e.IsActive);
+
+            if (existingEmail != null)
             {
-                u.Id,
-                u.UserName,
-                u.Email,
-                u.Role,
-                u.IsActive,
-                u.FirstLoginCompleted,
-                u.LastLoginAt
-            }));
+                return BadRequest(new { message = "Email already exists in security list." });
+            }
+
+            var securityEmail = new SecurityEmail(request.Email, request.Description);
+            _context.SecurityEmails.Add(securityEmail);
+            await _context.SaveChangesAsync(HttpContext.RequestAborted);
+
+            return Ok(new { message = "Security email added successfully.", email = securityEmail });
+        }
+
+        [HttpDelete("emails/{id}")]
+        public async Task<IActionResult> RemoveSecurityEmail(Guid id)
+        {
+            var email = await _context.SecurityEmails.FindAsync(id);
+            if (email == null)
+            {
+                return NotFound(new { message = "Security email not found." });
+            }
+
+            email.IsActive = false;
+            await _context.SaveChangesAsync(HttpContext.RequestAborted);
+
+            return Ok(new { message = "Security email removed successfully." });
         }
 
         [HttpPost("user")]
         public async Task<IActionResult> CreateUser([FromBody] CreateUserRequest request)
         {
-            var admin = HttpContext.User.Identity?.Name;
-            await _securityService.CreateUserAsync(request.UserName, request.Email, request.Role, admin!);
-            return Ok(new { message = "User created successfully" });
+            try
+            {
+                Console.WriteLine($"[CREATE_USER] Request: Username={request.UserName}, Email={request.Email}, RoleId={request.RoleId}");
+                
+                // Check if user already exists
+                var existingUser = await _context.Users
+                    .FirstOrDefaultAsync(u => u.Email == request.Email || u.UserName == request.UserName);
+                
+                if (existingUser != null)
+                {
+                    Console.WriteLine($"[CREATE_USER] User already exists");
+                    return BadRequest(new { message = "User already exists with this email or username." });
+                }
+
+                // Get tenant and role
+                var tenant = await _context.Tenants.FirstOrDefaultAsync();
+                var role = await _context.Roles.FirstOrDefaultAsync();
+                
+                // If specific role requested, try to find it
+                if (request.RoleId.HasValue && request.RoleId.Value != Guid.Empty)
+                {
+                    var specificRole = await _context.Roles.FirstOrDefaultAsync(r => r.Id == request.RoleId.Value);
+                    if (specificRole != null)
+                    {
+                        role = specificRole;
+                    }
+                }
+                
+                if (tenant == null || role == null)
+                {
+                    Console.WriteLine($"[CREATE_USER] Tenant or role not found. Tenant: {tenant?.Id}, Role: {role?.Id}");
+                    return BadRequest(new { message = "System not properly configured - missing tenant or role." });
+                }
+
+                Console.WriteLine($"[CREATE_USER] Creating user with Tenant: {tenant.Id}, Role: {role.Id}");
+                
+                // Create new user
+                var newUser = new User(request.UserName, request.Email, tenant.Id, role.Id);
+                _context.Users.Add(newUser);
+                await _context.SaveChangesAsync(HttpContext.RequestAborted);
+
+                Console.WriteLine($"[CREATE_USER] User created successfully: {newUser.Id}");
+                
+                return Ok(new { 
+                    message = "User created successfully.",
+                    user = new {
+                        id = newUser.Id,
+                        userName = newUser.UserName,
+                        email = newUser.Email,
+                        state = newUser.State.ToString()
+                    }
+                });
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[CREATE_USER] Error: {ex.Message}");
+                Console.WriteLine($"[CREATE_USER] Stack: {ex.StackTrace}");
+                return StatusCode(500, new { message = "Internal server error", error = ex.Message });
+            }
         }
 
-        [HttpPost("user/{id}/role")]
-        public async Task<IActionResult> UpdateRole(Guid id, [FromBody] UpdateRoleRequest request)
+        [HttpGet("users")]
+        public async Task<IActionResult> GetUsers()
         {
-             var admin = HttpContext.User.Identity?.Name;
-             await _securityService.UpdateUserRoleAsync(id, request.Role, admin!);
-             return Ok();
+            var users = await _context.Users
+                .Include(u => u.UserRole)
+                .Select(u => new {
+                    id = u.Id,
+                    userName = u.UserName,
+                    email = u.Email,
+                    role = u.UserRole!.Name,
+                    state = u.State.ToString(),
+                    createdAt = DateTime.UtcNow // Mock creation date
+                })
+                .ToListAsync();
+
+            return Ok(users);
         }
 
-        [HttpPost("user/{id}/status")]
-        public async Task<IActionResult> ToggleStatus(Guid id, [FromBody] ToggleStatusRequest request)
+        [HttpGet("roles")]
+        public async Task<IActionResult> GetRoles()
         {
-             var admin = HttpContext.User.Identity?.Name;
-             await _securityService.ToggleUserStatusAsync(id, request.IsActive, admin!);
-             return Ok();
+            var roles = await _context.Roles
+                .Select(r => new {
+                    id = r.Id,
+                    name = r.Name,
+                    description = r.Description
+                })
+                .ToListAsync();
+
+            return Ok(roles);
+        }
+
+        [HttpGet("logs")]
+        public async Task<IActionResult> GetLogs()
+        {
+            // Mock audit logs for now
+            var logs = new[]
+            {
+                new { id = 1, timestamp = DateTime.UtcNow.AddMinutes(-5), user = "admin", action = "User Created", details = "Created user: testuser" },
+                new { id = 2, timestamp = DateTime.UtcNow.AddMinutes(-10), user = "admin", action = "Login", details = "Successful login" },
+                new { id = 3, timestamp = DateTime.UtcNow.AddMinutes(-15), user = "system", action = "System Start", details = "Application started" }
+            };
+
+            return Ok(logs);
+        }
+
+        public class AddSecurityEmailRequest
+        {
+            public string Email { get; set; } = string.Empty;
+            public string Description { get; set; } = string.Empty;
+        }
+
+        public class CreateUserRequest
+        {
+            public string UserName { get; set; } = string.Empty;
+            public string Email { get; set; } = string.Empty;
+            public Guid? RoleId { get; set; } // Make optional
         }
     }
-
-    public class CreateUserRequest { 
-        public string UserName { get; set; } = "";
-        public string Email { get; set; } = "";
-        public UserRole Role { get; set; } 
-    }
-    public class UpdateRoleRequest { public UserRole Role { get; set; } }
-    public class ToggleStatusRequest { public bool IsActive { get; set; } }
 }

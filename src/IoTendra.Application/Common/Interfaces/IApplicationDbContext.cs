@@ -14,6 +14,16 @@ namespace IoTendra.Application.Common.Interfaces
         DbSet<Device> Devices { get; }
         DbSet<AutomationRule> AutomationRules { get; }
         DbSet<User> Users { get; }
+        DbSet<Tenant> Tenants { get; }
+        DbSet<SubAccount> SubAccounts { get; }
+        DbSet<RoleTemplate> RoleTemplates { get; }
+        
+        // New role-based authorization entities
+        DbSet<Role> Roles { get; }
+        DbSet<Permission> Permissions { get; }
+        DbSet<RolePermission> RolePermissions { get; }
+        DbSet<EmailVerificationOtp> EmailVerificationOtps { get; }
+        DbSet<SecurityEmail> SecurityEmails { get; }
         
         // Note: SensorReadings and AuditLogs are now in MongoDB
         // Use ISensorReadingRepository and IAuditLogRepository instead

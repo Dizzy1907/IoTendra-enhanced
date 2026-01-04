@@ -14,7 +14,7 @@ namespace IoTendra.Api.Services
             _configuration = configuration;
         }
 
-        public string GenerateToken(string userId, string email, string userName, string role)
+        public string GenerateToken(string userId, string email, string userName, string role, string tenantId)
         {
             var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_configuration["Jwt:Key"]!));
             var credentials = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
@@ -24,7 +24,8 @@ namespace IoTendra.Api.Services
                 new Claim(ClaimTypes.NameIdentifier, userId),
                 new Claim(ClaimTypes.Email, email),
                 new Claim(ClaimTypes.Name, userName),
-                new Claim(ClaimTypes.Role, role)
+                new Claim(ClaimTypes.Role, role),
+                new Claim("TenantId", tenantId)
             };
 
             var token = new JwtSecurityToken(

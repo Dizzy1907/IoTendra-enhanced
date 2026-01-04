@@ -6,45 +6,49 @@ body {
 @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;700&display=swap');
 
 :root {
-  /* Premium Modern Dark Mode */
-  --bg: #0b0c15;
-  /* Deep Matte Black/Blue */
-  --bg-card: rgba(30, 32, 45, 0.7);
-  /* Matte Card with Blur */
-  --glass: rgba(255, 255, 255, 0.03);
-  --txt: #e2e8f0;
-  /* Soft White */
+  /* Tech Modern Dark Mode - Blue/Orange Theme */
+  --bg: #0a0e17;
+  /* Deep Space Navy */
+  --bg-card: rgba(16, 24, 40, 0.9);
+  /* Rich Dark Card */
+  --glass: rgba(255, 255, 255, 0.04);
+  --txt: #f1f5f9;
+  /* Clean White */
   --mut: #94a3b8;
-  /* Muted Slate */
-  --pri: #ffd54f;
-  /* Premium Soft Yellow */
-  --sec: #22d3ee;
-  /* Cyan Accent */
-  --warn: #fb7185;
-  /* Soft Red */
-  --bord: rgba(255, 255, 255, 0.06);
+  /* Slate Gray */
+  --pri: #3b82f6;
+  /* Electric Blue - Primary Tech */
+  --sec: #f97316;
+  /* Vibrant Orange - Accent */
+  --warn: #ef4444;
+  /* Alert Red */
+  --bord: rgba(59, 130, 246, 0.15);
+  /* Subtle Blue Border */
+  --gradient-accent: linear-gradient(135deg, #3b82f6 0%, #06b6d4 50%, #f97316 100%);
+  --gradient-header: linear-gradient(135deg, #1e1b4b 0%, #312e81 50%, #0f172a 100%);
 }
 
 [data-theme="light"] {
-  /* Fresh Vibrant Mode with Yellow Accents */
-  --bg: #fdfdfe;
-  /* Crisp White (Cool tint) */
-  --bg-card: rgba(255, 255, 255, 0.85);
-  /* Frosty White */
-  --glass: rgba(255, 255, 255, 0.5);
-  /* Clean Glass */
+  /* Clean Light Mode with Tech Accents */
+  --bg: #f8fafc;
+  /* Cool White */
+  --bg-card: rgba(255, 255, 255, 0.95);
+  /* Pure White Card */
+  --glass: rgba(255, 255, 255, 0.7);
   --txt: #0f172a;
-  /* Sharp Navy/Black */
+  /* Deep Navy Text */
   --mut: #64748b;
-  /* Cool Slate Gray */
-  --pri: #eab308;
-  /* Vibrant Yellow/Amber for Light Mode visibility */
-  --sec: #ec4899;
-  /* Hot Pink (Vibrant Accent) */
-  --warn: #f43f5e;
-  /* Bright Rose */
-  --bord: rgba(148, 163, 184, 0.2);
-  /* Cool Gray Border */
+  /* Cool Slate */
+  --pri: #2563eb;
+  /* Strong Blue for Light Mode */
+  --sec: #ea580c;
+  /* Deep Orange */
+  --warn: #dc2626;
+  /* Red Alert */
+  --bord: rgba(37, 99, 235, 0.12);
+  /* Blue Border */
+  --gradient-accent: linear-gradient(135deg, #2563eb 0%, #0891b2 50%, #ea580c 100%);
+  --gradient-header: linear-gradient(135deg, #1e3a8a 0%, #1e40af 100%);
 }
 
 body {
@@ -55,21 +59,19 @@ body {
   transition: background 0.3s ease, color 0.3s ease;
 }
 
-/* Background Gradients for Dark Mode */
+/* Background for Dark Mode - Deep Tech Navy with Gradient Glows */
 :root:not([data-theme="light"]) body {
-  background: radial-gradient(1200px 700px at 10% -10%, rgba(110, 231, 255, 0.18), transparent 55%),
-    radial-gradient(900px 500px at 90% 10%, rgba(255, 106, 193, 0.14), transparent 55%),
-    radial-gradient(900px 600px at 30% 120%, rgba(34, 197, 94, 0.10), transparent 55%),
-    linear-gradient(180deg, #05060a, #070812 60%, #05060a);
+  background:
+    radial-gradient(1200px 700px at 0% 0%, rgba(59, 130, 246, 0.15), transparent 50%),
+    radial-gradient(1000px 600px at 100% 20%, rgba(249, 115, 22, 0.12), transparent 50%),
+    radial-gradient(800px 500px at 50% 100%, rgba(6, 182, 212, 0.08), transparent 50%),
+    linear-gradient(180deg, #0a0e17 0%, #111827 50%, #0a0e17 100%);
 }
 
-/* Background Gradients for Light Mode */
+/* Background for Light Mode - Clean White with Subtle Tech Accents */
 [data-theme="light"] body {
   background:
-    radial-gradient(circle at 0% 0%, rgba(14, 165, 233, 0.15), transparent 50%),
-    /* Blue Glow */
-    radial-gradient(circle at 100% 100%, rgba(236, 72, 153, 0.15), transparent 50%),
-    /* Pink Glow */
-    linear-gradient(to bottom, #fdfdfe, #f1f5f9);
-  /* Crisp Cool White Gradient */
+    radial-gradient(ellipse at 0% 0%, rgba(37, 99, 235, 0.08), transparent 40%),
+    radial-gradient(ellipse at 100% 100%, rgba(234, 88, 12, 0.06), transparent 40%),
+    linear-gradient(to bottom, #f8fafc, #f1f5f9 50%, #e2e8f0);
 }

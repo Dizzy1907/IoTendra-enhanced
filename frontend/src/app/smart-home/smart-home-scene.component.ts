@@ -308,8 +308,8 @@ export class SmartHomeSceneComponent
   rendererCanvas!: ElementRef<HTMLCanvasElement>;
 
   @Input() initialViewMode: ViewMode = 'exterior';
-  @Input() exteriorModelUrl = 'assets/models/full_home.glb';
-  @Input() interiorModelUrl = 'assets/models/modern_apartment.glb';
+  @Input() exteriorModelUrl = '';
+  @Input() interiorModelUrl = '';
 
   viewMode: ViewMode = 'exterior';
   private renderer!: THREE.WebGLRenderer;
@@ -624,121 +624,225 @@ export class SmartHomeSceneComponent
   private loadModels(): void {
     const loader = new GLTFLoader();
 
-    // Load exterior model
-    loader.load(
-      this.exteriorModelUrl,
-      (gltf) => {
-        if (this.exteriorModel) {
-          this.exteriorGroup.remove(this.exteriorModel);
+    // Load exterior model only if URL is provided
+    if (this.exteriorModelUrl && this.exteriorModelUrl.trim()) {
+      loader.load(
+        this.exteriorModelUrl,
+        (gltf) => {
+          if (this.exteriorModel) {
+            this.exteriorGroup.remove(this.exteriorModel);
+          }
+          this.exteriorModel = gltf.scene;
+          this.exteriorModel.scale.set(1, 1, 1);
+          this.exteriorModel.position.set(0, 0, 0);
+          this.exteriorGroup.add(this.exteriorModel);
+        },
+        undefined,
+        (err) => {
+          console.warn('Error loading exterior model:', err);
+          this.createFallbackExterior();
         }
-        this.exteriorModel = gltf.scene;
-        this.exteriorModel.scale.set(1, 1, 1);
-        this.exteriorModel.position.set(0, 0, 0);
-        this.exteriorGroup.add(this.exteriorModel);
-      },
-      undefined,
-      (err) => console.error('Error loading exterior model:', err)
-    );
+      );
+    } else {
+      this.createFallbackExterior();
+    }
 
-    // Load interior model (modern apartment)
-    loader.load(
-      this.interiorModelUrl,
-      (gltf) => {
-        if (this.modernApartmentModel) {
-          this.interiorGroup.remove(this.modernApartmentModel);
+    // Load interior model only if URL is provided
+    if (this.interiorModelUrl && this.interiorModelUrl.trim()) {
+      loader.load(
+        this.interiorModelUrl,
+        (gltf) => {
+          if (this.modernApartmentModel) {
+            this.interiorGroup.remove(this.modernApartmentModel);
+          }
+          this.modernApartmentModel = gltf.scene;
+          this.modernApartmentModel.scale.set(1, 1, 1);
+          this.modernApartmentModel.position.set(0, 0, 0);
+
+          this.processInteriorModel();
+          this.interiorGroup.add(this.modernApartmentModel);
+        },
+        undefined,
+        (err) => {
+          console.warn('Error loading interior model:', err);
+          this.createFallbackInterior();
         }
-        this.modernApartmentModel = gltf.scene;
-        this.modernApartmentModel.scale.set(1, 1, 1);
-        this.modernApartmentModel.position.set(0, 0, 0);
+      );
+    } else {
+      this.createFallbackInterior();
+    }
+  }
 
-        // --- PROCESSING INTERACTABLES (Ported) ---
-        this.meshes = [];
-        this.lights = [];
+  private createFallbackExterior(): void {
+    // Simple house shape
+    const houseGroup = new THREE.Group();
+    
+    // House base
+    const houseGeometry = new THREE.BoxGeometry(8, 6, 8);
+    const houseMaterial = new THREE.MeshStandardMaterial({ color: 0xffffff });
+    const house = new THREE.Mesh(houseGeometry, houseMaterial);
+    house.position.y = 3;
+    houseGroup.add(house);
+    
+    // Roof
+    const roofGeometry = new THREE.ConeGeometry(6, 3, 4);
+    const roofMaterial = new THREE.MeshStandardMaterial({ color: 0x8b4513 });
+    const roof = new THREE.Mesh(roofGeometry, roofMaterial);
+    roof.position.y = 7.5;
+    roof.rotation.y = Math.PI / 4;
+    houseGroup.add(roof);
+    
+    // Door
+    const doorGeometry = new THREE.BoxGeometry(1.5, 3, 0.2);
+    const doorMaterial = new THREE.MeshStandardMaterial({ color: 0x654321 });
+    const door = new THREE.Mesh(doorGeometry, doorMaterial);
+    door.position.set(0, 1.5, 4.1);
+    houseGroup.add(door);
+    
+    this.exteriorModel = houseGroup;
+    this.exteriorGroup.add(this.exteriorModel);
+  }
 
-        this.modernApartmentModel.traverse((child: any) => {
-          // Lights
-          if (child.isLight) {
-            this.lights.push(child);
-            child.userData['isLight'] = true;
-          }
-
-          // Light Containers
-          if (child.isObject3D && !child.isMesh && child.name.toLowerCase().endsWith('_light')) {
-            let hasLightChild = false;
-            child.traverse((c: any) => { if (c.isLight) hasLightChild = true; });
-            if (hasLightChild) {
-              child.userData['type'] = 'light';
-              child.userData['isInteractable'] = true;
-              if (child.name.toLowerCase().includes('window')) child.userData['lightType'] = 'natural';
-              else child.userData['lightType'] = 'bulb';
-              this.meshes.push(child as any);
-            }
-          }
-
-          if ((child as THREE.Mesh).isMesh) {
-            const mesh = child as THREE.Mesh;
-            const nameLower = mesh.name.toLowerCase();
-
-            // Hide helper objects
-            if (nameLower.includes('ctrl') || nameLower.includes('cutter') || nameLower.includes('hole')) {
-              mesh.visible = false;
-              return;
-            }
-
-            this.meshes.push(mesh);
-            this.initialRotations.set(mesh.name, mesh.rotation.clone());
-            this.initialPositions.set(mesh.name, mesh.position.clone());
-            this.initialScales.set(mesh.name, mesh.scale.clone());
-
-            let isInteractable = false;
-            if ((nameLower === 'door' || /^door\d+$/.test(nameLower)) && !nameLower.includes('frame')) {
-              mesh.userData['type'] = 'door';
-              isInteractable = true;
-            } else if (/^window[lr]\d*$/.test(nameLower)) {
-              mesh.userData['type'] = 'window';
-              isInteractable = true;
-            } else if (nameLower.endsWith('_panel')) {
-              mesh.userData['type'] = 'curtain';
-              isInteractable = true;
-            } else {
-              mesh.userData['type'] = 'static';
-            }
-
-            // Materials (Glass)
-            if (mesh.material) {
-              const mat = mesh.material as THREE.MeshStandardMaterial;
-              mat.side = THREE.DoubleSide;
-              const isGlass = nameLower.includes('window') || nameLower.includes('cam') || mat.name.toLowerCase().includes('glass');
-              if (isGlass) {
-                mesh.material = new THREE.MeshStandardMaterial({
-                  color: 0xaaddff, metalness: 0.1, roughness: 0.05,
-                  transparent: true, opacity: 0.15, side: THREE.DoubleSide, depthWrite: false
-                });
-              } else {
-                mat.transparent = false;
-                mat.opacity = 1.0;
-              }
-            }
-            mesh.userData['isInteractable'] = isInteractable;
-          }
-        });
-
-        // Link curtains
-        this.meshes.forEach(m => {
-          if (m.userData['type'] === 'curtain') this.linkCurtainToLights(m);
-        });
-
-        // Center model
-        const box = new THREE.Box3().setFromObject(this.modernApartmentModel);
-        const center = box.getCenter(new THREE.Vector3());
-        this.modernApartmentModel.position.sub(center);
-
-        // Add to interior group
-        this.interiorGroup.add(this.modernApartmentModel);
-      },
-      undefined,
-      (err) => console.error('Error loading interior model:', err)
+  private createFallbackInterior(): void {
+    // Simple room layout
+    const interiorGroup = new THREE.Group();
+    
+    // Floor
+    const floorGeometry = new THREE.PlaneGeometry(16, 16);
+    const floorMaterial = new THREE.MeshStandardMaterial({ color: 0xf5f5dc });
+    const floor = new THREE.Mesh(floorGeometry, floorMaterial);
+    floor.rotation.x = -Math.PI / 2;
+    interiorGroup.add(floor);
+    
+    // Walls
+    const wallHeight = 3;
+    const wallThickness = 0.2;
+    const wallMaterial = new THREE.MeshStandardMaterial({ color: 0xe6e6fa });
+    
+    // North wall
+    const northWall = new THREE.Mesh(
+      new THREE.BoxGeometry(16, wallHeight, wallThickness),
+      wallMaterial
     );
+    northWall.position.set(0, wallHeight/2, -8);
+    interiorGroup.add(northWall);
+    
+    // South wall
+    const southWall = new THREE.Mesh(
+      new THREE.BoxGeometry(16, wallHeight, wallThickness),
+      wallMaterial
+    );
+    southWall.position.set(0, wallHeight/2, 8);
+    interiorGroup.add(southWall);
+    
+    // East wall
+    const eastWall = new THREE.Mesh(
+      new THREE.BoxGeometry(wallThickness, wallHeight, 16),
+      wallMaterial
+    );
+    eastWall.position.set(8, wallHeight/2, 0);
+    interiorGroup.add(eastWall);
+    
+    // West wall
+    const westWall = new THREE.Mesh(
+      new THREE.BoxGeometry(wallThickness, wallHeight, 16),
+      wallMaterial
+    );
+    westWall.position.set(-8, wallHeight/2, 0);
+    interiorGroup.add(westWall);
+    
+    this.modernApartmentModel = interiorGroup;
+    this.interiorGroup.add(this.modernApartmentModel);
+    
+    // Initialize empty arrays for fallback
+    this.meshes = [];
+    this.lights = [];
+  }
+
+  private processInteriorModel(): void {
+    if (!this.modernApartmentModel) return;
+    
+    // --- PROCESSING INTERACTABLES (Ported) ---
+    this.meshes = [];
+    this.lights = [];
+
+    this.modernApartmentModel.traverse((child: any) => {
+      // Lights
+      if (child.isLight) {
+        this.lights.push(child);
+        child.userData['isLight'] = true;
+      }
+
+      // Light Containers
+      if (child.isObject3D && !child.isMesh && child.name.toLowerCase().endsWith('_light')) {
+        let hasLightChild = false;
+        child.traverse((c: any) => { if (c.isLight) hasLightChild = true; });
+        if (hasLightChild) {
+          child.userData['type'] = 'light';
+          child.userData['isInteractable'] = true;
+          if (child.name.toLowerCase().includes('window')) child.userData['lightType'] = 'natural';
+          else child.userData['lightType'] = 'bulb';
+          this.meshes.push(child as any);
+        }
+      }
+
+      if ((child as THREE.Mesh).isMesh) {
+        const mesh = child as THREE.Mesh;
+        const nameLower = mesh.name.toLowerCase();
+
+        // Hide helper objects
+        if (nameLower.includes('ctrl') || nameLower.includes('cutter') || nameLower.includes('hole')) {
+          mesh.visible = false;
+          return;
+        }
+
+        this.meshes.push(mesh);
+        this.initialRotations.set(mesh.name, mesh.rotation.clone());
+        this.initialPositions.set(mesh.name, mesh.position.clone());
+        this.initialScales.set(mesh.name, mesh.scale.clone());
+
+        let isInteractable = false;
+        if ((nameLower === 'door' || /^door\d+$/.test(nameLower)) && !nameLower.includes('frame')) {
+          mesh.userData['type'] = 'door';
+          isInteractable = true;
+        } else if (/^window[lr]\d*$/.test(nameLower)) {
+          mesh.userData['type'] = 'window';
+          isInteractable = true;
+        } else if (nameLower.endsWith('_panel')) {
+          mesh.userData['type'] = 'curtain';
+          isInteractable = true;
+        } else {
+          mesh.userData['type'] = 'static';
+        }
+
+        // Materials (Glass)
+        if (mesh.material) {
+          const mat = mesh.material as THREE.MeshStandardMaterial;
+          mat.side = THREE.DoubleSide;
+          const isGlass = nameLower.includes('window') || nameLower.includes('cam') || mat.name.toLowerCase().includes('glass');
+          if (isGlass) {
+            mesh.material = new THREE.MeshStandardMaterial({
+              color: 0xaaddff, metalness: 0.1, roughness: 0.05,
+              transparent: true, opacity: 0.15, side: THREE.DoubleSide, depthWrite: false
+            });
+          } else {
+            mat.transparent = false;
+            mat.opacity = 1.0;
+          }
+        }
+        mesh.userData['isInteractable'] = isInteractable;
+      }
+    });
+
+    // Link curtains
+    this.meshes.forEach(m => {
+      if (m.userData['type'] === 'curtain') this.linkCurtainToLights(m);
+    });
+
+    // Center model
+    const box = new THREE.Box3().setFromObject(this.modernApartmentModel);
+    const center = box.getCenter(new THREE.Vector3());
+    this.modernApartmentModel.position.sub(center);
   }
 
   private buildExterior(): void {

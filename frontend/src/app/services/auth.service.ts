@@ -11,6 +11,7 @@ export interface User {
   email: string;
   role: string;
   profilePictureUrl?: string;
+  preferences?: string; // JSON string
 }
 
 export interface RegisterRequest {
@@ -25,14 +26,27 @@ export interface SetPasswordRequest {
 }
 
 export interface LoginRequest {
-  Username: string;
-  Password: string;
+  username: string;
+  password: string;
 }
 
 export interface UpdateProfileRequest {
   userName: string;
   email?: string;
   profilePictureUrl?: string;
+  preferences?: string;
+}
+
+export interface InitiateActivationRequest {
+  username: string;
+  email: string;
+}
+
+export interface CompleteActivationRequest {
+  username: string;
+  email: string;
+  code: string;
+  newPassword: string;
 }
 
 /**
@@ -47,6 +61,7 @@ export type AuthResponse = {
   email?: string;
   role?: string;
   accessToken?: string;
+  preferences?: string;
 };
 
 @Injectable({ providedIn: 'root' })
@@ -64,7 +79,7 @@ export class AuthService {
     private router: Router,
     @Optional() @Inject(API_BASE_URL) baseUrl?: string
   ) {
-    const normalizedBase = (baseUrl ?? 'http://localhost:5084').replace(/\/+$/, '');
+    const normalizedBase = (baseUrl ?? 'http://localhost:5083').replace(/\/+$/, '');
     this.authRoot = `${normalizedBase}/api/auth`;
   }
 
@@ -82,6 +97,14 @@ export class AuthService {
         }
       })
     );
+  }
+
+  initiateActivation(request: InitiateActivationRequest): Observable<any> {
+    return this.http.post<any>(`${this.authRoot}/initiate-activation`, request);
+  }
+
+  completeActivation(request: CompleteActivationRequest): Observable<any> {
+    return this.http.post<any>(`${this.authRoot}/complete-activation`, request);
   }
 
   setPassword(request: SetPasswordRequest): Observable<AuthResponse> {
@@ -128,7 +151,7 @@ export class AuthService {
     localStorage.removeItem(this.STORAGE_USER);
     localStorage.removeItem(this.STORAGE_TOKEN);
     this.currentUserSubject.next(null);
-    this.router.navigate(['/']);
+    this.router.navigate(['/login']);
   }
 
   get currentUser(): User | null {

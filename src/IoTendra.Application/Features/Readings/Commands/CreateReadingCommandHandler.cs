@@ -39,7 +39,9 @@ namespace IoTendra.Application.Features.Readings.Commands
             if (device == null)
             {
                 // Cihaz yoksa yeni oluştur (Topic formatı: home/{isim})
-                device = new Device(request.DeviceName, $"home/{request.DeviceName}", DeviceType.Sensor);
+                // Auto-provisioning: Generate a random Serial Number for now
+                var serialNumber = Guid.NewGuid().ToString().ToUpper();
+                device = new Device(request.DeviceName, serialNumber, $"home/{request.DeviceName}", DeviceType.Sensor);
                 _context.Devices.Add(device);
                 isNewDevice = true;
             }

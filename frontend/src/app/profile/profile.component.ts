@@ -65,6 +65,29 @@ import { ThemeService } from '../services/theme.service';
                       <label>Email</label>
                       <input [(ngModel)]="editData.email" placeholder="Email" disabled> 
                    </div>
+                   <div class="form-group">
+                      <label>Gender (Motion Video)</label>
+                      <select [(ngModel)]="editData.gender" style="width:100%; padding:10px; background:rgba(0,0,0,0.3); border:1px solid var(--bord); border-radius:6px; color:var(--txt);">
+                          <option value="male">Male</option>
+                          <option value="female">Female</option>
+                      </select>
+                   </div>
+                   <div class="form-group">
+                      <label>Phone Number</label>
+                      <input [(ngModel)]="editData.phone" placeholder="+1 234 567 8900">
+                   </div>
+                   <div class="form-group">
+                      <label>Date of Birth</label>
+                      <input type="date" [(ngModel)]="editData.birthDate">
+                   </div>
+                   <div class="form-group">
+                      <label>Address</label>
+                      <input [(ngModel)]="editData.address" placeholder="123 Smart St, City">
+                   </div>
+                   <div class="form-group">
+                      <label>Bio</label>
+                      <textarea [(ngModel)]="editData.bio" rows="3" placeholder="Short bio..." style="width:100%; padding:10px; background:rgba(0,0,0,0.3); border:1px solid var(--bord); border-radius:6px; color:var(--txt); resize:vertical; font-family:inherit;"></textarea>
+                   </div>
                 </div>
                 <div class="btn-group">
                    <button class="btn save" (click)="saveProfile()">Save</button>
@@ -197,10 +220,21 @@ export class ProfileComponent {
     voiceCommands: true,
     notifications: true,
     animations: true,
-    tempUnit: 'C'
+    tempUnit: 'C',
+    gender: 'male' as 'male' | 'female'
   };
 
-  editData: { userName: string; email: string; profilePictureUrl?: string } = { userName: '', email: '' };
+  // Extended Edit Data
+  editData: {
+    userName: string;
+    email: string;
+    profilePictureUrl?: string;
+    phone?: string;
+    bio?: string;
+    birthDate?: string;
+    address?: string;
+    gender?: 'male' | 'female';
+  } = { userName: '', email: '' };
 
   constructor(
     private authService: AuthService,
@@ -209,7 +243,29 @@ export class ProfileComponent {
     this.authService.currentUser$.subscribe(u => {
       this.user = u;
       if (u) {
-        this.editData = { userName: u.userName, email: u.email, profilePictureUrl: u.profilePictureUrl };
+        // Parse preferences to load extended data
+        let prefs: any = {};
+        try {
+          if (u.preferences) prefs = JSON.parse(u.preferences);
+        } catch (e) {
+          console.error('Failed to parse preferences', e);
+        }
+
+        // Sync settings from current user prefs if available
+        if (prefs) {
+          this.settings = { ...this.settings, ...prefs };
+        }
+
+        this.editData = {
+          userName: u.userName,
+          email: u.email,
+          profilePictureUrl: u.profilePictureUrl,
+          phone: prefs.phone || '',
+          bio: prefs.bio || '',
+          birthDate: prefs.birthDate || '',
+          address: prefs.address || '',
+          gender: prefs.gender || 'male'
+        };
       }
     });
 
@@ -218,8 +274,25 @@ export class ProfileComponent {
   }
 
   /* --- PROFILE EDIT LOGIC --- */
+  /* --- PROFILE EDIT LOGIC --- */
   enableEdit() {
     this.isEditing = true;
+    // Refresh edit data from current user state
+    if (this.user) {
+      let prefs: any = {};
+      try { if (this.user.preferences) prefs = JSON.parse(this.user.preferences); } catch { }
+
+      this.editData = {
+        userName: this.user.userName,
+        email: this.user.email,
+        profilePictureUrl: this.user.profilePictureUrl,
+        phone: prefs.phone || '',
+        bio: prefs.bio || '',
+        birthDate: prefs.birthDate || '',
+        address: prefs.address || '',
+        gender: this.settings.gender
+      };
+    }
   }
 
   cancelEdit() {
@@ -248,15 +321,31 @@ export class ProfileComponent {
   }
 
   saveProfile() {
+    // 1. Update settings locally
+    this.settings.gender = this.editData.gender || 'male';
+    this.saveSettings();
+
+    // 2. Prepare preferences JSON for backend
+    const prefsToSave = {
+      ...this.settings, // Include all existing settings
+      phone: this.editData.phone,
+      bio: this.editData.bio,
+      birthDate: this.editData.birthDate,
+      address: this.editData.address,
+      gender: this.editData.gender // Ensure gender is saved
+    };
+
+    // 3. Send update
     this.authService.updateProfile({
       userName: this.editData.userName,
       profilePictureUrl: this.editData.profilePictureUrl,
-      email: this.editData.email
+      preferences: JSON.stringify(prefsToSave)
     }).subscribe({
       next: () => {
         this.isEditing = false;
+        // User update triggers subscription to refresh UI
       },
-      error: (err) => alert('Save failed')
+      error: (err) => alert('Update failed: ' + err.message)
     });
   }
 
@@ -288,6 +377,11 @@ export class ProfileComponent {
     this.saveSettings();
   }
 
+  toggleGender() {
+    this.settings.gender = this.settings.gender === 'male' ? 'female' : 'male';
+    this.saveSettings();
+  }
+
   saveSettings() {
     this.authService.updatePreferences(this.settings).subscribe();
   }
@@ -296,6 +390,6 @@ export class ProfileComponent {
   resolveUrl(url?: string): string | undefined {
     if (!url) return undefined;
     if (url.startsWith('http')) return url;
-    return `http://localhost:5084${url}`;
+    return `http://localhost:5083${url}`;
   }
 }

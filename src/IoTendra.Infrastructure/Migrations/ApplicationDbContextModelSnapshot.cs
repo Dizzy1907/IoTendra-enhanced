@@ -17,34 +17,6 @@ namespace IoTendra.Infrastructure.Migrations
 #pragma warning disable 612, 618
             modelBuilder.HasAnnotation("ProductVersion", "8.0.6");
 
-            modelBuilder.Entity("IoTendra.Domain.Entities.AuditLog", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("ActorUsername")
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("Details")
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("EventType")
-                        .IsRequired()
-                        .HasColumnType("TEXT");
-
-                    b.Property<DateTime>("Timestamp")
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("Username")
-                        .IsRequired()
-                        .HasColumnType("TEXT");
-
-                    b.HasKey("Id");
-
-                    b.ToTable("AuditLogs");
-                });
-
             modelBuilder.Entity("IoTendra.Domain.Entities.AutomationRule", b =>
                 {
                     b.Property<Guid>("Id")
@@ -120,40 +92,114 @@ namespace IoTendra.Infrastructure.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("SerialNumber")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("SubAccountId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("TEXT");
+
                     b.Property<int>("Type")
                         .HasColumnType("INTEGER");
 
                     b.HasKey("Id");
 
+                    b.HasIndex("SerialNumber")
+                        .IsUnique();
+
+                    b.HasIndex("SubAccountId");
+
+                    b.HasIndex("TenantId");
+
                     b.ToTable("Devices");
                 });
 
-            modelBuilder.Entity("IoTendra.Domain.Entities.SensorReading", b =>
+            modelBuilder.Entity("IoTendra.Domain.Entities.RoleTemplate", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("TEXT");
 
-                    b.Property<Guid>("DeviceId")
-                        .HasColumnType("TEXT");
-
-                    b.Property<DateTime>("Timestamp")
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("Unit")
+                    b.Property<string>("Name")
                         .IsRequired()
                         .HasColumnType("TEXT");
 
-                    b.Property<double>("Value")
-                        .HasColumnType("REAL");
+                    b.Property<string>("PermissionsJson")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("TEXT");
 
                     b.HasKey("Id");
 
-                    b.HasIndex("DeviceId");
+                    b.HasIndex("TenantId");
 
-                    b.HasIndex("Timestamp");
+                    b.ToTable("RoleTemplates");
+                });
 
-                    b.ToTable("SensorReadings");
+            modelBuilder.Entity("IoTendra.Domain.Entities.SubAccount", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Address")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Description")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId");
+
+                    b.ToTable("SubAccounts");
+                });
+
+            modelBuilder.Entity("IoTendra.Domain.Entities.Tenant", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("MaxDevices")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("MaxUsers")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("OwnerContact")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Tenants");
                 });
 
             modelBuilder.Entity("IoTendra.Domain.Entities.User", b =>
@@ -162,16 +208,13 @@ namespace IoTendra.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("ActivationTokenHash")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Email")
                         .IsRequired()
                         .HasMaxLength(200)
                         .HasColumnType("TEXT");
-
-                    b.Property<bool>("FirstLoginCompleted")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<bool>("IsActive")
-                        .HasColumnType("INTEGER");
 
                     b.Property<DateTime?>("LastLoginAt")
                         .HasColumnType("TEXT");
@@ -188,28 +231,114 @@ namespace IoTendra.Infrastructure.Migrations
                     b.Property<int>("Role")
                         .HasColumnType("INTEGER");
 
+                    b.Property<Guid?>("RoleTemplateId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("State")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid?>("SubAccountId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("UserName")
                         .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("TEXT");
+
+                    b.Property<bool>("UsernameLoginEnabled")
+                        .HasColumnType("INTEGER");
 
                     b.HasKey("Id");
 
                     b.HasIndex("Email")
                         .IsUnique();
 
+                    b.HasIndex("RoleTemplateId");
+
+                    b.HasIndex("SubAccountId");
+
+                    b.HasIndex("TenantId", "UserName")
+                        .IsUnique();
+
                     b.ToTable("Users");
                 });
 
-            modelBuilder.Entity("IoTendra.Domain.Entities.SensorReading", b =>
+            modelBuilder.Entity("IoTendra.Domain.Entities.Device", b =>
                 {
-                    b.HasOne("IoTendra.Domain.Entities.Device", "Device")
+                    b.HasOne("IoTendra.Domain.Entities.SubAccount", "SubAccount")
                         .WithMany()
-                        .HasForeignKey("DeviceId")
+                        .HasForeignKey("SubAccountId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("IoTendra.Domain.Entities.Tenant", "Tenant")
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.Navigation("SubAccount");
+
+                    b.Navigation("Tenant");
+                });
+
+            modelBuilder.Entity("IoTendra.Domain.Entities.RoleTemplate", b =>
+                {
+                    b.HasOne("IoTendra.Domain.Entities.Tenant", "Tenant")
+                        .WithMany("RoleTemplates")
+                        .HasForeignKey("TenantId");
+
+                    b.Navigation("Tenant");
+                });
+
+            modelBuilder.Entity("IoTendra.Domain.Entities.SubAccount", b =>
+                {
+                    b.HasOne("IoTendra.Domain.Entities.Tenant", "Tenant")
+                        .WithMany("SubAccounts")
+                        .HasForeignKey("TenantId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.Navigation("Device");
+                    b.Navigation("Tenant");
+                });
+
+            modelBuilder.Entity("IoTendra.Domain.Entities.User", b =>
+                {
+                    b.HasOne("IoTendra.Domain.Entities.RoleTemplate", "RoleTemplate")
+                        .WithMany()
+                        .HasForeignKey("RoleTemplateId");
+
+                    b.HasOne("IoTendra.Domain.Entities.SubAccount", "SubAccount")
+                        .WithMany("Users")
+                        .HasForeignKey("SubAccountId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("IoTendra.Domain.Entities.Tenant", "Tenant")
+                        .WithMany("Users")
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("RoleTemplate");
+
+                    b.Navigation("SubAccount");
+
+                    b.Navigation("Tenant");
+                });
+
+            modelBuilder.Entity("IoTendra.Domain.Entities.SubAccount", b =>
+                {
+                    b.Navigation("Users");
+                });
+
+            modelBuilder.Entity("IoTendra.Domain.Entities.Tenant", b =>
+                {
+                    b.Navigation("RoleTemplates");
+
+                    b.Navigation("SubAccounts");
+
+                    b.Navigation("Users");
                 });
 #pragma warning restore 612, 618
         }

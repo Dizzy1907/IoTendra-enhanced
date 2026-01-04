@@ -102,7 +102,7 @@ export class DashboardApiService {
     private http: HttpClient,
     @Optional() @Inject(API_BASE_URL) baseUrl?: string
   ) {
-    const normalizedBase = (baseUrl ?? 'http://localhost:5084').replace(/\/+$/, '');
+    const normalizedBase = (baseUrl ?? 'http://localhost:5083').replace(/\/+$/, '');
     this.apiRoot = `${normalizedBase}/api`;
   }
 

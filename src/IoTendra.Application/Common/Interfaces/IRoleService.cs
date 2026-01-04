@@ -1,0 +1,36 @@
+using IoTendra.Domain.Entities;
+
+namespace IoTendra.Application.Common.Interfaces
+{
+    public interface IAuthorizationService
+    {
+        Task<bool> HasPermissionAsync(Guid userId, string permission);
+        Task<bool> CanAccessUrlAsync(Guid userId, string urlPath);
+        Task<string> GetUserUrlPrefixAsync(Guid userId);
+        Task<List<string>> GetUserPermissionsAsync(Guid userId);
+        Task<Role?> GetUserRoleAsync(Guid userId);
+        Task<bool> CanManageUserAsync(Guid managerId, Guid targetUserId);
+        Task<bool> CanControlDeviceAsync(Guid userId, Guid deviceId);
+        Task<List<Guid>> GetAccessibleSubAccountsAsync(Guid userId);
+    }
+
+    public interface IRoleService
+    {
+        Task<List<Role>> GetAllRolesAsync();
+        Task<Role?> GetRoleByIdAsync(Guid roleId);
+        Task<Role> CreateRoleAsync(string name, RoleType type, string urlPrefix, string? description = null);
+        Task<bool> AssignPermissionToRoleAsync(Guid roleId, Guid permissionId);
+        Task<bool> RemovePermissionFromRoleAsync(Guid roleId, Guid permissionId);
+        Task<List<Permission>> GetRolePermissionsAsync(Guid roleId);
+        Task<bool> DeleteRoleAsync(Guid roleId);
+        Task InitializeSystemRolesAsync();
+    }
+
+    public interface IPermissionService
+    {
+        Task<List<Permission>> GetAllPermissionsAsync();
+        Task<Permission?> GetPermissionByNameAsync(string name);
+        Task<Permission> CreatePermissionAsync(string name, PermissionCategory category, string? description = null);
+        Task InitializeSystemPermissionsAsync();
+    }
+}

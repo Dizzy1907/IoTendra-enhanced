@@ -136,7 +136,7 @@ interface RoomVM {
                        <div class="room-select-card" *ngFor="let r of rooms" 
                             (click)="toggleRoomSelection(r.id)"
                             [class.selected]="selectedRoomIds.has(r.id)">
-                            <div class="rs-img-frame" [style.borderColor]="selectedRoomIds.has(r.id) ? '#22d3ee' : 'rgba(255,255,255,0.2)'">
+                            <div class="rs-img-frame" [style.borderColor]="selectedRoomIds.has(r.id) ? '#3b82f6' : 'rgba(255,255,255,0.2)'">
                                 <img [src]="r.imageUrl">
                                 <div class="rs-overlay" *ngIf="selectedRoomIds.has(r.id)">✓</div>
                             </div>
@@ -279,9 +279,9 @@ interface RoomVM {
         box-shadow: 0 20px 40px -10px rgba(0,0,0,0.3); 
     }
     .scene-card.active-card { 
-        border: 1px solid rgba(56, 189, 248, 0.5); 
-        background: rgba(56, 189, 248, 0.05); 
-        box-shadow: 0 0 30px rgba(56, 189, 248, 0.1); 
+        border: 1px solid rgba(59, 130, 246, 0.5); 
+        background: rgba(59, 130, 246, 0.05); 
+        box-shadow: 0 0 30px rgba(59, 130, 246, 0.1); 
     }
     .s-name { font-size: 1.2rem; font-weight: 400; color: var(--txt); z-index: 2; letter-spacing: 0.5px; }
 
@@ -298,7 +298,7 @@ interface RoomVM {
     }
     .cp-title-row { display: flex; flex-direction: column; gap: 4px; }
     .cp-header h4 { font-size: 1.5rem; font-weight: 300; color: #fff; margin: 0; }
-    .scene-hint-text { font-size: 0.95rem; color: #38bdf8; font-weight: 400; }
+    .scene-hint-text { font-size: 0.95rem; color: #3b82f6; font-weight: 400; }
     
     .cp-close { color: #64748b; font-size: 2rem; line-height: 1; transition: .2s; }
     .cp-close:hover { color: #f1f5f9; transform: rotate(90deg); }
@@ -316,16 +316,16 @@ interface RoomVM {
     }
     .rs-img-frame img { width: 100%; height: 100%; object-fit: cover; filter: grayscale(100%) opacity(0.5) contrast(1.2); transition: .3s; }
     .room-select-card:hover img { filter: grayscale(0%) opacity(0.8); }
-    .room-select-card.selected .rs-img-frame { border-color: #38bdf8; box-shadow: 0 0 20px rgba(56, 189, 248, 0.2); transform: scale(1.1); }
+    .room-select-card.selected .rs-img-frame { border-color: #3b82f6; box-shadow: 0 0 20px rgba(59, 130, 246, 0.2); transform: scale(1.1); }
     .room-select-card.selected img { filter: grayscale(0%) opacity(1); }
     
     .rs-overlay {
-        position: absolute; inset: 0; background: rgba(56, 189, 248, 0.4); 
+        position: absolute; inset: 0; background: rgba(59, 130, 246, 0.4); 
         display: grid; place-items: center; color: white; font-weight: bold; font-size: 1.4rem;
         backdrop-filter: blur(2px);
     }
     .rs-name { font-size: 0.85rem; color: #64748b; font-weight: 400; text-align: center; letter-spacing: 0.3px; }
-    .room-select-card.selected .rs-name { color: #38bdf8; font-weight: 500; }
+    .room-select-card.selected .rs-name { color: #3b82f6; font-weight: 500; }
 
     /* Inputs & Buttons */
     .cp-footer { margin-top: 40px; padding-top: 30px; border-top: 1px solid rgba(255,255,255,0.05); display: flex; justify-content: space-between; align-items: center; }
@@ -338,10 +338,10 @@ interface RoomVM {
     
     .cp-btn { padding: 12px 30px; border-radius: 12px; font-weight: 500; font-size: 0.95rem; transition: .2s; cursor: pointer; border: none; letter-spacing: 0.5px; }
     .cp-btn.primary { 
-        background: linear-gradient(135deg, #38bdf8 0%, #0ea5e9 100%); 
-        color: #fff; box-shadow: 0 10px 20px -5px rgba(14, 165, 233, 0.4); 
+        background: linear-gradient(135deg, #3b82f6 0%, #f97316 100%); 
+        color: #fff; box-shadow: 0 10px 20px -5px rgba(59, 130, 246, 0.4); 
     }
-    .cp-btn.primary:hover { box-shadow: 0 15px 30px -5px rgba(14, 165, 233, 0.6); transform: translateY(-2px); }
+    .cp-btn.primary:hover { box-shadow: 0 15px 30px -5px rgba(59, 130, 246, 0.6); transform: translateY(-2px); }
     .cp-btn.outline { background: transparent; border: 1px solid rgba(255,255,255,0.1); color: #94a3b8; }
     .cp-btn.outline:hover { border-color: #cbd5e1; color: #fff; background: rgba(255,255,255,0.02); }
     .cp-btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none !important; box-shadow: none !important; }
@@ -362,23 +362,23 @@ interface RoomVM {
     .gauge-ring { position: absolute; inset: 0; border-radius: 50%; border: 2px solid rgba(255,255,255,0.05); }
     .gauge-fill {
        position: absolute; inset: 4px; border-radius: 50%; border: 2px solid transparent;
-       border-top-color: #38bdf8; border-right-color: #38bdf8;
-       transform: rotate(45deg); filter: drop-shadow(0 0 15px #38bdf8);
+       border-top-color: #3b82f6; border-right-color: #3b82f6;
+       transform: rotate(45deg); filter: drop-shadow(0 0 15px #3b82f6);
     }
     .gauge-center { display: flex; flex-direction: column; align-items: center; text-align: center; }
     .big-val { font-size: 2.5rem; font-weight: 200; color: #fff; letter-spacing: -1px; }
     .big-val small { font-size: 1rem; color: #64748b; font-weight: 400; margin-left: 4px; }
-    .saving { font-size: 0.85rem; color: #38bdf8; margin-top: 8px; font-weight: 500; letter-spacing: 0.5px; }
+    .saving { font-size: 0.85rem; color: #22c55e; margin-top: 8px; font-weight: 500; letter-spacing: 0.5px; }
 
     /* Toast Notifications */
     .notif-list { display: flex; flex-direction: column; gap: 16px; }
     .n-item {
        background: rgba(0,0,0,0.3); padding: 16px 20px; border-radius: 12px;
        font-size: 0.9rem; color: #cbd5e1; display: flex; justify-content: space-between; align-items: center;
-       border-left: 2px solid rgba(56, 189, 248, 0.5); 
+       border-left: 2px solid rgba(59, 130, 246, 0.5); 
        cursor: pointer; transition: .2s; backdrop-filter: blur(10px);
     }
-    .n-item:hover { background: rgba(255,255,255,0.05); transform: translateX(5px); border-left-color: #38bdf8; }
+    .n-item:hover { background: rgba(255,255,255,0.05); transform: translateX(5px); border-left-color: #3b82f6; }
     .arr { color: #64748b; font-weight: bold; font-size: 0.8rem; opacity: 0; transition: .2s; }
     .n-item:hover .arr { opacity: 1; }
 
@@ -389,8 +389,8 @@ interface RoomVM {
         position: relative; width: 40px; height: 40px; border-radius: 12px; 
         background: rgba(255,255,255,0.05); cursor: pointer; display: grid; place-items: center; transition: .2s; overflow: hidden;
     }
-    .file-btn:hover { background: rgba(56, 189, 248, 0.1); color: #38bdf8; }
-    .file-btn.has-img { border: 1px solid #38bdf8; }
+    .file-btn:hover { background: rgba(59, 130, 246, 0.1); color: #3b82f6; }
+    .file-btn.has-img { border: 1px solid #3b82f6; }
     
     @keyframes fadeIn { from { opacity: 0; transform: translateY(20px); filter: blur(10px); } to { opacity: 1; transform: translateY(0); filter: blur(0); } }
    

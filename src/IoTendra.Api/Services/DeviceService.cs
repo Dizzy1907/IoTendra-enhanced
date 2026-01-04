@@ -1,0 +1,115 @@
+using IoTendra.Application.Common.Interfaces;
+using IoTendra.Domain.Entities;
+using Microsoft.EntityFrameworkCore;
+
+namespace IoTendra.Api.Services
+{
+    public class DeviceService : IDeviceService
+    {
+        private readonly IApplicationDbContext _context;
+        private readonly ITenantService _tenantService;
+
+        public DeviceService(IApplicationDbContext context, ITenantService tenantService)
+        {
+            _context = context;
+            _tenantService = tenantService;
+        }
+
+        public async Task<Device> RegisterNewDeviceAsync(string name, string serialNumber, DeviceType type, string? mqttTopic = null)
+        {
+            var topic = mqttTopic ?? $"iotendra/devices/{serialNumber}";
+            var device = new Device(name, serialNumber, topic, type);
+            
+            _context.Devices.Add(device);
+            await _context.SaveChangesAsync(CancellationToken.None);
+            
+            return device;
+        }
+
+        public async Task<List<Device>> GetUnclaimedDevicesAsync()
+        {
+             return await _context.Devices
+                .Where(d => d.TenantId == null)
+                .ToListAsync();
+        }
+
+        public async Task<bool> ClaimDeviceAsync(string serialNumber)
+        {
+            var tenantId = _tenantService.TenantId;
+            if (tenantId == null) return false; // Must be authenticated as a tenant user
+
+            var device = await _context.Devices.FirstOrDefaultAsync(d => d.SerialNumber == serialNumber);
+            if (device == null) return false; // Not found
+            
+            if (device.TenantId != null) return false; // Already claimed
+
+            device.Claim(tenantId.Value);
+            await _context.SaveChangesAsync(CancellationToken.None);
+            return true;
+        }
+
+        public async Task<List<Device>> GetTenantDevicesAsync()
+        {
+            var tenantId = _tenantService.TenantId;
+            if (tenantId == null) return new List<Device>();
+
+            return await _context.Devices
+                .Where(d => d.TenantId == tenantId.Value)
+                .Include(d => d.SubAccount) // Include sub-account info
+                .ToListAsync();
+        }
+
+        public async Task<bool> AssignDeviceToSubAccountAsync(Guid deviceId, Guid subAccountId)
+        {
+            var tenantId = _tenantService.TenantId;
+            if (tenantId == null) return false;
+
+            var device = await _context.Devices.FirstOrDefaultAsync(d => d.Id == deviceId && d.TenantId == tenantId.Value);
+            if (device == null) return false;
+
+            // Verify SubAccount belongs to Tenant
+            var subAccount = await _context.SubAccounts.FirstOrDefaultAsync(s => s.Id == subAccountId && s.TenantId == tenantId.Value);
+            if (subAccount == null) return false;
+
+            device.AssignToSubAccount(subAccountId);
+            await _context.SaveChangesAsync(CancellationToken.None);
+            return true;
+        }
+
+        public async Task<bool> UnassignDeviceAsync(Guid deviceId)
+        {
+            var tenantId = _tenantService.TenantId;
+            if (tenantId == null) return false;
+
+            var device = await _context.Devices.FirstOrDefaultAsync(d => d.Id == deviceId && d.TenantId == tenantId.Value);
+            if (device == null) return false;
+
+            device.Unassign();
+            await _context.SaveChangesAsync(CancellationToken.None);
+            return true;
+        }
+
+        public async Task<bool> ControlDeviceAsync(Guid deviceId, string command, object? value = null)
+        {
+             var tenantId = _tenantService.TenantId;
+            if (tenantId == null) return false;
+
+            var device = await _context.Devices.FirstOrDefaultAsync(d => d.Id == deviceId && d.TenantId == tenantId.Value);
+            if (device == null) return false;
+
+            // TODO: Publish MQTT Message here
+            // _mqttService.Publish(device.MqttTopic/set, command);
+
+            // Simulation: Update local state if command is toggle
+            if (command == "toggle")
+            {
+                if (device.IsActive) device.Deactivate();
+                else device.UpdateLastSeen(); // Activate
+            }
+            // For now, simple state flip in DB
+            
+            await _context.SaveChangesAsync(CancellationToken.None);
+            return true;
+        }
+    }
+}

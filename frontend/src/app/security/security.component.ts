@@ -2,34 +2,20 @@
 import { CommonModule } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
 import { ThemeService } from '../services/theme.service';
 import { AuthService } from '../services/auth.service';
+import { NavbarComponent } from '../shared/components/navbar/navbar.component';
+import { RoleManagementComponent } from '../role-management/role-management.component';
+import { RoleService } from '../services/role.service';
 
 @Component({
   selector: 'app-security',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink],
+  imports: [CommonModule, FormsModule, NavbarComponent, RoleManagementComponent],
   template: `
     <div class="cyber-shell" [attr.data-theme]="themeService.theme$ | async">
-      <!-- STANDARD NAV BAR -->
-      <nav class="cyber-nav">
-        <div class="nav-left">
-           <button class="nav-icon-btn back-home" routerLink="/home"><svg viewBox="0 0 24 24"><path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></svg></button>
-           <div class="nav-links-row">
-             <a class="nav-link" routerLink="/home">Home</a>
-             <a class="nav-link" routerLink="/tour">Tour</a>
-             <a class="nav-link active">Security</a> <!-- Active -->
-             <a class="nav-link" routerLink="/profile">Profile</a>
-           </div>
-           <a class="nav-link" routerLink="/settings">Settings</a>
-        </div>
-        <div class="nav-right">
-           <div class="user-avatars">
-              <img [src]="(authService.currentUser$ | async)?.profilePictureUrl || 'https://i.pravatar.cc/150?u=1'" class="avatar">
-           </div>
-        </div>
-      </nav>
+      <!-- SHARED NAVBAR -->
+      <app-navbar activeLink="Security"></app-navbar>
 
       <div class="page-content">
         <header class="page-header">
@@ -63,9 +49,9 @@ import { AuthService } from '../services/auth.service';
                    <td>{{ log.timestamp | date:'short' }}</td>
                    <td class="high">{{ log.username }}</td>
                    <td>
-                     <span class="badge" [class.success]="log.eventType.includes('SUCCESS') || log.eventType === 'LOGIN'" 
-                                        [class.error]="log.eventType.includes('FAIL')">
-                       {{ log.eventType }}
+                     <span class="badge" [class.success]="log.eventType?.includes('SUCCESS') || log.eventType === 'LOGIN'" 
+                                        [class.error]="log.eventType?.includes('FAIL')">
+                       {{ log.eventType || 'Unknown' }}
                      </span>
                    </td>
                    <td>{{ log.actorUsername || '-' }}</td>
@@ -77,53 +63,60 @@ import { AuthService } from '../services/auth.service';
         </section>
 
         <!-- USER MANAGEMENT PANEL -->
-        <section *ngIf="activeTab === 'users'" class="panel">
-           <div class="panel-header">
-             <h2>User Management</h2>
-             <div class="actions">
-                <input type="text" placeholder="New Username" [(ngModel)]="newUsername" />
-                <input type="email" placeholder="New Email" [(ngModel)]="newEmail" />
-                <select [(ngModel)]="newRole">
-                    <option value="User">User</option>
-                    <option value="Admin">Admin</option>
-                </select>
-                <button class="create-btn" (click)="createUser()">Create User</button>
-             </div>
-           </div>
+        <section *ngIf="activeTab === 'users'" class="security-grid">
+           <!-- LEFT: USER MANAGEMENT -->
+           <div class="panel users-col">
+              <div class="panel-header">
+                <h2>User Management</h2>
+                <div class="actions">
+                  <input type="text" placeholder="New Username" [(ngModel)]="newUsername" />
+                  <input type="email" placeholder="New Email" [(ngModel)]="newEmail" />
+                  <select [(ngModel)]="newRole">
+                      <option *ngFor="let r of availableRoles" [value]="r.id">{{ r.name }}</option>
+                  </select>
+                  <button class="create-btn" (click)="createUser()">Create User</button>
+                </div>
+              </div>
 
-           <div class="table-wrapper">
-             <table>
-               <thead>
-                 <tr>
-                   <th>Username</th>
-                   <th>Email</th>
-                   <th>Role</th>
-                   <th>Status</th>
-                   <th>Last Login</th>
-                   <th>Actions</th>
-                 </tr>
-               </thead>
-               <tbody>
-                 <tr *ngFor="let u of users">
-                   <td>{{ u.userName }}</td>
-                   <td>{{ u.email }}</td>
-                   <td>
-                      <span class="role-badge" [class.admin]="u.role === 'Admin'">{{ u.role }}</span>
-                   </td>
-                   <td>
-                      <span [style.color]="u.isActive ? '#4ade80' : '#f43f5e'">
-                          {{ u.isActive ? 'Active' : 'Disabled' }}
-                      </span>
-                   </td>
-                   <td>{{ u.lastLoginAt ? (u.lastLoginAt | date:'short') : 'Never' }}</td>
-                   <td class="actions-cell">
-                      <button *ngIf="u.role !== 'Admin'" (click)="toggleStatus(u)">
-                          {{ u.isActive ? 'Disable' : 'Enable' }}
-                      </button>
-                   </td>
-                 </tr>
-               </tbody>
-             </table>
+              <div class="table-wrapper">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Username</th>
+                      <th>Email</th>
+                      <th>Role</th>
+                      <th>Status</th>
+                      <th>Last Login</th>
+                      <th>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr *ngFor="let u of users">
+                      <td>{{ u.userName }}</td>
+                      <td>{{ u.email }}</td>
+                      <td>
+                        <span class="role-badge" [class.admin]="u.role === 'Admin'">{{ u.role }}</span>
+                      </td>
+                      <td>
+                        <span [style.color]="u.isActive ? '#4ade80' : '#f43f5e'">
+                            {{ u.isActive ? 'Active' : 'Disabled' }}
+                        </span>
+                      </td>
+                      <td>{{ u.lastLoginAt ? (u.lastLoginAt | date:'short') : 'Never' }}</td>
+                      <td class="actions-cell">
+                        <button *ngIf="u.role !== 'Admin'" (click)="toggleStatus(u)">
+                            {{ u.isActive ? 'Disable' : 'Enable' }}
+                        </button>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+           </div>
+           
+           <!-- RIGHT: ROLE MANAGEMENT EMBEDDED -->
+           <div class="panel roles-col">
+               <app-role-management [embedded]="true"></app-role-management>
            </div>
         </section>
       </div>
@@ -162,6 +155,9 @@ import { AuthService } from '../services/auth.service';
     }
     .tabs button.active { background: var(--pri); color: #000; font-weight: bold; border-color: var(--pri); }
     
+    .security-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; align-items: start; }
+    @media(max-width: 1200px) { .security-grid { grid-template-columns: 1fr; } }
+    
     .panel { background: var(--bg-card); border-radius: 12px; padding: 20px; box-shadow: 0 4px 15px rgba(0,0,0,0.3); border: 1px solid var(--bord); backdrop-filter: blur(12px); }
     .panel-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
     h2 { color: var(--txt); font-size: 1.2rem; margin: 0; }
@@ -194,23 +190,33 @@ export class SecurityComponent implements OnInit {
   activeTab: 'logs' | 'users' = 'logs';
   logs: any[] = [];
   users: any[] = [];
+  availableRoles: any[] = []; // Dynamic roles
 
   // Create User Form
   newUsername = '';
   newEmail = '';
-  newRole = 'User';
+  newRole = ''; // Stores Role ID (Guid)
 
-  private apiUrl = 'http://localhost:5084/api/Security';
+  private apiUrl = 'http://localhost:5083/api/Security';
 
   constructor(
     private http: HttpClient,
     public themeService: ThemeService,
-    public authService: AuthService
+    public authService: AuthService,
+    private roleService: RoleService
   ) { }
 
   ngOnInit() {
     this.loadLogs();
     this.loadUsers();
+    this.loadRoles();
+  }
+
+  loadRoles() {
+    this.roleService.getRoles().subscribe(roles => {
+      this.availableRoles = roles;
+      if (roles.length > 0) this.newRole = roles[0].id; // Default select ID
+    });
   }
 
   loadLogs() {
@@ -222,11 +228,11 @@ export class SecurityComponent implements OnInit {
   }
 
   createUser() {
-    if (!this.newUsername || !this.newEmail) return;
+    if (!this.newUsername || !this.newEmail || !this.newRole) return;
     this.http.post(`${this.apiUrl}/user`, {
       userName: this.newUsername,
       email: this.newEmail,
-      role: this.newRole === 'Admin' ? 0 : 1
+      role: this.newRole // Sending GUID
     }).subscribe({
       next: () => {
         alert('User Created!');

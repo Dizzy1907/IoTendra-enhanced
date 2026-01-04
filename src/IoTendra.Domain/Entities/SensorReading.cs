@@ -20,5 +20,13 @@ namespace IoTendra.Domain.Entities
             Unit = unit;
             Timestamp = DateTime.UtcNow;
         }
+
+        public SensorReading(Guid deviceId, double value, string unit, DateTime timestamp)
+        {
+            DeviceId = deviceId;
+            Value = value;
+            Unit = unit;
+            Timestamp = timestamp;
+        }
     }
 }

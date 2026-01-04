@@ -57,12 +57,16 @@ export interface RoomVM {
            <div class="nav-links-group">
             <a class="nav-link active">Home</a>
             <a class="nav-link" routerLink="/tour">Tour</a>
+             <a class="nav-link" routerLink="/scenes">Scenes</a>
             <a class="nav-link" *ngIf="(currentUser$ | async)?.role === 'Admin'" routerLink="/security">Security</a>
             <a class="nav-link" routerLink="/profile">Profile</a>
+            <a class="nav-link" *ngIf="(currentUser$ | async)?.role === 'Admin'" routerLink="/devices">Devices</a>
+            <a class="nav-link" *ngIf="(currentUser$ | async)?.role === 'Admin'" routerLink="/roles">Roles</a>
+            <a class="nav-link" *ngIf="(currentUser$ | async)?.role === 'Admin'" routerLink="/sub-accounts">Sub-Accounts</a>
           </div>
         </div>
         <div class="nav-right">
-           <div class="user-avatars" routerLink="/profile" style="cursor: pointer">
+           <div class="user-avatars" routerLink="/profile" style="cursor:pointer">
               <img [src]="resolveUrl((currentUser$ | async)?.profilePictureUrl) || 'https://i.pravatar.cc/150?u=1'" class="avatar">
            </div>
            <button class="nav-icon-btn small" [class.active]="isListening" (click)="startVoiceControl()"><svg viewBox="0 0 24 24"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/></svg></button>
@@ -82,18 +86,16 @@ export interface RoomVM {
         </div>
       </nav>
 
-      <!-- MAIN LAYOUT GRID -->
-      <div class="cyber-grid" *ngIf="!selectedRoom">
+      <!-- MAIN LAYOUT-FULL WIDTH -->
+      <div class="main-dashboard">
           
-          <!-- LEFT COLUMN: QUICK ACTION & ROOMS -->
-          <div class="col-left">
+          <!-- TOP ROW:Quick Actions + Smart Recs + Energy Chart + Notifications -->
+          <div class="top-widgets-row">
               <!-- Quick Action Card -->
-              <div class="card quick-action">
-                  <div class="qa-header">
+              <div class="widget-card quick-action-widget">
+                  <div class="widget-header">
                       <h3>Quick Action</h3>
-
                   </div>
-                  
                   <div class="qa-content">
                       <div class="qa-weather">
                          <span class="icon">{{currentWeather?.icon || '☀️'}}</span>
@@ -102,16 +104,14 @@ export interface RoomVM {
                             <span class="cond">{{currentWeather?.desc || 'Loading...'}}</span>
                          </div>
                       </div>
-                      
                       <!-- 7-Day Forecast Mini Row -->
-                      <div class="weather-row" *ngIf="weather7Days.length > 0">
+                      <div class="weather-row" *ngIf="weather7Days.length> 0">
                           <div class="wr-item" *ngFor="let d of weather7Days">
                               <span class="wr-d">{{d.day}}</span>
                               <span class="wr-i">{{d.icon}}</span>
                               <span class="wr-t">{{formatTemp(d.temp)}}</span>
                           </div>
                       </div>
-                      
                       <div class="qa-buttons">
                           <button class="act-btn security" [class.active]="securityArmed" (click)="securityArmed = !securityArmed">
                               <div class="icon-circle"><svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></div>
@@ -125,35 +125,9 @@ export interface RoomVM {
                   </div>
               </div>
 
-              <!-- Room Controls -->
-              <div class="section-title">Room Controls</div>
-              <div class="rooms-grid">
-                  <div class="room-card" *ngFor="let r of rooms" (click)="selectRoom(r)">
-                      <div class="rc-bg" [style.backgroundImage]="'url(' + r.imageUrl + ')'"></div>
-                      <div class="rc-overlay">
-                          <div class="rc-top">
-                              <span class="rc-icon">🏠</span>
-                          </div>
-                          <div class="rc-bot">
-                              <h4>{{r.name}}</h4>
-                              <div class="rc-info">
-                                  <span>{{formatTemp(r.temp)}}</span>
-                                  <span>Lights On</span>
-                              </div>
-                          </div>
-                      </div>
-                  </div>
-              </div>
-
-          </div>
-
-          <!-- MIDDLE COLUMN: RECS & SCENES & SECURITY -->
-          <div class="col-mid">
-              
               <!-- Smart Recommendations -->
-              <div class="card smart-recs">
-                  <div class="card-head"><h4>Smart Recommendations</h4></div>
-                  
+              <div class="widget-card recs-widget">
+                  <div class="widget-header"><h4>Smart Recommendations</h4></div>
                   <div class="rec-item" *ngFor="let rec of recommendations">
                       <div class="rec-icon">{{rec.icon}}</div>
                       <div class="rec-text">
@@ -167,36 +141,9 @@ export interface RoomVM {
                   </div>
               </div>
 
-              <!-- Scenes -->
-              <div class="section-title">Scenes</div>
-              <div class="scenes-circle-grid">
-                  <button class="scene-node" [class.active]="goodMode" (click)="triggerScene('Good')">
-                      <span class="sn-icon">💡</span>
-                      <span class="sn-lbl">Good Mode</span>
-                  </button>
-                  <button class="scene-node" [class.active]="cinemaMode" (click)="triggerScene('Cinema')">
-                      <span class="sn-icon">🎬</span>
-                      <span class="sn-lbl">Cinema Mode</span>
-                  </button>
-
-                  <button class="scene-node">
-                      <span class="sn-lbl">Relax</span>
-                  </button>
-                  <button class="scene-node">
-                      <span class="sn-lbl">Away</span>
-                  </button>
-              </div>
-
-
-
-          </div>
-
-          <!-- RIGHT COLUMN: ENERGY & NOTIFS -->
-          <div class="col-right">
-              
-              <!-- Energy -->
-              <div class="card energy-card">
-                  <div class="card-head"><h4>Live Energy Consumption</h4></div>
+              <!-- Energy Chart -->
+              <div class="widget-card energy-widget">
+                  <div class="widget-header"><h4>Live Energy Consumption</h4></div>
                   <div class="chart-donut-wrap">
                       <canvas #energyChartCanvas></canvas>
                       <div class="donut-center">
@@ -206,715 +153,1745 @@ export interface RoomVM {
               </div>
 
               <!-- Notifications -->
-              <div class="section-title">Smart Notifications</div>
-              <div class="notif-list-cyber">
-                  <ng-container *ngFor="let n of notifications">
-                      <div class="notif-cy" (click)="toggleNotif(n.id)" [class.expanded]="expandedNotifId === n.id">
-                          <div class="nc-icon" [class.alert]="n.type === 'alert'">
-                             <svg *ngIf="n.type==='alert'" viewBox="0 0 24 24"><path d="M12 2L1 21h22L12 2zm0 14h-2v-2h2v2zm0-4h-2v-4h2v4z"/></svg>
-                             <svg *ngIf="n.type!=='alert'" viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+              <div class="widget-card notif-widget">
+                  <div class="widget-header"><h4>Smart Notifications</h4></div>
+                  <div class="notif-list-compact">
+                      <ng-container *ngFor="let n of notifications">
+                          <div class="notif-item" (click)="toggleNotif(n.id)" [class.expanded]="expandedNotifId === n.id">
+                              <div class="ni-icon" [class.alert]="n.type === 'alert'">
+                                 <svg *ngIf="n.type==='alert'" viewBox="0 0 24 24"><path d="M12 2L1 21h22L12 2zm0 14h-2v-2h2v2zm0-4h-2v-4h2v4z"/></svg>
+                                 <svg *ngIf="n.type!=='alert'" viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+                              </div>
+                              <div class="ni-content">
+                                  <span class="ni-t">{{n.title}}</span>
+                                  <span class="ni-d">{{n.message}}</span>
+                              </div>
+                              <span class="ni-arr">›</span>
                           </div>
-                          <div class="nc-content">
-                              <span class="nc-t">{{n.title}}</span>
-                              <span class="nc-d">{{n.message}}</span>
-                          </div>
-                          <span class="nc-arr">></span>
-                      </div>
-                      <div class="notif-detail glass-panel" *ngIf="expandedNotifId === n.id">
-                          <!-- Contextual Data based on ID/Title -->
-                          <div class="nd-row" *ngIf="getNotifById(expandedNotifId)?.title?.includes('Motion')">
-                              <span class="nd-val">Detected: 14:32 <span class="dim">|</span> Cam: REC</span>
-                              <button class="nd-act">View Cam</button>
-                          </div>
-                          <div class="nd-row" *ngIf="getNotifById(expandedNotifId)?.title?.includes('Temperature')">
-                              <span class="nd-val">Humidity: 45% <span class="dim">|</span> Trend: +1.2°</span>
-                              <div class="nd-graph"></div>
-                          </div>
-                          <div class="nd-row" *ngIf="getNotifById(expandedNotifId)?.title?.includes('Door')">
-                              <span class="nd-val">User: Auto-Lock <span class="dim">|</span> Code: #A2</span>
-                          </div>
-                      </div>
-                  </ng-container>
-                  <div class="notif-cy simple-t">
-                      <div class="nc-icon"><svg viewBox="0 0 24 24"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg></div>
-                      <div class="nc-content"><span class="nc-t">Front door unlocked</span></div>
-                      <label class="switch small"><input type="checkbox"><span class="slider round"></span></label>
+                      </ng-container>
                   </div>
               </div>
-
           </div>
+
+          <!-- Floating Alarm Toast Container -->
+      <div class="alarm-toast-container">
+        <!-- Smoke Alert Toast -->
+        <div class="alarm-toast fire" *ngIf="smokeAlert">
+          <div class="toast-icon">
+             <svg viewBox="0 0 24 24"><path d="M8.5 14.5A2.5 2.5 0 0011 12c0-1.38-2.5-4.5-2.5-4.5S6 10.62 6 12a2.5 2.5 0 002.5 2.5zM15.5 14.5A2.5 2.5 0 0018 12c0-1.38-2.5-4.5-2.5-4.5S13 10.62 13 12a2.5 2.5 0 002.5 2.5zM12 22c4.97 0 9-4.03 9-9 0-4.97-9-13-9-13S3 8.03 3 13c0 4.97 4.03 9 9 9z"/></svg>
+          </div>
+          <div class="toast-content">
+             <div class="toast-title">FIRE ALARM</div>
+             <div class="toast-desc">Smoke detected in Living Room</div>
+          </div>
+          <div class="toast-actions">
+             <button class="toast-btn" (click)="toggleSmokeAlert()">DISMISS</button>
+          </div>
+        </div>
+
+        <!-- Water Leak Toast -->
+        <div class="alarm-toast water" *ngIf="waterLeak">
+          <div class="toast-icon">
+             <svg viewBox="0 0 24 24"><path d="M12 2.69l5.74 5.88a6 6 0 0 1-5.74 9.17A6 6 0 0 1 6.26 8.57L12 2.69z"/></svg>
+          </div>
+          <div class="toast-content">
+             <div class="toast-title">WATER LEAK</div>
+             <div class="toast-desc">Leak detected in Kitchen</div>
+          </div>
+          <div class="toast-actions">
+             <button class="toast-btn"(click)="toggleWaterLeak()">ACKNOWLEDGE</button>
+          </div>
+        </div>
+
+        <!-- Motion Alert Toast -->
+        <div class="alarm-toast security" *ngIf="motionAlert">
+           <div class="toast-icon">
+              <svg viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+           </div>
+           <div class="toast-content">
+              <div class="toast-title">INTRUSION</div>
+              <div class="toast-desc">Motion detected in Garden</div>
+           </div>
+           <div class="toast-actions">
+              <button class="toast-btn" (click)="toggleMotionAlert()">SECURE</button>
+           </div>
+        </div>
+      </div>
+
+          <!-- ROOM CONTROLS SECTION -->
+          <div class="rooms-section">
+              <div class="section-header">
+                  <h3>My Rooms</h3>
+                  <button class="nav-icon-btn small"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg></button>
+              </div>
+              <div class="rooms-grid-4col">
+                  <div class="room-card-new" *ngFor="let r of rooms" (click)="selectRoom(r)" 
+                       [class.has-alert]="r.smoke || r.leak">
+                      <div class="rcn-bg" [style.backgroundImage]="'url(' + r.imageUrl + ')'"></div>
+                      <div class="rcn-overlay">
+                          <div class="rcn-top">
+                              <!-- Sensor Status Icons -->
+                              <div class="rcn-sensors">
+                                  <span class="sensor-dot" [class.active]="r.motion" title="Motion">
+                                      <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 3c1.66 0 3 1.34 3 3s-1.34 3-3 3-3-1.34-3-3 1.34-3 3-3zm0 14.2c-2.5 0-4.71-1.28-6-3.22.03-1.99 4-3.08 6-3.08 1.99 0 5.97 1.09 6 3.08-1.29 1.94-3.5 3.22-6 3.22z"/></svg>
+                                  </span>
+                                  <span class="sensor-dot smoke" [class.alert]="r.smoke" title="Smoke">
+                                      <svg viewBox="0 0 24 24"><path d="M12 3c-1.1 0-2 .9-2 2v8c0 1.1.9 2 2 2s2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z"/></svg>
+                                  </span>
+                                  <span class="sensor-dot water" [class.alert]="r.leak" title="Water Leak">
+                                      <svg viewBox="0 0 24 24"><path d="M12 2c-5.33 4.55-8 8.48-8 11.8 0 4.98 3.8 8.2 8 8.2s8-3.22 8-8.2c0-3.32-2.67-7.25-8-11.8z"/></svg>
+                                  </span>
+                              </div>
+                              <span class="rcn-icon" [class.lights-on]="r.lights">
+                                  {{r.lights ? '💡' : '🌙'}}
+                              </span>
+                          </div>
+                          <div class="rcn-bot">
+                              <h4>{{r.name}}</h4>
+                              <div class="rcn-info">
+                                  <span class="rcn-temp">🌡️ {{formatTemp(r.temp)}}</span>
+                                  <span class="rcn-humidity">💧 {{r.humidity}}%</span>
+                                  <span class="rcn-status" [class.locked]="r.doorLocked">
+                                      {{r.doorLocked ? '🔒' : '🔓'}}
+                                  </span>
+                              </div>
+                          </div>
+                      </div>
+                  </div>
+              </div>
           </div>
       <div class="sensor-analytics-section" *ngIf="!selectedRoom">
          <div class="sa-header">
              <h3>Sensor History & Alarms</h3>
+             <div class="sa-sensor-selector" style="display:flex; gap:10px; flex-wrap:wrap;">
+                 <button class="filter-btn" [class.active]="selectedHistorySensor.includes('Temperature')" (click)="fetchSensorHistory('Temperature')">Temp</button>
+                 <button class="filter-btn" [class.active]="selectedHistorySensor.includes('Light')" (click)="fetchSensorHistory('Light')">Light</button>
+                 <button class="filter-btn" [class.active]="selectedHistorySensor.includes('Curtain')" (click)="fetchSensorHistory('Curtain')">Curtain</button>
+                 <button class="filter-btn" [class.active]="selectedHistorySensor.includes('Water')" (click)="fetchSensorHistory('Water')">Water</button>
+                 <button class="filter-btn" [class.active]="selectedHistorySensor.includes('Smoke')" (click)="fetchSensorHistory('Smoke')">Smoke/CO2</button>
+                 <button class="filter-btn" [class.active]="selectedHistorySensor.includes('Motion')" (click)="fetchSensorHistory('Motion')">Motion</button>
+             </div>
              <div class="sa-filters">
-                 <button class="filter-btn" [class.active]="chartFilter==='12h'" (click)="setFilter('12h')">12h</button>
-                 <button class="filter-btn" [class.active]="chartFilter==='24h'" (click)="setFilter('24h')">24h</button>
-                 <button class="filter-btn" [class.active]="chartFilter==='48h'" (click)="setFilter('48h')">48h</button>
-                 <button class="filter-btn" [class.active]="chartFilter==='72h'" (click)="setFilter('72h')">72h</button>
+                 <button class="filter-btn active">24h</button>
              </div>
          </div>
          
-         <div class="sa-content">
-             <div class="sa-chart-container">
-                 <canvas #sensorHistoryChart></canvas>
+         <!-- NO DATA MESSAGE -->
+         <div *ngIf="!historyData || historyData.length === 0" style="text-align:center; padding:60px 20px; color:var(--mut);">
+             <svg viewBox="0 0 24 24" style="width:48px; height:48px; stroke:currentColor; fill:none; margin:0 auto 20px; opacity:0.3;">
+                 <path d="M12 2v20M2 12h20"/>
+             </svg>
+             <h4 style="margin:0 0 10px; color:var(--txt);">No Sensor Data Available</h4>
+             <p style="margin:0; font-size:0.9rem;">Connect MQTT sensors to see real-time data here.</p>
+         </div>
+         
+         <!-- DATA VISUALIZATION (only show when data exists) -->
+         <div class="sa-content" *ngIf="historyData && historyData.length > 0" style="display:grid; grid-template-columns: 1fr 2fr; gap:24px; min-height: 250px;">
+             <!-- STATUS FLOW CHART (Left) -->
+             <div class="sa-flow-card" style="background:rgba(255,255,255,0.03); border-radius:16px; padding:20px; position:relative; overflow:hidden;">
+                 <h4 style="margin:0 0 20px; color:var(--mut);">{{selectedHistorySensor}} Status</h4>
+                 <div class="flow-viz" style="display:flex; justify-content:space-between; align-items:center; position:relative; height:120px; margin-top:20px;">
+                    <!-- CURVED LINE BACKDROP -->
+                    <svg viewBox="0 0 300 120" preserveAspectRatio="none" style="position:absolute; top:0; left:0; width:100%; height:100%; pointer-events:none; z-index:1;">
+                       <path d="M45,60 C100,20 200,100 255,60" fill="none" stroke="url(#flowGrad)" stroke-width="4" stroke-linecap="round" vector-effect="non-scaling-stroke" />
+                       <defs>
+                         <linearGradient id="flowGrad" x1="0" y1="0" x2="1" y2="0">
+                            <stop offset="0%" stop-color="#22c55e" />
+                            <stop offset="50%" stop-color="#3b82f6" />
+                            <stop offset="100%" stop-color="#f97316" />
+                         </linearGradient>
+                       </defs>
+                    </svg>
+
+                    <!-- CIRCLE 1:MIN -->
+                    <div class="flow-circ" style="z-index:2; width:70px; height:70px; background:var(--bg-card); border:2px solid #22c55e; border-radius:50%; display:grid; place-items:center; box-shadow:0 0 15px rgba(34,197,94,0.2);">
+                        <div style="text-align:center;">
+                            <div style="font-size:0.7rem; color:#22c55e;">MIN</div>
+                            <div style="font-weight:700;">{{minVal | number:'1.0-1'}}</div>
+                        </div>
+                    </div>
+                    <!-- CIRCLE 2:AVG -->
+                    <div class="flow-circ" style="z-index:2; width:80px; height:80px; background:var(--bg-card); border:2px solid #3b82f6; border-radius:50%; display:grid; place-items:center; box-shadow:0 0 20px rgba(59,130,246,0.3); margin-top:40px;">
+                         <div style="text-align:center;">
+                            <div style="font-size:0.7rem; color:#3b82f6;">AVG</div>
+                            <div style="font-weight:700; font-size:1.1rem;">{{avgVal | number:'1.0-1'}}</div>
+                        </div>
+                    </div>
+                    <!-- CIRCLE 3:MAX -->
+                    <div class="flow-circ" style="z-index:2; width:70px; height:70px; background:var(--bg-card); border:2px solid #f97316; border-radius:50%; display:grid; place-items:center; box-shadow:0 0 15px rgba(249,115,22,0.2);">
+                         <div style="text-align:center;">
+                            <div style="font-size:0.7rem; color:#f97316;">MAX</div>
+                            <div style="font-weight:700;">{{maxVal | number:'1.0-1'}}</div>
+                        </div>
+                    </div>
+                 </div>
              </div>
-             <div class="sa-table-container">
-                 <h4>Weekly Alarm Log</h4>
-                 <div class="table-scroll">
-                     <table class="cyber-table">
-                         <thead><tr><th>Time</th><th>Room</th><th>Alert</th><th>Status</th></tr></thead>
-                         <tbody>
-                             <tr *ngFor="let row of alarmHistory">
-                                 <td>{{row.time}}</td>
-                                 <td>{{row.room}}</td>
-                                 <td [class.crit]="row.type==='Crit'" [class.warn]="row.type==='Warn'">{{row.alert}}</td>
-                                 <td><span class="status-pill">{{row.status}}</span></td>
-                             </tr>
-                         </tbody>
-                     </table>
+
+             <!-- DYNAMIC HISTORY CHART (Right) -->
+             <div class="sa-chart-container" style="background:rgba(255,255,255,0.03); border-radius:16px; padding:20px; display:flex; flex-direction:column;">
+                 <div style="flex:1; position:relative;">
+                     <svg viewBox="0 0 800 200" preserveAspectRatio="none" style="width:100%; height:100%;">
+                        <defs>
+                           <linearGradient id="chartFill" x1="0" x2="0" y1="0" y2="1">
+                              <stop offset="0%" stop-color="#3b82f6" stop-opacity="0.4"/>
+                              <stop offset="100%" stop-color="#3b82f6" stop-opacity="0"/>
+                           </linearGradient>
+                        </defs>
+                        <!-- Grid -->
+                        <line x1="0" y1="50" x2="800" y2="50" stroke="rgba(255,255,255,0.05)" />
+                        <line x1="0" y1="100" x2="800" y2="100" stroke="rgba(255,255,255,0.05)" />
+                        <line x1="0" y1="150" x2="800" y2="150" stroke="rgba(255,255,255,0.05)" />
+                        
+                        <!-- Data -->
+                        <path [attr.d]="historyGradientPath" fill="url(#chartFill)" />
+                        <path [attr.d]="historyPath" fill="none" stroke="#60a5fa" stroke-width="3" vector-effect="non-scaling-stroke" style="filter:drop-shadow(0 0 4px #60a5fa);" />
+                     </svg>
+                 </div>
+                 <div class="chart-labels" style="display:flex; justify-content:space-between; margin-top:10px; font-size:0.75rem; color:var(--mut);">
+                    <span *ngFor="let i of [0,1,2,3,4]">{{getHistoryLabel(i)}}</span>
                  </div>
              </div>
          </div>
       </div>
-
-      <!-- VOICE LISTENING MODAL -->
-      <div class="voice-modal" *ngIf="showVoiceModal">
-          <div class="vm-content">
-             <div class="vm-icon">
-                <svg viewBox="0 0 24 24"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/></svg>
-                <div class="vm-pulse"></div>
-             </div>
-             <h2>Listening...</h2>
-             <p>Try saying "Salon", "Mutfak", "Otopark"</p>
-          </div>
+    </div>
+    <!-- VOICE LISTENING MODAL -->
+    <div class="voice-modal" *ngIf="showVoiceModal">
+      <div class="vm-content">
+        <div class="vm-icon">
+          <svg viewBox="0 0 24 24"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/></svg>
+          <div class="vm-pulse"></div>
+        </div>
+        <h2>Listening...</h2>
+        <p>Try saying "Salon", "Mutfak", "Otopark"</p>
       </div>
+    </div>
 
-      <!-- DETAIL VIEW OVERLAY (Preserved) -->
-      <div class="view-detail-overlay" *ngIf="selectedRoom">
-          <div class="detail-container glass-panel">
-             <header class="detail-head">
-                <button class="back-btn" (click)="clearSelection()">
-                  <svg viewBox="0 0 24 24"><path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></svg>
+    <!--DETAIL VIEW OVERLAY(Preserved)-->
+    <div class="view-detail-overlay" *ngIf="selectedRoom">
+    <div class="detail-container glass-panel">
+    <header class="detail-head">
+    <button class="back-btn"(click)="clearSelection()">
+    <svg viewBox="0 0 24 24"> <path d="M19 12H5" /> <path d="M12 19l-7-7 7-7" /> </svg>
                   Back to Dashboard
-                </button>
-                <h2>{{selectedRoom.name}} Controls</h2>
-             </header>
+    </button>
+    <h2> {{ $any(selectedRoom).name }} Controls</h2>
+  </header>
 
-             <div class="detail-content">
-                <!-- SENSORS STACK -->
-                <div class="sensor-stack">
-                   
-                   <!-- Light -->
-                   <div class="sensor-card glass-panel interactive" [class.active]="lightPercent > 0">
-                      <div class="sc-head">
-                         <div class="sc-icon">
-                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M15.09 13.53a7 7 0 1 0-6.18 0A5 5 0 0 1 13 18h-2a5 5 0 0 1 4.09-4.47z"/></svg>
-                         </div>
-                         <span>{{selectedRoom.name}} Light</span>
-                         <label class="switch">
-                            <input type="checkbox" [(ngModel)]="lightPercent" (change)="toggleLight()">
-                            <span class="slider round"></span>
-                         </label>
-                      </div>
-                      <div class="viz-stage light-stage">
-                         <div class="lamp-socket"></div>
-                         <div class="light-beam" [style.opacity]="lightPercent / 100"></div>
-                      </div>
-                      <div class="sc-body" (mousedown)="startLightDrag($event)" (touchstart)="startLightDrag($event)">
-                         <div class="range-bar">
-                            <div class="fill" [style.width.%]="lightPercentProxy"></div>
-                            <div class="knob" [style.left.%]="lightPercentProxy"></div>
-                         </div>
-                         <div class="sc-val">{{lightTargetLux}} Lux</div>
-                      </div>
-                   </div>
+  <div class="detail-content">
+  <!--SENSORS STACK-->
+<div class="sensor-stack">
 
-                   <!-- Temp -->
-                   <div class="sensor-card glass-panel interactive">
-                      <div class="sc-head">
-                         <div class="sc-icon">
-                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 14.76V3.5a2.5 2.5 0 0 0-5 0v11.26a4.5 4.5 0 1 0 5 0z"/></svg>
-                         </div>
-                         <span>Temp</span>
-                         <span class="val-badge">{{formatTemp(tempTarget)}}</span>
-                      </div>
-                      <div class="sc-body" (mousedown)="startTempDrag($event)" (touchstart)="startTempDrag($event)">
-                         <div class="circular-control">
-                            <svg viewBox="0 0 100 100">
-                               <circle cx="50" cy="50" r="45" class="bg-ring"/>
-                               <circle cx="50" cy="50" r="45" class="prog-ring"
-                                  [attr.stroke-dasharray]="283"
-                                  [attr.stroke-dashoffset]="283 - (283 * tempPercent / 100)"/>
-                            </svg>
-                            <div class="center-temp">{{formatTemp(tempTarget)}}</div>
-                         </div>
-                      </div>
-                   </div>
+<!--Light Control-Realistic Image Bulb-->
+<div class="sensor-card glass-panel interactive">
+<div class="sc-head">
+<div class="sc-icon">
+<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"> <circle cx="12" cy="12" r="5" /> <line x1="12" y1="1" x2="12" y2="3" /> <line x1="12" y1="21" x2="12" y2="23" /> <line x1="4.22" y1="4.22" x2="5.64" y2="5.64" /> <line x1="18.36" y1="18.36" x2="19.78" y2="19.78" /> <line x1="1" y1="12" x2="3" y2="12" /> <line x1="21" y1="12" x2="23" y2="12" /> <line x1="4.22" y1="19.78" x2="5.64" y2="18.36" /> <line x1="18.36" y1="5.64" x2="19.78" y2="4.22" /> </svg>
+</div>
+<span> Light Intensity </span>
+</div>
+<div class="sc-body"(mousedown)="startBrightnessDrag($event)"(touchstart)="startBrightnessDrag($event)">
+<!--Circular Control-->
+<div class="bulb-circular-control" style="position:relative;">
+<!--Ring(z-index 2) -->
+<svg viewBox="0 0 100 100" style="position:relative; z-index: 2;">
+<circle cx="50" cy="50" r="45" class="bg-ring" />
+<circle cx="50" cy="50" r="45" class="prog-ring bulb-ring"
+[attr.stroke-dasharray]="283"
+[attr.stroke-dashoffset]="283 - (283 * (lightBrightness / 100))" />
+<circle [attr.cx]="getBrightnessThumbX()" [attr.cy]="getBrightnessThumbY()" r="5" fill="white" stroke="#fbbf24" stroke-width="2" style="filter:drop-shadow(0 0 4px rgba(0,0,0,0.5)); cursor:grab" />
+</svg>
 
-                   <!-- Curtain -->
-                   <div class="sensor-card glass-panel">
-                       <div class="sc-head">
-                          <div class="sc-icon">
-                             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3h18"/><path d="M12 8a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2V8z"/><path d="M22 8a2 2 0 0 0-2-2h-6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2V8z"/></svg>
-                          </div>
-                          <span>Curtain</span>
-                          <button class="btn-act" (click)="toggleCurtainWithBackend()">
-                             {{curtainOpen ? 'Close' : 'Open'}}
-                          </button>
-                       </div>
-                       <div class="viz-stage curtain-stage">
-                          <div class="window-frame-fancy">
-                             <div class="window-bg-day"></div>
-                             <div class="curtain-fabric-l" [class.shut]="!curtainOpen"></div>
-                             <div class="curtain-fabric-r" [class.shut]="!curtainOpen"></div>
-                          </div>
-                      </div>
-                   </div>
+<!--Neon Bulb Image(Holistic)-->
+<div class="bulb-neon-wrapper" style="position:absolute; top: 0; left: 0; width: 100%; height: 100%; display:flex; align-items:center; justify-content:center; z-index: 1; pointer-events:none;">
+<img src="assets/bulb-neon.png" 
+                                      alt="Smart Bulb"
+                                      style="height: 75%; width:auto; mix-blend-mode:screen; mask-image:radial-gradient(circle, black 40%, transparent 70%); -webkit-mask-image:radial-gradient(circle, black 40%, transparent 70%); transition:all 0.3s ease;"
+  [style.opacity]="0.6 + (lightBrightness/150)"
+  [style.filter]="'drop-shadow(0 0 ' + (lightBrightness/3) + 'px rgba(255, 220, 100, ' + (0.5 + lightBrightness/150) + ')) brightness(' + (0.8 + (lightBrightness/80)) + ')'">
+  </div>
+  </div>
 
-                   <!-- Water Leak -->
-                   <div class="sensor-card glass-panel" [class.danger]="waterLeak">
-                      <div class="sc-head">
-                         <div class="sc-icon">
-                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.69l5.74 5.88a6 6 0 0 1-5.74 9.17A6 6 0 0 1 6.26 8.57L12 2.69z"/></svg>
-                         </div>
-                         <span>Water</span>
-                         <span class="status-tag" [class.leak]="waterLeak">{{waterLeak ? 'LEAK!' : 'Safe'}}</span>
-                      </div>
-                      <div class="viz-stage water-stage">
-                           <div class="pipe-horz"></div>
-                           <div class="pipe-joint"></div>
-                           <div class="pipe-vert"></div>
-                           <div class="water-drop d1" *ngIf="waterLeak"></div>
-                           <div class="water-drop d2" *ngIf="waterLeak"></div>
-                           <div class="water-pool" [style.opacity]="waterLeak ? 1 : 0"></div>
-                      </div>
-                      <button class="test-btn" (click)="toggleWaterLeak()">Simulate Leak</button>
-                   </div>
-                   
-                   <!-- Smoke -->
-                   <div class="sensor-card glass-panel" [class.danger]="smokeAlert">
-                      <div class="sc-head">
-                         <div class="sc-icon">
-                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg>
-                         </div>
-                         <span>Smoke</span>
-                         <span class="status-tag" [class.leak]="smokeAlert">{{smokeAlert ? 'ALARM!' : 'Normal'}}</span>
-                      </div>
-                      <div class="viz-stage smoke-stage">
-                         <div class="sensor-body-sm">
-                            <div class="led-indicator" [class.flash]="smokeAlert"></div>
-                         </div>
-                         <div class="smoke-cloud" *ngIf="smokeAlert">
-                            <div class="particle p1"></div>
-                            <div class="particle p2"></div>
-                            <div class="particle p3"></div>
-                         </div>
-                         <div class="ppm-display" [class.high]="smokeAlert">
-                            {{smokeAlert ? '1250' : '420'}} <small>PPM</small>
-                         </div>
-                      </div>
-                      <button class="test-btn" (click)="toggleSmokeAlert()">Simulate Smoke</button>
-                   </div>
-                   
-                   <!-- Motion -->
-                   <div class="sensor-card glass-panel" [class.warn]="motionAlert">
-                      <div class="sc-head">
-                         <div class="sc-icon">
-                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
-                         </div>
-                         <span>Motion</span>
-                         <span class="status-tag">{{motionAlert ? 'Detected' : 'None'}}</span>
-                      </div>
-                      <div class="viz-stage motion-stage">
-                         <div class="radar-grid">
-                            <div class="radar-line-v"></div>
-                            <div class="radar-line-h"></div>
-                            <div class="radar-circle c1"></div>
-                         </div>
-                         <div class="radar-sweep" *ngIf="!motionAlert"></div>
-                         <div class="target-dot" *ngIf="motionAlert"></div>
-                      </div>
-                      <button class="test-btn" (click)="toggleMotionAlert()">Simulate Motion</button>
-                   </div>
-                </div>
+  <div class="brightness-value-center"> {{ lightBrightness | number: '1.0-0'}}% </div>
+<div class="brightness-hint"> Adjust Brightness </div>
+</div>
+</div>
+
+<!--Temp Sensor-->
+<div class="sensor-card glass-panel interactive">
+<div class="sc-head">
+<div class="sc-icon">
+<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"> <path d="M14 14.76V3.5a2.5 2.5 0 0 0-5 0v11.26a4.5 4.5 0 1 0 5 0z" /> </svg>
+</div>
+<span> Temperature </span>
+</div>
+<div class="sc-body">
+<div class="video-sensor-wrapper" style="height: 220px; width: 100%; border-radius: 8px; overflow:hidden; position:relative;">
+<video 
+                               #tempVideo
+                               src="assets/temp-sensor.mp4"
+  [muted]="true"
+                               autoplay 
+                               loop 
+                               playsinline
+                               style="width: 100%; height: 100%; object-fit:cover; border-radius: 8px;">
+  </video>
+  </div>
+  <div class="temp-control-advanced">
+  <!--Min / Current / Max Labels-->
+<div class="temp-labels">
+<div class="temp-label-item">
+<div class="temp-label-title"> Min </div>
+<div class="temp-label-value" style="color: #3b82f6;"> 15°C </div>
+</div>
+<div class="temp-label-item current">
+<div class="temp-label-title"> Current </div>
+<div class="temp-label-value-large"> {{ formatTemp(tempTarget) }}</div>
+</div>
+<div class="temp-label-item">
+<div class="temp-label-title"> Max </div>
+<div class="temp-label-value" style="color: #ef4444;"> 30°C </div>
+</div>
+</div>
+
+<!--Advanced Slider-->
+<div class="temp-slider-advanced"(mousedown)="startTempDrag($event)"(touchstart)="startTempDrag($event)">
+<div class="temp-slider-track-advanced">
+<div class="temp-slider-fill-advanced" [style.width.%]="tempPercent"> </div>
+<div class="temp-slider-thumb-advanced" [style.left.%]="tempPercent"> </div>
+</div>
+</div>
+
+<!--Comfort Zone Indicators-->
+<div class="temp-zones">
+<div class="temp-zone">
+<span class="zone-icon">❄️</span>
+<span class="zone-label"> Cold </span>
+</div>
+<div class="temp-zone">
+<span class="zone-icon">✨</span>
+<span class="zone-label"> Comfort </span>
+</div>
+<div class="temp-zone">
+<span class="zone-icon">🔥</span>
+<span class="zone-label"> Warm </span>
+</div>
+</div>
+</div>
+</div>
+</div>
+
+
+<!--Curtain Control-->
+<div class="sensor-card glass-panel">
+<div class="sc-head">
+<div class="sc-icon">
+<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"> <path d="M3 3h18" /> <path d="M12 8a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2V8z" /> <path d="M22 8a2 2 0 0 0-2-2h-6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2V8z" /> </svg>
+</div>
+<span> Curtain </span>
+</div>
+
+<div class="sc-body-curtain" style="display:flex; flex-direction:column; gap: 15px;">
+<!--Video Wrapper-Fixed Height for Alignment-->
+  <div class="video-sensor-wrapper" style="height: 220px; position:relative; width: 100%; border-radius: 8px; overflow:hidden;">
+  <video 
+                                  #curtainVideo
+  [src]="curtainOpen ? 'assets/curtain-open.mp4' : 'assets/curtain-close.mp4'"
+  [muted]="true"
+autoplay
+loop
+playsinline
+style="width: 100%; height: 100%; object-fit:cover;">
+  </video>
+  </div>
+
+  <!--Bottom Controls-->
+    <div class="curtain-controls">
+      <button class="btn-act-large"(click)="toggleCurtainWithBackend()" [class.active]="curtainOpen"
+style="background:linear-gradient(135deg, rgba(59,130,246,0.8), rgba(37,99,235,0.9)); border: 1px solid rgba(255,255,255,0.1); box-shadow: 0 4px 15px rgba(37,99,235,0.3);">
+  {{ curtainOpen ? 'Close Curtain' : 'Open Curtain' }}
+</button>
+  </div>
+  </div>
+  </div>
+  <!--Water Leak Sensor-->
+    <div class="sensor-card glass-panel" [class.danger]="waterLeak">
+      <div class="sc-head">
+        <div class="sc-icon">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"> <path d="M12 2.69l5.74 5.88a6 6 0 0 1-5.74 9.17A6 6 0 0 1 6.26 8.57L12 2.69z" /> </svg>
+            </div>
+            <span> Water Leak </span>
+              <span class="status-tag" [class.leak]="waterLeak"> {{ waterLeak ? 'LEAK!' : 'Safe' }}</span>
+                <button class="mute-btn"(click)="toggleWaterMute()" [title]="waterMuted ? 'Unmute' : 'Mute'">
+                  {{ waterMuted ? '🔇' : '🔊' }}
+</button>
+  </div>
+  <div class="viz-stage" style="padding: 0; height: 220px; position:relative;">
+    <video 
+                            #waterVideo
+    [src]="'assets/water-leak.mp4'"
+    [muted]="waterMuted || !waterLeak"
+      (loadedmetadata)="waterVideo.volume = 1; waterVideo.muted = true"
+autoplay
+loop
+playsinline
+style="width: 100%; height: 100%; object-fit:cover; border-radius: 8px;">
+  </video>
+  </div>
+  <button class="test-btn"(click)="toggleWaterLeak()"> Simulate Leak </button>
+    </div>
+
+    <!--Smoke / CO2 Sensor-->
+      <div class="sensor-card glass-panel" [class.danger]="smokeAlert">
+        <div class="sc-head">
+          <div class="sc-icon">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"> <path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z" /> </svg>
               </div>
-          </div>
-      </div>
+              <span> CO2 / Smoke </span>
+              <span class="status-tag" [class.leak]="smokeAlert"> {{ smokeAlert ? 'ALARM!' : 'Normal' }}</span>
+                <button class="mute-btn"(click)="toggleSmokeMute()" [title]="smokeMuted ? 'Unmute' : 'Mute'">
+                  {{ smokeMuted ? '🔇' : '🔊' }}
+</button>
+  </div>
+  <div class="viz-stage" style="padding: 0; height: 220px; position:relative;">
+    <video 
+                            #smokeVideo
+    [src]="'assets/smoke-co2.mp4'"
+    [muted]="smokeMuted || !smokeAlert"
+      (loadedmetadata)="smokeVideo.volume = 1; smokeVideo.muted = true"
+autoplay
+loop
+playsinline
+style="width: 100%; height: 100%; object-fit:cover; border-radius: 8px;">
+  </video>
+  </div>
+  <button class="test-btn"(click)="toggleSmokeAlert()"> Simulate Smoke </button>
+    </div>
+
+    <!--Motion Sensor-->
+      <div class="sensor-card glass-panel" [class.warn]="motionAlert" [class.alarm-active]="motionAlert">
+        <div class="sc-head">
+          <div class="sc-icon">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"> <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" /> </svg>
+              </div>
+              <span> Motion </span>
+              <span class="status-tag"> {{ motionAlert ? 'Detected' : 'None' }}</span>
+                <button class="mute-btn"(click)="toggleMotionMute()" [title]="motionMuted ? 'Unmute' : 'Mute'">
+                  {{ motionMuted ? '🔇' : '🔊' }}
+</button>
+  </div>
+  <div class="viz-stage" style="padding: 0; height: 220px; position:relative;">
+    <video 
+                            #motionVideo
+    [src]="getMotionVideoSource()"
+    [muted]="motionMuted || !motionAlert"
+      (loadedmetadata)="motionVideo.volume = 1; motionVideo.muted = true"
+autoplay
+loop
+playsinline
+style="width: 100%; height: 100%; object-fit:cover; border-radius: 8px;">
+  </video>
+  </div>
+  <button class="test-btn"(click)="toggleMotionAlert()"> Simulate Motion </button>
+    </div>
+    </div>
+    </div>
+    </div>
 
     </div>
-  `,
+      `,
   styles: [`
-    @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap');
     
-    :host { 
-       display: block; font-family: 'Outfit', sans-serif; min-height: 100vh;
-    }
-    .cyber-shell { padding: 20px 40px; max-width: 1600px; margin: 0 auto; }
+    :host {
+  display:block; font-family: 'Outfit', sans-serif; min-height: 100vh;
+}
+    .cyber-shell { padding: 20px 30px; max-width: 1920px; margin: 0 auto; }
 
     /* TOP NAV */
-    .cyber-nav { display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px; }
-    .nav-left { display: flex; align-items: center; gap: 30px; background: rgba(0,0,0,0.2); padding: 10px 20px; border-radius: 99px; border: 1px solid var(--bord); }
-    .nav-links-group { display: flex; gap: 20px; }
-    .nav-icon-btn { background: none; border: none; color: var(--pri); cursor: pointer; display:grid; place-items:center; }
-    .nav-icon-btn svg { width: 24px; height: 24px; stroke: currentColor; fill:none; stroke-width: 2; }
-    .nav-icon-btn.small svg { width: 20px; height: 20px; color: var(--mut); }
-    .nav-link { color: var(--mut); text-decoration: none; font-weight: 500; cursor: pointer; transition: .2s; position: relative; }
+    .cyber-nav { display:flex; justify-content:space-between; align-items:center; margin-bottom: 30px; }
+    .nav-left { display:flex; align-items:center; gap: 30px; background:rgba(0, 0, 0, 0.2); padding: 10px 20px; border-radius: 99px; border: 1px solid var(--bord); }
+    .nav-links-group { display:flex; gap: 20px; }
+    .nav-icon-btn { background:none; border:none; color:var(--pri); cursor:pointer; display:grid; place-items:center; }
+    .nav-icon-btn svg { width: 24px; height: 24px; stroke:currentColor; fill:none; stroke-width: 2; }
+    .nav-icon-btn.small svg { width: 20px; height: 20px; color:var(--mut); }
+    .nav-link { color:var(--mut); text-decoration:none; font-weight: 500; cursor:pointer; transition: .2s; position:relative; }
     .nav-link:hover, .nav-link.active { color: #fff; }
-    .nav-link.active::after { content:''; position: absolute; bottom: -6px; left: 0; right: 0; height: 2px; background: var(--pri); box-shadow: 0 0 10px var(--pri); }
+    .nav-link.active::after { content: ''; position:absolute; bottom: -6px; left: 0; right: 0; height: 2px; background:var(--pri); box-shadow: 0 0 10px var(--pri); }
     
-    .nav-right { display: flex; align-items: center; gap: 20px; }
-    .user-avatars { display: flex; }
+    .nav-right { display:flex; align-items:center; gap: 20px; }
+    .user-avatars { display:flex; }
     .avatar { width: 36px; height: 36px; border-radius: 50%; border: 2px solid var(--bg); margin-left: -10px; }
     .avatar:first-child { margin-left: 0; }
 
-    .nav-icon-btn.active { color: #f43f5e; border-color: #f43f5e; animation: pulse-red 1.5s infinite; }
-    @keyframes pulse-red { 0% { box-shadow: 0 0 0 0 rgba(244, 63, 94, 0.4); } 70% { box-shadow: 0 0 0 10px rgba(244, 63, 94, 0); } 100% { box-shadow: 0 0 0 0 rgba(244, 63, 94, 0); } }
+    .nav-icon-btn.active { color: #f43f5e; border-color: #f43f5e; animation:pulse-red 1.5s infinite; }
+@keyframes pulse-red { 0% { box-shadow: 0 0 0 0 rgba(244, 63, 94, 0.4); } 70% { box-shadow: 0 0 0 10px rgba(244, 63, 94, 0); } 100% { box-shadow: 0 0 0 0 rgba(244, 63, 94, 0); } }
 
     /* High Visibility Theme Toggle */
     .theme-switch {
-        width: 44px; height: 44px;
-        background: var(--bg-card);
-        border: 2px solid var(--bord); /* Thicker border */
-        border-radius: 50%;
-        color: var(--pri);
-        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
-        display: grid; place-items: center; /* Ensure centered icon */
-        position: relative;
-        overflow: hidden;
+  width: 44px; height: 44px;
+  background:var(--bg-card);
+border: 2px solid var(--bord); /* Thicker border */
+border-radius: 50%;
+color:var(--pri);
+transition:all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+display:grid; place-items:center; /* Ensure centered icon */
+position:relative;
+overflow:hidden;
     }
     .theme-switch::before {
-        content: ''; position: absolute; inset: 0; background: var(--pri); opacity: 0; transition: opacity .3s;
-    }
+  content: ''; position:absolute; inset: 0; background:var(--pri); opacity: 0; transition:opacity .3s;
+}
     .theme-switch:hover {
-        transform: scale(1.1);
-        box-shadow: 0 0 25px var(--pri);
-        border-color: var(--pri);
-    }
+  transform:scale(1.1);
+  box-shadow: 0 0 25px var(--pri);
+  border-color:var(--pri);
+}
     .theme-switch:hover svg {
-        animation: sun-spin 4s linear infinite;
-    }
-    @keyframes sun-spin { from { transform: rotate(0deg); } to { transform: rotate(180deg); } }
+  animation:sun-spin 4s linear infinite;
+}
+@keyframes sun-spin { from { transform:rotate(0deg); } to { transform:rotate(180deg); } }
     
-    .theme-switch svg { width: 24px; height: 24px; stroke-width: 2; position: relative; z-index: 2; }
+    .theme-switch svg { width: 24px; height: 24px; stroke-width: 2; position:relative; z-index: 2; }
 
     /* VOICE MODAL */
-    .voice-modal { position: fixed; inset: 0; z-index: 200; background: rgba(15, 23, 42, 0.9); backdrop-filter: blur(15px); display: flex; align-items: center; justify-content: center; animation: fadeIn .3s; }
-    .vm-content { text-align: center; color: #fff; }
-    .vm-icon { width: 80px; height: 80px; background: #f43f5e; border-radius: 50%; display: grid; place-items: center; margin: 0 auto 30px; position: relative; }
-    .vm-icon svg { width: 40px; height: 40px; fill: none; stroke: #fff; stroke-width: 2; }
-    .vm-pulse { position: absolute; inset: -20px; border: 2px solid #f43f5e; border-radius: 50%; animation: pulse-vm 1.5s infinite; opacity: 0; }
-    @keyframes pulse-vm { 0% { transform: scale(0.8); opacity: 1; } 100% { transform: scale(1.5); opacity: 0; } }
+    .voice-modal { position:fixed; inset: 0; z-index: 200; background:rgba(15, 23, 42, 0.9); backdrop-filter:blur(15px); display:flex; align-items:center; justify-content:center; animation:fadeIn .3s; }
+    .vm-content { text-align:center; color: #fff; }
+    .vm-icon { width: 80px; height: 80px; background:linear-gradient(135deg, #3b82f6, #f97316); border-radius: 50%; display:grid; place-items:center; margin: 0 auto 30px; position:relative; }
+    .vm-icon svg { width: 40px; height: 40px; fill:none; stroke: #fff; stroke-width: 2; }
+    .vm-pulse { position:absolute; inset: -20px; border: 2px solid #f97316; border-radius: 50%; animation:pulse-vm 1.5s infinite; opacity: 0; }
+@keyframes pulse-vm { 0% { transform:scale(0.8); opacity: 1; } 100% { transform:scale(1.5); opacity: 0; } }
     .vm-content h2 { font-size: 2rem; margin-bottom: 10px; font-weight: 300; }
     .vm-content p { color: #94a3b8; }
-    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
 
-    /* LAYOUT GRID */
-    .cyber-grid { display: grid; grid-template-columns: 1.2fr 1fr 0.8fr; gap: 30px; align-items: start; }
-    @media(max-width: 1200px) { .cyber-grid { grid-template-columns: 1fr 1fr; } }
-    @media(max-width: 900px) { .cyber-grid { grid-template-columns: 1fr; } }
+    /* ========== FLOATING ALARM TOASTS ========== */
+    .alarm-toast-container {
+       position: fixed;
+       top: 100px; /* Lowered to avoid Navbar overlap */
+       left: 50%;
+       transform: translateX(-50%);
+       z-index: 11000;
+       display: flex;
+       flex-direction: column;
+       gap: 15px;
+       width: 90%;
+       max-width: 500px;
+       pointer-events: none;
+    }
+    .alarm-toast {
+       pointer-events: auto;
+       background: rgba(15, 23, 42, 0.95);
+       backdrop-filter: blur(16px);
+       border: 1px solid rgba(255,255,255,0.1);
+       border-left: 4px solid #fff;
+       border-radius: 16px;
+       padding: 16px 20px;
+       display: flex;
+       align-items: center;
+       gap: 20px;
+       box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+       animation: toastSlideDown 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
+       overflow: hidden;
+       position: relative;
+    }
+    .alarm-toast::after {
+       content: '';
+       position: absolute;
+       inset: 0;
+       background: linear-gradient(90deg, transparent, rgba(255,255,255,0.05), transparent);
+       animation: shimmer 2s infinite;
+    }
+
+    @keyframes toastSlideDown {
+       from { transform: translateY(-50px) scale(0.9); opacity: 0; }
+       to { transform: translateY(0) scale(1); opacity: 1; }
+    }
+
+    .alarm-toast.fire { border-left-color: #ef4444; box-shadow: 0 10px 40px rgba(239, 68, 68, 0.3); }
+    .alarm-toast.fire .toast-icon { background: rgba(239, 68, 68, 0.2); color: #ef4444; }
+    .alarm-toast.fire .toast-title { color: #ef4444; }
     
-    .col-left, .col-mid, .col-right { display: flex; flex-direction: column; gap: 24px; }
+    .alarm-toast.water { border-left-color: #06b6d4; box-shadow: 0 10px 40px rgba(6, 182, 212, 0.3); }
+    .alarm-toast.water .toast-icon { background: rgba(6, 182, 212, 0.2); color: #06b6d4; }
+    .alarm-toast.water .toast-title { color: #06b6d4; }
+
+    .alarm-toast.security { border-left-color: #eab308; box-shadow: 0 10px 40px rgba(234, 179, 8, 0.3); }
+    .alarm-toast.security .toast-icon { background: rgba(234, 179, 8, 0.2); color: #eab308; }
+    .alarm-toast.security .toast-title { color: #eab308; }
+
+    .toast-icon {
+       width: 44px; height: 44px; border-radius: 12px;
+       display: grid; place-items: center;
+       flex-shrink: 0;
+    }
+    .toast-icon svg { width: 24px; height: 24px; fill: currentColor; }
+
+    .toast-content { flex: 1; }
+    .toast-title { font-size: 0.8rem; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; margin-bottom: 4px; }
+    .toast-desc { font-size: 0.9rem; color: #cbd5e1; }
+
+    .toast-actions { }
+    .toast-btn {
+       background: rgba(255,255,255,0.1);
+       border: 1px solid rgba(255,255,255,0.1);
+       color: #fff;
+       padding: 8px 16px;
+       border-radius: 8px;
+       font-size: 0.75rem;
+       font-weight: 600;
+       cursor: pointer;
+       transition: all 0.2s;
+    }
+    .toast-btn:hover { background: #fff; color: #0f172a; }
+
+    /* ========== NEW FULL-WIDTH DASHBOARD LAYOUT ========== */
+    .main-dashboard {
+  display:flex;
+  flex-direction:column;
+  gap: 30px;
+}
+
+    /* TOP WIDGETS ROW */
+    .top-widgets-row {
+  display:grid;
+  grid-template-columns: 1.5fr 1fr 0.8fr 1fr;
+  gap: 24px;
+  align-items:stretch;
+}
+@media(max-width: 1400px) { .top-widgets-row { grid-template-columns: 1fr 1fr; } }
+@media(max-width: 900px) { .top-widgets-row { grid-template-columns: 1fr; } }
+
+    /* WIDGET CARDS-Premium Glass Design */
+    .widget-card {
+  background:linear-gradient(145deg, rgba(16, 24, 40, 0.95), rgba(10, 14, 23, 0.9));
+  border: 1px solid rgba(59, 130, 246, 0.1);
+  border-radius: 20px;
+  padding: 24px;
+  backdrop-filter:blur(20px);
+  box-shadow:
+  0 8px 32px rgba(0, 0, 0, 0.3),
+    0 0 0 1px rgba(255, 255, 255, 0.03),
+      inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  transition:all 0.3s ease;
+  position:relative;
+  overflow:hidden;
+}
+    .widget-card::before {
+  content: '';
+  position:absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background:linear-gradient(90deg, transparent, rgba(249, 115, 22, 0.5), transparent);
+}
+    
+    /* Light Theme Widget Cards - Modern Glassmorphism */
+    .cyber-shell[data-theme='light'] .widget-card {
+      background: linear-gradient(145deg, 
+        rgba(255, 255, 255, 0.95), 
+        rgba(248, 250, 252, 0.98)
+      );
+      border: 1px solid rgba(203, 213, 225, 0.4);
+      box-shadow:
+        0 8px 32px rgba(15, 23, 42, 0.08),
+        0 2px 8px rgba(15, 23, 42, 0.04),
+        inset 0 1px 0 rgba(255, 255, 255, 0.8);
+      backdrop-filter: blur(20px);
+    }
+    
+    .cyber-shell[data-theme='light'] .widget-card::before {
+      background: linear-gradient(90deg, 
+        transparent, 
+        rgba(59, 130, 246, 0.3), 
+        transparent
+      );
+    }
+    
+    .cyber-shell[data-theme='light'] .widget-card:hover {
+      transform: translateY(-2px);
+      box-shadow:
+        0 12px 40px rgba(15, 23, 42, 0.12),
+        0 4px 12px rgba(59, 130, 246, 0.1),
+        inset 0 1px 0 rgba(255, 255, 255, 1);
+      border-color: rgba(59, 130, 246, 0.3);
+    }
+    .widget-card:hover {
+  border-color:rgba(59, 130, 246, 0.25);
+  transform:translateY(-2px);
+  box-shadow:
+  0 12px 40px rgba(0, 0, 0, 0.4),
+    0 0 30px rgba(59, 130, 246, 0.1);
+}
+
+    .widget-header {
+  margin-bottom: 20px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+}
+    .widget-header h3, .widget-header h4 {
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color:var(--mut);
+  text-transform:uppercase;
+  letter-spacing: 1px;
+}
+
+    /* Quick Action Widget */
+    .quick-action-widget { grid-column:span 1; }
+    .qa-content { display:flex; flex-direction:column; gap: 16px; }
+    .qa-weather {
+  background:linear-gradient(135deg, rgba(249, 115, 22, 0.15), rgba(59, 130, 246, 0.1));
+  padding: 16px;
+  border-radius: 16px;
+  display:flex;
+  align-items:center;
+  gap: 12px;
+  border: 1px solid rgba(249, 115, 22, 0.2);
+}
+    .qa-weather.icon { font-size: 2.5rem; filter:drop-shadow(0 4px 8px rgba(249, 115, 22, 0.3)); }
+    .qa-weather.info { display:flex; flex-direction:column; }
+    .qa-weather.deg { font-size: 1.4rem; font-weight: 700; color: #f97316; text-shadow: 0 0 15px rgba(249, 115, 22, 0.4); }
+    .qa-weather.cond { font-size: 0.85rem; color:var(--mut); }
+    
+    .weather-row { display:flex; gap: 8px; flex-wrap:wrap; }
+    .wr-item {
+  background:rgba(255, 255, 255, 0.03);
+  padding: 8px 12px;
+  border-radius: 10px;
+  text-align:center;
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  flex: 1;
+  min-width: 50px;
+}
+    .wr-d { font-size: 0.7rem; color:var(--mut); display:block; }
+    .wr-i { font-size: 1rem; display:block; margin: 4px 0; }
+    .wr-t { font-size: 0.75rem; color: #f97316; font-weight: 600; }
+
+    .qa-buttons { display:flex; gap: 12px; }
+    .act-btn {
+  flex: 1;
+  background:linear-gradient(145deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.02));
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 16px;
+  color:var(--txt);
+  cursor:pointer;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  gap: 8px;
+  padding: 16px 12px;
+  transition:all .3s ease;
+}
+    .act-btn:hover {
+  background:linear-gradient(145deg, rgba(59, 130, 246, 0.15), rgba(249, 115, 22, 0.1));
+  border-color:rgba(59, 130, 246, 0.3);
+  transform:translateY(-2px);
+}
+    .act-btn.active {
+  border-color: #f97316;
+  background:linear-gradient(145deg, rgba(249, 115, 22, 0.2), rgba(249, 115, 22, 0.1));
+  box-shadow: 0 0 20px rgba(249, 115, 22, 0.2);
+}
+    .act-btn.security.active.icon-circle { color: #22c55e; }
+    .icon-circle { font-size: 1.5rem; color:var(--mut); }
+    .icon-circle svg { width: 28px; height: 28px; stroke:currentColor; fill:none; stroke-width: 1.5; }
+    .act-btn span { font-size: 0.75rem; text-align:center; line-height: 1.3; color:var(--mut); }
+
+    /* Sensor Analytics Filters */
+    .filter-btn {
+      background:rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      color:var(--mut);
+      padding: 6px 16px;
+      border-radius: 99px;
+      cursor:pointer;
+      font-size: 0.85rem;
+      transition:all 0.2s;
+    }
+    .filter-btn:hover {
+      background:rgba(255, 255, 255, 0.1);
+      color: #fff;
+    }
+    .filter-btn.active {
+      background:rgba(59, 130, 246, 0.15);
+      color: #60a5fa;
+      border-color: #60a5fa;
+      box-shadow: 0 0 10px rgba(59, 130, 246, 0.2);
+    }
+
+    /* Recommendations Widget */
+    .recs-widget.rec-item {
+  display:flex;
+  align-items:center;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+}
+    .recs-widget.rec-item:last-child { border-bottom:none; }
+    .rec-icon {
+  width: 40px;
+  height: 40px;
+  background:linear-gradient(135deg, rgba(59, 130, 246, 0.2), rgba(249, 115, 22, 0.15));
+  border-radius: 12px;
+  display:grid;
+  place-items:center;
+  font-size: 1.2rem;
+}
+    .rec-text { flex: 1; display:flex; flex-direction:column; }
+    .rt-t { font-size: 0.85rem; font-weight: 500; color:var(--txt); }
+    .rt-d { font-size: 0.75rem; color:var(--mut); }
+
+    /* Energy Widget */
+    .energy-widget.chart-donut-wrap { height: 160px; position:relative; }
+    .donut-center { position:absolute; inset: 0; display:grid; place-items:center; pointer-events:none; }
+    .dc-val {
+  font-size: 2rem;
+  font-weight: 700;
+  background:linear-gradient(135deg, #3b82f6, #f97316);
+  -webkit-background-clip:text;
+  -webkit-text-fill-color:transparent;
+  text-shadow:none;
+}
+
+    /* Notifications Widget */
+    .notif-list-compact { display:flex; flex-direction:column; gap: 8px; }
+    .notif-item {
+  background:rgba(255, 255, 255, 0.02);
+  padding: 12px;
+  border-radius: 12px;
+  display:flex;
+  align-items:center;
+  gap: 12px;
+  border: 1px solid transparent;
+  cursor:pointer;
+  transition:all 0.2s;
+}
+    .notif-item:hover {
+  border-color:rgba(59, 130, 246, 0.2);
+  background:rgba(59, 130, 246, 0.05);
+}
+    .notif-item.expanded { border-color: #f97316; background:rgba(249, 115, 22, 0.1); }
+    .ni-icon {
+  width: 32px; height: 32px;
+  background:rgba(59, 130, 246, 0.15);
+  border-radius: 8px;
+  display:grid; place-items:center;
+  color: #3b82f6;
+}
+    .ni-icon.alert { color: #ef4444; background:rgba(239, 68, 68, 0.15); }
+    .ni-icon svg { width: 16px; height: 16px; stroke:currentColor; fill:none; stroke-width: 2; }
+    .ni-content { flex: 1; display:flex; flex-direction:column; }
+    .ni-t { font-size: 0.8rem; font-weight: 600; color:var(--txt); }
+    .ni-d { font-size: 0.7rem; color:var(--mut); }
+    .ni-arr { color:var(--mut); font-size: 1.2rem; transition:transform .2s; }
+    .notif-item.expanded.ni-arr { transform:rotate(90deg); color: #f97316; }
+
+    /* ========== ROOMS SECTION - 4 COLUMN GRID ========== */
+    .rooms-section {
+      margin-top: 10px;
+    }
+    .section-header {
+      margin-bottom: 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .section-header h3 {
+      margin: 0;
+      font-size: 1rem;
+      font-weight: 600;
+      color: var(--mut);
+      text-transform: uppercase;
+      letter-spacing: 1.5px;
+    }
+
+    .rooms-grid-4col {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 20px;
+    }
+    @media(max-width: 1600px) { .rooms-grid-4col { grid-template-columns: repeat(4, 1fr); } }
+    @media(max-width: 1400px) { .rooms-grid-4col { grid-template-columns: repeat(3, 1fr); } }
+    @media(max-width: 1000px) { .rooms-grid-4col { grid-template-columns: repeat(2, 1fr); } }
+    @media(max-width: 600px) { .rooms-grid-4col { grid-template-columns: 1fr; } }
+
+    .room-card-new {
+  height: 160px;
+  border-radius: 20px;
+position:relative;
+overflow:hidden;
+cursor:pointer;
+border: 1px solid rgba(255, 255, 255, 0.08);
+transition:all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+    }
+    .room-card-new:hover {
+  transform:translateY(-4px) scale(1.02);
+  border-color:rgba(249, 115, 22, 0.4);
+  box-shadow:
+  0 12px 40px rgba(0, 0, 0, 0.4),
+    0 0 30px rgba(249, 115, 22, 0.15);
+}
+    
+    .rcn-bg {
+  position:absolute;
+  inset: 0;
+  background-size:cover;
+  background-position:center;
+  filter:brightness(0.7) saturate(1.1);
+  transition:all .4s ease;
+}
+    .room-card-new:hover.rcn-bg {
+  filter:brightness(0.85) saturate(1.2);
+  transform:scale(1.08);
+}
+    
+    .rcn-overlay {
+  position:absolute;
+  inset: 0;
+  padding: 16px;
+  display:flex;
+  flex-direction:column;
+  justify-content:space-between;
+  background:linear-gradient(to top,
+    rgba(10, 14, 23, 0.95) 0%,
+    rgba(10, 14, 23, 0.6) 40%,
+    rgba(10, 14, 23, 0.2) 70%,
+    transparent 100%
+        );
+}
+    
+    .rcn-top { display:flex; justify-content:flex-end; }
+    .rcn-icon {
+  background:linear-gradient(135deg, rgba(249, 115, 22, 0.8), rgba(59, 130, 246, 0.6));
+  width: 36px;
+  height: 36px;
+  display:grid;
+  place-items:center;
+  border-radius: 10px;
+  backdrop-filter:blur(8px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+  font-size: 1rem;
+}
+    
+    .rcn-bot h4 {
+  margin: 0 0 8px;
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: #fff;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.6);
+  letter-spacing: 0.5px;
+}
+    .rcn-info {
+  display:flex;
+  gap: 16px;
+  font-size: 0.85rem;
+}
+    .rcn-temp {
+  color: #f97316;
+  font-weight: 600;
+  text-shadow: 0 0 10px rgba(249, 115, 22, 0.4);
+}
+    .rcn-humidity {
+  color: #06b6d4;
+  font-weight: 500;
+}
+    .rcn-status {
+  color:rgba(255, 255, 255, 0.8);
+  font-weight: 500;
+}
+    .rcn-status.locked { color: #22c55e; }
+
+    /* Room Card Sensor Indicators */
+    .rcn-sensors {
+  display:flex;
+  gap: 6px;
+}
+    .sensor-dot {
+  width: 28px;
+  height: 28px;
+  background:rgba(255, 255, 255, 0.1);
+  border-radius: 8px;
+  display:grid;
+  place-items:center;
+  transition:all 0.3s;
+}
+    .sensor-dot svg {
+  width: 14px;
+  height: 14px;
+  fill:rgba(255, 255, 255, 0.3);
+}
+    .sensor-dot.active {
+  background:rgba(34, 197, 94, 0.3);
+  box-shadow: 0 0 10px rgba(34, 197, 94, 0.4);
+}
+    .sensor-dot.active svg { fill: #22c55e; }
+    
+    .sensor-dot.smoke.alert {
+  background:rgba(239, 68, 68, 0.3);
+  box-shadow: 0 0 15px rgba(239, 68, 68, 0.5);
+  animation:pulse-alert 1s infinite;
+}
+    .sensor-dot.smoke.alert svg { fill: #ef4444; }
+    
+    .sensor-dot.water.alert {
+  background:rgba(6, 182, 212, 0.3);
+  box-shadow: 0 0 15px rgba(6, 182, 212, 0.5);
+  animation:pulse-alert 1s infinite;
+}
+    .sensor-dot.water.alert svg { fill: #06b6d4; }
+
+@keyframes pulse-alert {
+  0%, 100% { transform:scale(1); }
+  50% { transform:scale(1.1); }
+}
+
+    .rcn-icon.lights-on {
+  background:linear-gradient(135deg, rgba(251, 191, 36, 0.9), rgba(249, 115, 22, 0.8));
+  box-shadow: 0 0 20px rgba(251, 191, 36, 0.5);
+}
+
+    .room-card-new.has-alert {
+  border-color:rgba(239, 68, 68, 0.5)!important;
+  box-shadow: 0 0 30px rgba(239, 68, 68, 0.2), 0 4px 20px rgba(0, 0, 0, 0.3);
+}
+    .room-card-new.has-alert::after {
+  content: '⚠️';
+  position:absolute;
+  top: 8px;
+  left: 8px;
+  font-size: 1.2rem;
+  animation:bounce-alert 1s infinite;
+}
+@keyframes bounce-alert {
+  0%, 100% { transform:translateY(0); }
+  50% { transform:translateY(-3px); }
+}
+
+    /* ========== LEGACY STYLES (keep for compatibility) ========== */
+    .cyber-grid { display:grid; grid-template-columns: 1.2fr 1fr 0.8fr; gap: 30px; align-items:start; }
+@media(max-width: 1200px) { .cyber-grid { grid-template-columns: 1fr 1fr; } }
+@media(max-width: 900px) { .cyber-grid { grid-template-columns: 1fr; } }
+    
+    .col-left, .col-mid, .col-right { display:flex; flex-direction:column; gap: 24px; }
 
     /* CARDS */
-    .card { background: var(--bg-card); border: 1px solid var(--bord); border-radius: 24px; padding: 24px; backdrop-filter: blur(12px); }
-    .section-title { font-size: 1rem; color: var(--mut); font-weight: 600; margin-bottom: -10px; }
+    .card { background:var(--bg-card); border: 1px solid var(--bord); border-radius: 24px; padding: 24px; backdrop-filter:blur(12px); }
+    .section-title { font-size: 1rem; color:var(--mut); font-weight: 600; margin-bottom: -10px; }
+    .card-head h4 { margin: 0; font-size: 0.95rem; font-weight: 600; }
 
-    /* QUICK ACTION */
-    .quick-action { display: flex; flex-direction: column; gap: 20px; }
-    .qa-header h3 { margin: 0; font-size: 0.9rem; color: var(--mut); }
-    .qa-header p { margin: 4px 0 0; font-size: 1.4rem; font-weight: 700; }
-    .qa-content { display: flex; gap: 20px; }
-    .qa-weather { background: rgba(0,0,0,0.3); padding: 16px; border-radius: 16px; display: flex; align-items: center; gap: 12px; min-width: 140px; }
-    .qa-weather .icon { font-size: 2rem; }
-    .qa-weather .info { display: flex; flex-direction: column; }
-    .qa-weather .deg { font-size: 1.2rem; font-weight: 700; color: var(--pri); text-shadow: 0 0 10px rgba(34, 211, 238, 0.4); }
-    .qa-weather .cond { font-size: 0.8rem; color: var(--mut); }
-    
-    .qa-buttons { display: flex; gap: 12px; flex: 1; }
-    .act-btn { flex: 1; background: rgba(255,255,255,0.03); border: 1px solid var(--bord); border-radius: 16px; color: var(--txt); cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 16px; transition: .2s; }
-    .act-btn:hover { background: rgba(255,255,255,0.08); }
-    .act-btn.active { border-color: var(--pri); box-shadow: 0 0 15px rgba(34, 211, 238, 0.2); }
-    .act-btn.security.active .icon-circle { color: var(--pri); text-shadow: 0 0 10px var(--pri); }
-    .icon-circle { font-size: 1.5rem; color: var(--mut); }
-    .icon-circle svg { width: 32px; height: 32px; stroke: currentColor; fill:none; stroke-width: 1.5; }
-    .act-btn span { font-size: 0.8rem; text-align: center; line-height: 1.2; }
-
-    /* ROOMS GRID */
-    .rooms-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
-    .room-card { height: 140px; border-radius: 20px; position: relative; overflow: hidden; cursor: pointer; border: 1px solid var(--bord); transition: transform .2s; }
-    .room-card:hover { transform: scale(1.02); border-color: var(--pri); }
-    .rc-bg { position: absolute; inset: 0; background-size: cover; background-position: center; filter: brightness(0.6); transition: .3s; }
-    .room-card:hover .rc-bg { filter: brightness(0.8); scale: 1.05; }
-    .rc-overlay { 
-        position: absolute; inset: 0; padding: 16px; 
-        display: flex; flex-direction: column; justify-content: space-between; 
-        background: linear-gradient(to top, rgba(0,0,0,0.95) 0%, rgba(0,0,0,0.6) 50%, transparent 100%); 
-    }
-    .rc-top { display: flex; justify-content: space-between; }
-    .rc-icon { background: rgba(255,255,255,0.1); width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; backdrop-filter: blur(4px); }
-    .rc-bot h4 { 
-        margin: 0 0 6px; 
-        font-size: 1.3rem; /* Larger Text */
-        font-weight: 700; 
-        color: #fff;       /* Force White */
-        text-shadow: 0 2px 4px rgba(0,0,0,0.8); /* Shadow for contrast */
-        letter-spacing: 0.5px;
-    }
-    .rc-info { 
-        display: flex; gap: 10px; 
-        font-size: 0.85rem; 
-        color: rgba(255,255,255,0.9); /* Brighter info text */
-        font-weight: 500;
-        text-shadow: 0 1px 2px rgba(0,0,0,0.8);
-    }
+    /* Old rooms grid (fallback) */
+    .rooms-grid { display:grid; grid-template-columns:repeat(2, 1fr); gap: 16px; }
+    .room-card { height: 140px; border-radius: 20px; position:relative; overflow:hidden; cursor:pointer; border: 1px solid var(--bord); transition:transform .2s; }
+    .room-card:hover { transform:scale(1.02); border-color:var(--pri); }
+    .rc-bg { position:absolute; inset: 0; background-size:cover; background-position:center; filter:brightness(0.6); transition: .3s; }
+    .room-card:hover.rc-bg { filter:brightness(0.8); scale: 1.05; }
+    .rc-overlay {
+  position:absolute; inset: 0; padding: 16px;
+  display:flex; flex-direction:column; justify-content:space-between;
+  background:linear-gradient(to top, rgba(0, 0, 0, 0.95) 0%, rgba(0, 0, 0, 0.6) 50%, transparent 100%);
+}
+    .rc-top { display:flex; justify-content:space-between; }
+    .rc-icon { background:rgba(255, 255, 255, 0.1); width: 32px; height: 32px; display:grid; place-items:center; border-radius: 50%; backdrop-filter:blur(4px); }
+    .rc-bot h4 {
+  margin: 0 0 6px;
+  font-size: 1.3rem; /* Larger Text */
+  font-weight: 700;
+  color: #fff;       /* Force White */
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.8); /* Shadow for contrast */
+  letter-spacing: 0.5px;
+}
+    .rc-info {
+  display:flex; gap: 10px;
+  font-size: 0.85rem;
+  color:rgba(255, 255, 255, 0.9); /* Brighter info text */
+  font-weight: 500;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+}
 
     /* MIDDLE COL */
-    .smart-recs { display: flex; flex-direction: column; gap: 16px; }
+    .smart-recs { display:flex; flex-direction:column; gap: 16px; }
     .card-head h4 { margin: 0; font-size: 0.95rem; font-weight: 600; }
-    .rec-item { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--bord); }
-    .rec-item:last-child { border-bottom: none; }
-    .rec-icon { color: var(--pri); font-size: 1.2rem; }
-    .rec-text { flex: 1; display: flex; flex-direction: column; }
+    .rec-item { display:flex; align-items:center; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--bord); }
+    .rec-item:last-child { border-bottom:none; }
+    .rec-icon { color:var(--pri); font-size: 1.2rem; }
+    .rec-text { flex: 1; display:flex; flex-direction:column; }
     .rt-t { font-size: 0.85rem; font-weight: 500; }
-    .rt-d { font-size: 0.75rem; color: var(--mut); }
+    .rt-d { font-size: 0.75rem; color:var(--mut); }
 
     /* Scenes Visibility Enhancement */
-    .scenes-circle-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
-    .scene-node { 
-        aspect-ratio: 1; border-radius: 50%; 
-        border: 2px solid var(--bord); 
-        background: var(--bg-card); 
-        color: var(--txt); 
-        cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; 
-        transition: all .3s cubic-bezier(0.34, 1.56, 0.64, 1); /* Bouncy pop */
-        box-shadow: 0 4px 10px rgba(0,0,0,0.05); /* Soft shadow */
-    }
-    .scene-node:hover { 
-        transform: scale(1.05); 
-        border-color: var(--pri); 
-        box-shadow: 0 8px 20px rgba(0,0,0,0.1); 
-    }
-    .scene-node.active, .scene-node.active-blue { 
-        border-color: var(--pri); 
-        background: var(--glass);
-        box-shadow: 0 0 20px var(--pri); 
-        color: var(--pri); 
-        transform: scale(1.05);
-    }
-    .sn-icon { font-size: 1.8rem; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.1)); }
+    .scenes-circle-grid { display:grid; grid-template-columns:repeat(2, 1fr); gap: 16px; }
+    .scene-node {
+  aspect-ratio: 1; border-radius: 50%;
+  border: 2px solid var(--bord);
+  background:var(--bg-card);
+  color:var(--txt);
+  cursor:pointer; display:flex; flex-direction:column; align-items:center; justify-content:center; gap: 8px;
+  transition:all .3s cubic-bezier(0.34, 1.56, 0.64, 1); /* Bouncy pop */
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.05); /* Soft shadow */
+}
+    .scene-node:hover {
+  transform:scale(1.05);
+  border-color:var(--pri);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.1);
+}
+    .scene-node.active, .scene-node.active-blue {
+  border-color:var(--pri);
+  background:var(--glass);
+  box-shadow: 0 0 20px var(--pri);
+  color:var(--pri);
+  transform:scale(1.05);
+}
+    .sn-icon { font-size: 1.8rem; filter:drop-shadow(0 2px 4px rgba(0, 0, 0, 0.1)); }
     .sn-lbl { font-size: 0.85rem; font-weight: 600; }
 
 
-    .cam-preview { padding: 0; position: relative; overflow: hidden; height: 160px; }
-    .cam-img { width: 100%; height: 100%; object-fit: cover; opacity: 0.6; }
-    .cam-overlay { position: absolute; top: 16px; right: 16px; }
-    .sys-badge { background: rgba(0,0,0,0.6); padding: 4px 10px; border-radius: 6px; border: 1px solid var(--pri); font-size: 0.7rem; color: var(--pri); font-weight: 600; }
-    .cam-label { position: absolute; bottom: 16px; left: 16px; display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 0.9rem; }
+    .cam-preview { padding: 0; position:relative; overflow:hidden; height: 160px; }
+    .cam-img { width: 100%; height: 100%; object-fit:cover; opacity: 0.6; }
+    .cam-overlay { position:absolute; top: 16px; right: 16px; }
+    .sys-badge { background:rgba(0, 0, 0, 0.6); padding: 4px 10px; border-radius: 6px; border: 1px solid var(--pri); font-size: 0.7rem; color:var(--pri); font-weight: 600; }
+    .cam-label { position:absolute; bottom: 16px; left: 16px; display:flex; align-items:center; gap: 8px; font-weight: 600; font-size: 0.9rem; }
     .live-dot { width: 8px; height: 8px; background: #22c55e; border-radius: 50%; box-shadow: 0 0 8px #22c55e; }
 
     /* RIGHT COL */
-    .chart-donut-wrap { height: 200px; position: relative; }
-    .donut-center { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
-    .dc-val { font-size: 1.8rem; font-weight: 700; color: var(--pri); text-shadow: 0 0 15px var(--pri); }
+    .chart-donut-wrap { height: 200px; position:relative; }
+    .donut-center { position:absolute; inset: 0; display:grid; place-items:center; pointer-events:none; }
+    .dc-val { font-size: 1.8rem; font-weight: 700; color:var(--pri); text-shadow: 0 0 15px var(--pri); }
 
-    .notif-list-cyber { display: flex; flex-direction: column; gap: 12px; }
-    .notif-cy { background: rgba(255,255,255,0.03); padding: 12px; border-radius: 12px; display: flex; align-items: center; gap: 12px; border: 1px solid transparent; cursor: pointer; }
-    .notif-cy:hover { border-color: var(--bord); }
-    .nc-icon { width: 32px; height: 32px; background: rgba(255,255,255,0.05); border-radius: 8px; display: grid; place-items: center; color: var(--pri); }
-    .nc-icon.alert { color: var(--warn); background: rgba(244, 63, 94, 0.1); }
-    .nc-icon svg { width: 18px; height: 18px; stroke: currentColor; fill:none; stroke-width: 2; }
-    .nc-content { flex: 1; display: flex; flex-direction: column; }
+    .notif-list-cyber { display:flex; flex-direction:column; gap: 12px; }
+    .notif-cy { background:rgba(255, 255, 255, 0.03); padding: 12px; border-radius: 12px; display:flex; align-items:center; gap: 12px; border: 1px solid transparent; cursor:pointer; }
+    .notif-cy:hover { border-color:var(--bord); }
+    .nc-icon { width: 32px; height: 32px; background:rgba(255, 255, 255, 0.05); border-radius: 8px; display:grid; place-items:center; color:var(--pri); }
+    .nc-icon.alert { color:var(--warn); background:rgba(244, 63, 94, 0.1); }
+    .nc-icon svg { width: 18px; height: 18px; stroke:currentColor; fill:none; stroke-width: 2; }
+    .nc-content { flex: 1; display:flex; flex-direction:column; }
     .nc-t { font-size: 0.85rem; font-weight: 600; }
-    .nc-d { font-size: 0.75rem; color: var(--mut); }
-    .nc-arr { color: var(--mut); font-weight: 700; transition: transform .3s; }
-    .notif-cy.expanded { background: rgba(255,255,255,0.08); border-color: var(--pri); }
-    .notif-cy.expanded .nc-arr { transform: rotate(90deg); color: var(--pri); }
+    .nc-d { font-size: 0.75rem; color:var(--mut); }
+    .nc-arr { color:var(--mut); font-weight: 700; transition:transform .3s; }
+    .notif-cy.expanded { background:rgba(255, 255, 255, 0.08); border-color:var(--pri); }
+    .notif-cy.expanded.nc-arr { transform:rotate(90deg); color:var(--pri); }
 
-    .notif-detail { margin: -8px 0 12px 12px; padding: 12px; border-left: 2px solid var(--pri); background: rgba(0,0,0,0.2); animation: slideDown 0.3s forwards; }
-    .nd-row { display: flex; justify-content: space-between; align-items: center; font-size: 0.8rem; color: #cbd5e1; }
-    .nd-val .dim { color: var(--mut); margin: 0 4px; }
-    .nd-act { background: var(--pri); border: none; border-radius: 4px; padding: 2px 8px; font-size: 0.7rem; color: #000; font-weight: 700; cursor: pointer; }
-    .nd-graph { width: 30px; height: 10px; background: linear-gradient(90deg, transparent, var(--pri)); opacity: 0.5; }
+    .notif-detail { margin: -8px 0 12px 12px; padding: 12px; border-left: 2px solid var(--pri); background:rgba(0, 0, 0, 0.2); animation:slideDown 0.3s forwards; }
+    .nd-row { display:flex; justify-content:space-between; align-items:center; font-size: 0.8rem; color: #cbd5e1; }
+    .nd-val.dim { color:var(--mut); margin: 0 4px; }
+    .nd-act { background:var(--pri); border:none; border-radius: 4px; padding: 2px 8px; font-size: 0.7rem; color: #000; font-weight: 700; cursor:pointer; }
+    .nd-graph { width: 30px; height: 10px; background:linear-gradient(90deg, transparent, var(--pri)); opacity: 0.5; }
 
-    @keyframes slideDown { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes slideDown { from { opacity: 0; transform:translateY(-10px); } to { opacity: 1; transform:translateY(0); } }
 
     /* TOGGLE SWITCH (Custom small) */
-    .switch { position: relative; display: inline-block; width: 44px; height: 24px; }
-    .switch.small { width: 36px; height: 18px; }
+    .switch { position:relative; display:inline-block; width: 44px; height: 24px; }
+  .switch.small { width: 36px; height: 18px; }
     .switch input { opacity: 0; width: 0; height: 0; }
-    .slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #334155; transition: .4s; border-radius: 34px; }
-    .slider:before { position: absolute; content: ""; height: 16px; width: 16px; left: 4px; bottom: 4px; background-color: white; transition: .4s; border-radius: 50%; }
-    .switch.small .slider:before { height: 12px; width: 12px; left: 3px; bottom: 3px; }
-    input:checked + .slider { background-color: var(--pri); box-shadow: 0 0 10px var(--pri); }
-    input:checked + .slider:before { transform: translateX(20px); }
-    .switch.small input:checked + .slider:before { transform: translateX(18px); }
+    .slider { position:absolute; cursor:pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #334155; transition: .4s; border-radius: 34px; }
+    .slider:before { position:absolute; content: ""; height: 16px; width: 16px; left: 4px; bottom: 4px; background-color:white; transition: .4s; border-radius: 50%; }
+    .switch.small.slider:before { height: 12px; width: 12px; left: 3px; bottom: 3px; }
+input:checked + .slider { background-color:var(--pri); box-shadow: 0 0 10px var(--pri); }
+input:checked + .slider:before { transform:translateX(20px); }
+    .switch.small input:checked + .slider:before { transform:translateX(18px); }
 
     /* --- DETAIL VIEW OVERLAY --- */
     /* --- DETAIL VIEW OVERLAY --- */
     .view-detail-overlay {
-       position: fixed; inset: 0; z-index: 9999; /* Ensure top */
-       background: rgba(0,0,0,0.6); backdrop-filter: blur(8px);
-       display: flex; align-items: center; justify-content: center;
-    }
+  position:fixed; inset: 0; z-index: 9999; /* Ensure top */
+  background:rgba(0, 0, 0, 0.6); backdrop-filter:blur(8px);
+  display:flex; align-items:center; justify-content:center;
+}
     .detail-container {
-       width: 90%; max-width: 1000px; max-height: 90vh; overflow-y: auto;
-       background: var(--bg); /* Theme aware */
-       border: 1px solid var(--bord); 
-       box-shadow: 0 20px 50px -10px rgba(0,0,0,0.5);
-       border-radius: 24px; padding: 40px;
-       color: var(--txt);
-    }
-    .detail-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px; border-bottom: 1px solid var(--bord); padding-bottom: 20px; }
-    .back-btn { background: none; border: 1px solid var(--mut); color: var(--mut); padding: 8px 16px; border-radius: 8px; cursor: pointer; display: flex; align-items: center; gap: 8px; transition: .2s; }
-    .back-btn:hover { border-color: var(--pri); color: var(--pri); }
-    .back-btn svg { width: 18px; height: 18px; stroke: currentColor; fill:none; }
+  width: 90%; max-width: 1000px; max-height: 90vh; overflow-y:auto;
+  background:var(--bg); /* Theme aware */
+  border: 1px solid var(--bord);
+  box-shadow: 0 20px 50px -10px rgba(0, 0, 0, 0.5);
+  border-radius: 24px; padding: 40px;
+  color:var(--txt);
+}
+    .detail-head { display:flex; justify-content:space-between; align-items:center; margin-bottom: 30px; border-bottom: 1px solid var(--bord); padding-bottom: 20px; }
+    .back-btn { background:none; border: 1px solid var(--mut); color:var(--mut); padding: 8px 16px; border-radius: 8px; cursor:pointer; display:flex; align-items:center; gap: 8px; transition: .2s; }
+    .back-btn:hover { border-color:var(--pri); color:var(--pri); }
+    .back-btn svg { width: 18px; height: 18px; stroke:currentColor; fill:none; }
 
     /* PRESERVED ANIMATION STYLES (from previous task) */
-    .sensor-stack { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; }
-    .sensor-card { min-height: 140px; display: flex; flex-direction: column; justify-content: space-between; position: relative; background: rgba(255,255,255,0.03); border-radius: 16px; padding: 20px; border: 1px solid var(--bord); }
+    .sensor-stack { display:grid; grid-template-columns:repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; }
+    .sensor-card { min-height: 140px; display:flex; flex-direction:column; justify-content:space-between; position:relative; background:rgba(255, 255, 255, 0.03); border-radius: 16px; padding: 20px; border: 1px solid var(--bord); }
     
-    .sc-head { display: flex; align-items: center; gap: 12px; font-weight: 600; color: var(--txt); }
-    .sc-icon { width: 42px; height: 42px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; display: flex; align-items: center; justify-content: center; color: var(--pri); }
-    .val-badge { margin-left: auto; background: rgba(0,0,0,0.2); padding: 4px 8px; border-radius: 8px; font-size: 0.9rem; }
-    .status-tag { margin-left: auto; font-size: 0.75rem; padding: 4px 8px; border-radius: 6px; background: rgba(255,255,255,0.1); }
-    .status-tag.leak { background: var(--warn); color: #fff; }
-    .test-btn { margin-top: 10px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); padding: 8px; border-radius: 8px; color: var(--mut); cursor: pointer; font-size: 0.8rem; transition: .2s; }
-    .test-btn:hover { background: var(--sec); color: #fff; }
+    .sc-head { display:flex; align-items:center; gap: 12px; font-weight: 600; color:var(--txt); }
+    .sc-icon { width: 42px; height: 42px; background:rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 12px; display:flex; align-items:center; justify-content:center; color:var(--pri); }
+    .val-badge { margin-left:auto; background:rgba(0, 0, 0, 0.2); padding: 4px 8px; border-radius: 8px; font-size: 0.9rem; }
+    .status-tag { margin-left:auto; font-size: 0.75rem; padding: 4px 8px; border-radius: 6px; background:rgba(255, 255, 255, 0.1); }
+    .status-tag.leak { background:var(--warn); color: #fff; }
+    .test-btn { margin-top: 10px; background:rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.1); padding: 8px; border-radius: 8px; color:var(--mut); cursor:pointer; font-size: 0.8rem; transition: .2s; }
+    .test-btn:hover { background:var(--sec); color: #fff; }
 
-    .range-bar { height: 6px; background: rgba(0,0,0,0.2); border-radius: 4px; position: relative; margin: 20px 0; }
-    .range-bar .fill { height: 100%; background: var(--pri); border-radius: 4px; box-shadow: 0 0 10px var(--pri); }
-    .range-bar .knob { width: 16px; height: 16px; background: #fff; border-radius: 50%; position: absolute; top: -5px; transform: translateX(-50%); box-shadow: 0 0 10px #fff; }
-    
-    .circular-control { width: 120px; height: 120px; margin: 0 auto; position: relative; display: flex; align-items: center; justify-content: center; }
-    .circular-control svg { width: 100%; height: 100%; transform: rotate(-90deg); }
-    .bg-ring { fill: none; stroke: rgba(255,255,255,0.1); stroke-width: 8; }
-    .prog-ring { fill: none; stroke: var(--pri); stroke-width: 8; stroke-linecap: round; transition: stroke-dashoffset 0.1s; filter: drop-shadow(0 0 4px var(--pri)); }
-    .center-temp { font-size: 1.8rem; font-weight: 700; position: absolute; }
+    /* Mute button for sensors */
+    .mute-btn { background:rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.1); padding: 6px 10px; border-radius: 8px; cursor:pointer; font-size: 1rem; transition: .2s; margin-left:auto; }
+    .mute-btn:hover { background:var(--sec); transform:scale(1.1); }
 
-    /* VIZ STAGES (Preserved & Adapted) */
-    .viz-stage { 
-        height: 120px; width: 100%; 
-        background: radial-gradient(circle at center, #1e293b 0%, #020617 100%);
-        border: 1px solid rgba(255,255,255,0.08);
-        box-shadow: inset 0 0 20px rgba(0,0,0,0.5); 
-        border-radius: 12px; margin: 16px 0;
-        position: relative; overflow: hidden;
-        display: flex; align-items: center; justify-content: center;
+    /* Alarm animation for motion sensor */
+    .alarm-active { animation:pulse-alarm 1s infinite; }
+@keyframes pulse-alarm {
+  0%, 100% { border-color:rgba(244, 63, 94, 0.3); box-shadow: 0 0 0 0 rgba(244, 63, 94, 0.7);
+}
+50% { border-color:rgba(244, 63, 94, 1); box-shadow: 0 0 0 10px rgba(244, 63, 94, 0); }
     }
+
+    .range-bar { height: 6px; background:rgba(0, 0, 0, 0.2); border-radius: 4px; position:relative; margin: 20px 0; }
+    .range-bar.fill { height: 100%; background:var(--pri); border-radius: 4px; box-shadow: 0 0 10px var(--pri); }
+    .range-bar.knob { width: 16px; height: 16px; background: #fff; border-radius: 50%; position:absolute; top: -5px; transform:translateX(-50%); box-shadow: 0 0 10px #fff; }
+    
+    .circular-control { width: 120px; height: 120px; margin: 0 auto; position:relative; display:flex; align-items:center; justify-content:center; }
+    .circular-control svg { width: 100%; height: 100%; transform:rotate(-90deg); }
+
+    /* Light Sensor-Larger circular control */
+    .circular-control-large { width: 180px; height: 180px; margin: 20px auto; position:relative; display:flex; align-items:center; justify-content:center; }
+    .circular-control-large svg { width: 100%; height: 100%; transform:rotate(-90deg); }
+
+    /* Bulb visualization in center */
+    .bulb-center { position:absolute; display:flex; align-items:center; justify-content:center; }
+    .bulb-center svg { color: #fbbf24; filter:drop-shadow(0 0 8px #fbbf24); }
+    .bulb-glow { position:absolute; width: 80px; height: 80px; background:radial-gradient(circle, rgba(251, 191, 36, 0.4) 0%, transparent 70%); border-radius: 50%; pointer-events:none; }
+    
+    .bg-ring { fill:none; stroke:rgba(255, 255, 255, 0.1); stroke-width: 8; }
+    .prog-ring { fill:none; stroke:var(--pri); stroke-width: 8; stroke-linecap:round; transition:stroke-dashoffset 0.1s; filter:drop-shadow(0 0 4px var(--pri)); }
+    .light-ring { stroke:url(#lightGradient); }
+    .center-temp { font-size: 1.8rem; font-weight: 700; position:absolute; }
+
+    /* REALISTIC BULB IMAGE */
+    .bulb-center-image {
+  position:absolute;
+  top: 50%; left: 50%;
+  transform:translate(-50%, -50%);
+  width: 140px;
+  pointer-events:none;
+  display:flex; justify-content:center;
+}
+    .bulb-center-image img {
+  width: 100%;
+  filter:drop-shadow(0 0 20px rgba(251, 191, 36, 0.4));
+  transition:filter 0.1s;
+}
+
+    /* TEMP SLIDER ADVANCED */
+    .temp-control-panel { padding: 0 10px; margin-top: 10px; }
+    .temp-label-row { display:flex; justify-content:space-between; align-items:flex-end; margin-bottom: 8px; font-size: 0.8rem; color:var(--mut); }
+    .t-current { font-size: 1.4rem; font-weight: 700; color:var(--txt); }
+    
+    .temp-slider-advanced { height: 12px; background:rgba(255, 255, 255, 0.1); border-radius: 6px; position:relative; cursor:pointer; }
+    .temp-slider-fill-advanced { height: 100%; background:linear-gradient(90deg, #3b82f6, #ef4444); border-radius: 6px; position:absolute; left: 0; top: 0; }
+    .temp-slider-thumb-advanced { width: 20px; height: 20px; background: #fff; border-radius: 50%; position:absolute; top: 50%; transform:translate(-50%, -50%); box-shadow: 0 0 10px rgba(0, 0, 0, 0.5); cursor:grab; }
+
+    /* VIDEO OVERLAY CTRL */
+    .video-overlay-ctrl {
+  position:absolute; bottom: 16px; left: 0; right: 0;
+  display:flex; justify-content:center;
+  z-index: 10;
+}
+
+    /* GENDER TOGGLE */
+    .gender-toggle {
+  position:absolute; top: 10px; right: 10px;
+  background:rgba(0, 0, 0, 0.6);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 8px;
+  padding: 4px 8px;
+  cursor:pointer;
+  backdrop-filter:blur(4px);
+  font-size: 1.2rem;
+}
+    .gender-toggle:hover { background:rgba(255, 255, 255, 0.1); }
+
+    /* VIZ STAGES-Sensor Animations */
+    .viz-stage {
+  height: 120px; width: 100%;
+  background:radial-gradient(circle at center, #1e293b 0%, #020617 100%);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow:inset 0 0 20px rgba(0, 0, 0, 0.5);
+  border-radius: 12px; margin: 16px 0;
+  position:relative; overflow:hidden;
+  display:flex; align-items:center; justify-content:center;
+}
     /* Light Beam */
-    .light-stage { flex-direction: column; justify-content: flex-start; }
-    .lamp-socket { width: 32px; height: 14px; background: #334155; border-radius: 4px 4px 8px 8px; margin-top: 0; position: relative; z-index: 5; }
-    .lamp-socket::after { content:''; position: absolute; bottom: -8px; left: 50%; transform: translateX(-50%); width: 14px; height: 14px; border-radius: 50%; background: #fff; box-shadow: 0 0 15px #fff; }
-    .light-beam { width: 100%; height: 100%; position: absolute; top: 10px; left: 0; background: radial-gradient(ellipse at top, rgba(34, 211, 238, 0.6) 0%, rgba(34, 211, 238, 0.1) 40%, transparent 80%); filter: blur(8px); mix-blend-mode: screen; pointer-events: none; transition: opacity .3s; }
+    .light-stage { flex-direction:column; justify-content:flex-start; }
+    .lamp-socket { width: 32px; height: 14px; background: #334155; border-radius: 4px 4px 8px 8px; margin-top: 0; position:relative; z-index: 5; }
+    .lamp-socket::after { content: ''; position:absolute; bottom: -8px; left: 50%; transform:translateX(-50%); width: 14px; height: 14px; border-radius: 50%; background: #fff; box-shadow: 0 0 15px #fff; }
+    .light-beam { width: 100%; height: 100%; position:absolute; top: 10px; left: 0; background:radial-gradient(ellipse at top, rgba(34, 211, 238, 0.6) 0%, rgba(34, 211, 238, 0.1) 40%, transparent 80%); filter:blur(8px); mix-blend-mode:screen; pointer-events:none; transition:opacity .3s; }
 
     /* Curtain */
-    .curtain-stage { padding: 0; display: block; }
-    .window-frame-fancy { position: absolute; inset: 8px; border: 4px solid #475569; background: #0f172a; overflow: hidden; }
-    .window-bg-day { position: absolute; inset: 0; background: linear-gradient(180deg, #1e1b4b 0%, #312e81 100%); opacity: 0.8; }
-    .curtain-fabric-l, .curtain-fabric-r { position: absolute; top: 0; bottom: 0; width: 50%; background: repeating-linear-gradient(90deg, #334155, #334155 4px, #1e293b 4px, #1e293b 8px); transition: transform 1.2s cubic-bezier(0.22, 1, 0.36, 1); z-index: 2; }
-    .curtain-fabric-l { left: 0; transform-origin: left; } .curtain-fabric-r { right: 0; transform-origin: right; }
-    .shut { transform: scaleX(1); } .curtain-fabric-l:not(.shut) { transform: scaleX(0.1); } .curtain-fabric-r:not(.shut) { transform: scaleX(0.1); }
+    .curtain-stage { padding: 0; display:block; }
+    .window-frame-fancy { position:absolute; inset: 8px; border: 4px solid #475569; background: #0f172a; overflow:hidden; }
+    .window-bg-day { position:absolute; inset: 0; background:linear-gradient(180deg, #1e1b4b 0%, #312e81 100%); opacity: 0.8; }
+    .curtain-fabric-l, .curtain-fabric-r { position:absolute; top: 0; bottom: 0; width: 50%; background:repeating-linear-gradient(90deg, #334155, #334155 4px, #1e293b 4px, #1e293b 8px); transition:transform 1.2s cubic-bezier(0.22, 1, 0.36, 1); z-index: 2; }
+    .curtain-fabric-l { left: 0; transform-origin:left; } .curtain-fabric-r { right: 0; transform-origin:right; }
+    .shut { transform:scaleX(1); } .curtain-fabric-l:not(.shut) { transform:scaleX(0.1); } .curtain-fabric-r:not(.shut) { transform:scaleX(0.1); }
+
+    /* Curtain Controls */
+    .curtain-controls { display:flex; justify-content:center; padding: 10px 0; }
+    .btn-act-large {
+  background:linear-gradient(135deg, #f97316, #ea580c);
+  border:none;
+  color: #fff;
+  padding: 12px 24px;
+  border-radius: 12px;
+  cursor:pointer;
+  font-weight: 600;
+  font-size: 0.9rem;
+  transition:all 0.3s;
+  box-shadow: 0 4px 15px rgba(249, 115, 22, 0.3);
+}
+    .btn-act-large:hover { transform:translateY(-2px); box-shadow: 0 6px 20px rgba(249, 115, 22, 0.4); }
+    .btn-act-large.active { background:linear-gradient(135deg, #3b82f6, #2563eb); box-shadow: 0 4px 15px rgba(59, 130, 246, 0.3); }
 
     /* Water */
-    .water-stage { display: block; }
-    .pipe-horz { position: absolute; top: 30px; left: 0; right: 45%; height: 18px; background: linear-gradient(to bottom, #94a3b8, #475569); border-radius: 0 8px 8px 0; }
-    .pipe-joint { position: absolute; top: 24px; right: 45%; width: 28px; height: 30px; background: linear-gradient(135deg, #64748b, #334155); border-radius: 6px; z-index: 2; }
-    .pipe-vert { position: absolute; top: 40px; right: 46.5%; width: 14px; height: 40px; background: linear-gradient(to right, #475569, #94a3b8, #475569); z-index: 1; }
-    .water-drop { width: 10px; height: 10px; background: #22d3ee; border-radius: 0 50% 50% 50%; transform: rotate(45deg); position: absolute; top: 75px; right: 47%; opacity: 0; box-shadow: 0 0 10px #22d3ee; }
-    .d1 { animation: drop-fall 1.5s infinite ease-in; } .d2 { animation: drop-fall 1.5s 0.75s infinite ease-in; }
-    .water-pool { position: absolute; bottom: 8px; left: 10%; right: 10%; height: 6px; background: #22d3ee; filter: blur(6px); border-radius: 50%; transform: scaleX(0); transition: transform 0.5s; opacity: 0.6; }
-    .sensor-card.danger .water-pool { transform: scaleX(1); animation: ripple 2s infinite; }
+    .water-stage { display:block; }
+    .pipe-horz { position:absolute; top: 30px; left: 0; right: 45%; height: 18px; background:linear-gradient(to bottom, #94a3b8, #475569); border-radius: 0 8px 8px 0; }
+    .pipe-joint { position:absolute; top: 24px; right: 45%; width: 28px; height: 30px; background:linear-gradient(135deg, #64748b, #334155); border-radius: 6px; z-index: 2; }
+    .pipe-vert { position:absolute; top: 40px; right: 46.5%; width: 14px; height: 40px; background:linear-gradient(to right, #475569, #94a3b8, #475569); z-index: 1; }
+    .water-drop { width: 10px; height: 10px; background: #06b6d4; border-radius: 0 50% 50% 50%; transform:rotate(45deg); position:absolute; top: 75px; right: 47%; opacity: 0; box-shadow: 0 0 10px #06b6d4; }
+    .d1 { animation:drop-fall 1.5s infinite ease-in; } .d2 { animation:drop-fall 1.5s 0.75s infinite ease-in; }
+    .water-pool { position:absolute; bottom: 8px; left: 10%; right: 10%; height: 6px; background: #06b6d4; filter:blur(6px); border-radius: 50%; transform:scaleX(0); transition:transform 0.5s; opacity: 0.6; }
+    .sensor-card.danger.water-pool { transform:scaleX(1); animation:ripple 2s infinite; }
 
     /* Smoke */
-    .smoke-stage { background: radial-gradient(circle at center, #44403c, #1c1917); }
-    .sensor-body-sm { width: 56px; height: 56px; background: linear-gradient(135deg, #57534e, #292524); border-radius: 50%; border: 1px solid rgba(255,255,255,0.1); position: relative; z-index: 5; display:grid; place-items:center; }
+    .smoke-stage { background:radial-gradient(circle at center, #44403c, #1c1917); }
+    .sensor-body-sm { width: 56px; height: 56px; background:linear-gradient(135deg, #57534e, #292524); border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.1); position:relative; z-index: 5; display:grid; place-items:center; }
     .led-indicator { width: 8px; height: 8px; border-radius: 50%; background: #22c55e; box-shadow: 0 0 8px #22c55e; }
-    .led-indicator.flash { background: #ef4444; animation: blink-fast 0.2s infinite; }
-    .smoke-cloud { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
-    .particle { position: absolute; background: radial-gradient(circle, rgba(255,255,255,0.15) 0%, transparent 70%); border-radius: 50%; filter: blur(5px); animation: smoke-float 4s infinite linear; }
+    .led-indicator.flash { background: #ef4444; animation:blink-fast 0.2s infinite; }
+    .smoke-cloud { position:absolute; inset: 0; z-index: 1; pointer-events:none; }
+    .particle { position:absolute; background:radial-gradient(circle, rgba(255, 255, 255, 0.15) 0%, transparent 70%); border-radius: 50%; filter:blur(5px); animation:smoke-float 4s infinite linear; }
     .p1 { width: 100px; height: 100px; left: 10%; top: 50%; } .p2 { width: 80px; height: 80px; left: 50%; top: 40%; animation-delay: 1.5s; } .p3 { width: 90px; height: 90px; left: 30%; top: 60%; animation-delay: 3s; }
-    .ppm-display { position: absolute; bottom: 10px; font-family: 'Courier New', monospace; color: rgba(255,255,255,0.4); font-size: 0.75rem; letter-spacing: 2px; }
+    .ppm-display { position:absolute; bottom: 10px; font-family: 'Courier New', monospace; color:rgba(255, 255, 255, 0.4); font-size: 0.75rem; letter-spacing: 2px; }
     .ppm-display.high { color: #fecaca; text-shadow: 0 0 15px #ef4444; }
 
     /* Motion */
-    .motion-stage { background: radial-gradient(circle at center, #0f172a 0%, #000 100%); }
-    .radar-grid { position: absolute; width: 100%; height: 100%; opacity: 0.3; }
-    .radar-line-v { position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: var(--pri); }
-    .radar-line-h { position: absolute; top: 50%; left: 0; right: 0; height: 1px; background: var(--pri); }
-    .radar-circle { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); border: 1px solid var(--pri); border-radius: 50%; } .c1 { width: 90px; height: 90px; }
-    .radar-sweep { position: absolute; width: 180px; height: 180px; background: conic-gradient(from 0deg, transparent 240deg, rgba(34, 211, 238, 0.1) 320deg, rgba(34, 211, 238, 0.6) 360deg); border-radius: 50%; animation: radar-spin 2.5s linear infinite; mix-blend-mode: screen; }
-    .target-dot { width: 10px; height: 10px; background: var(--warn); border-radius: 50%; position: absolute; top: 35px; left: 75%; box-shadow: 0 0 15px var(--warn); animation: pulse-target 1s infinite; }
+    .motion-stage { background:radial-gradient(circle at center, #0f172a 0%, #000 100%); }
+    .radar-grid { position:absolute; width: 100%; height: 100%; opacity: 0.3; }
+    .radar-line-v { position:absolute; left: 50%; top: 0; bottom: 0; width: 1px; background:var(--pri); }
+    .radar-line-h { position:absolute; top: 50%; left: 0; right: 0; height: 1px; background:var(--pri); }
+    .radar-circle { position:absolute; top: 50%; left: 50%; transform:translate(-50%, -50%); border: 1px solid var(--pri); border-radius: 50%; } .c1 { width: 90px; height: 90px; }
+    .radar-sweep { position:absolute; width: 180px; height: 180px; background:conic-gradient(from 0deg, transparent 240deg, rgba(59, 130, 246, 0.1) 320deg, rgba(59, 130, 246, 0.6) 360deg); border-radius: 50%; animation:radar-spin 2.5s linear infinite; mix-blend-mode:screen; }
+    .target-dot { width: 10px; height: 10px; background: #f97316; border-radius: 50%; position:absolute; top: 35px; left: 75%; box-shadow: 0 0 15px #f97316; animation:pulse-target 1s infinite; }
 
-    @keyframes drop-fall { 0% { top: 80px; opacity: 1; transform: scale(1) rotate(-45deg); } 100% { top: 100%; opacity: 0; transform: scale(0.5) rotate(-45deg); } }
-    @keyframes ripple { 0%, 100% { opacity: 0.5; transform: scaleX(0.9); } 50% { opacity: 1; transform: scaleX(1); } }
-    @keyframes blink-fast { 50% { opacity: 0.3; } }
-    @keyframes smoke-float { 0% { transform: translateY(0) scale(1); opacity: 0.3; } 50% { opacity: 0.6; } 100% { transform: translateY(-30px) scale(1.5); opacity: 0; } }
-    @keyframes radar-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
-    @keyframes pulse-target { 0% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.5); opacity: 0.5; } 100% { transform: scale(1); opacity: 1; } }
+@keyframes drop-fall { 0% { top: 80px; opacity: 1; transform:scale(1) rotate(- 45deg); } 100% { top: 100%; opacity: 0; transform:scale(0.5) rotate(- 45deg); } }
+@keyframes ripple { 0%, 100% { opacity: 0.5; transform:scaleX(0.9); } 50% { opacity: 1; transform:scaleX(1); } }
+@keyframes blink-fast { 50% { opacity: 0.3; } }
+@keyframes smoke-float { 0% { transform:translateY(0) scale(1); opacity: 0.3; } 50% { opacity: 0.6; } 100% { transform:translateY(-30px) scale(1.5); opacity: 0; } }
+@keyframes radar-spin { from { transform:rotate(0deg); } to { transform:rotate(360deg); } }
+@keyframes pulse-target { 0% { transform:scale(1); opacity: 1; } 50% { transform:scale(1.5); opacity: 0.5; } 100% { transform:scale(1); opacity: 1; } }
+
+    /* Video sensor wrapper for temperature */
+    .video-sensor-wrapper { position:relative; width: 100%; height: 180px; border-radius: 8px; overflow:hidden; }
+    .temp-overlay { position:absolute; top: 50%; left: 50%; transform:translate(-50%, -50%); font-size: 2.5rem; font-weight: 700; color: #fff; text-shadow: 0 0 20px rgba(255, 255, 255, 0.8), 0 0 40px var(--pri); pointer-events:none; }
+
+    /* Lux value display for Light Sensor */
+    .lux-value { text-align:center; font-size: 1.2rem; font-weight: 600; color:var(--txt); margin-top: 10px; }
+
+    /* Bulb Circular Control */
+    .bulb-circular-control { width: 200px; height: 200px; margin: 20px auto; position:relative; display:flex; align-items:center; justify-content:center; cursor:pointer; }
+    .bulb-circular-control svg { width: 100%; height: 100%; transform:rotate(-90deg); }
+    .bulb-ring { stroke:url(#bulbGradient); filter:drop-shadow(0 0 10px rgba(251, 191, 36, 0.7)); }
+
+    /* Inverted Realistic Bulb-Hanging Down */
+    /* Realistic Bulb Pure CSS-Modern, Centered & High Fidelity */
+    /* Container large for wide area */
+    .bulb-circular-control { width: 260px; height: 260px; margin: 30px auto; position:relative; display:flex; align-items:center; justify-content:center; cursor:pointer; }
+    .bulb-circular-control svg { width: 100%; height: 100%; transform:rotate(-90deg); }
+    .bulb-ring { stroke:url(#bulbGradient); stroke-width: 7; filter:drop-shadow(0 0 15px rgba(251, 191, 36, 0.7)); }
+
+    /* Center Container-Perfectly Centered */
+    .bulb-center-realistic { position:absolute; top: 50%; left: 50%; transform:translate(-50%, -45%); width: 100px; height: 160px; display:flex; flex-direction:column; align-items:center; pointer-events:none; z-index: 5; margin-top: 0; }
+
+    /* Hanging Cord-Sleek Suspension */
+    .css-hanging-cord { width: 2px; height: 80px; background:linear-gradient(90deg, #444 0%, #666 50%, #333 100%); margin-bottom: 0; margin-top: -80px; position:absolute; top: 2px; z-index: 1; }
+
+    /* Metallic Base-Modern Brushed Look */
+    .css-bulb-base { width: 36px; height: 28px; background:linear-gradient(90deg, #5e5746 0%, #a89f85 20%, #c4bb9e 45%, #8f856d 70%, #5e5746 100%); border-radius: 4px 4px 0 0; position:relative; z-index: 5; box-shadow:inset 0 1px 2px rgba(255, 255, 255, 0.4), 0 4px 8px rgba(0, 0, 0, 0.6); margin-bottom: -2px; }
+    .css-thread { width: 100%; height: 3px; background:linear-gradient(90deg, #423d33 0%, #756d5b 50%, #423d33 100%); margin-top: 5px; border-radius: 1px; box-shadow: 0 1px 0 rgba(255, 255, 255, 0.15); }
+
+    /* Glass Bulb Body-Crystal Clear Modern Look */
+    .css-bulb-glass { position:relative; width: 80px; height: 105px; background:radial-gradient(130% 130% at 30% 30%, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0.01) 35%, rgba(255, 248, 220, 0.0) 60%, rgba(255, 255, 255, 0.05) 100%); border-radius: 50% 50% 50% 50% / 65% 65% 35% 35%; box-shadow:inset 0 0 25px rgba(255,255,255,0.1), inset 10px 0 15px rgba(255,255,255,0.05), inset -10px 0 15px rgba(0,0,0,0.4); z-index: 4; overflow:hidden; transition:box-shadow 0.1s; border: 1px solid rgba(255,255,255,0.2); backdrop-filter:blur(0.5px); }
+
+    /* Inner Glow (Gas) - Smooth Gradient */
+    .css-bulb-inner { position:absolute; top: 10%; left: 10%; width: 80%; height: 80%; background:radial-gradient(circle, rgba(255, 180, 60, 0.6) 0%, rgba(255, 120, 0, 0.2) 50%, transparent 75%); mix-blend-mode:color-dodge; transition:opacity 0.1s; filter:blur(8px); }
+
+    /* Filament SVG-Sharp & Defined */
+    .css-bulb-filament { position:absolute; top: 25%; left: 25%; width: 50%; height: 50%; transition:opacity 0.1s, filter 0.1s; z-index: 6; }
+
+    /* Glass Reflections-High Gloss */
+    .css-bulb-reflection-left { position:absolute; top: 15%; left: 15%; width: 22px; height: 35px; background:linear-gradient(170deg, rgba(255, 255, 255, 0.8) 0%, rgba(255, 255, 255, 0) 100%); border-radius: 50%; transform:rotate(-20deg); filter:blur(1px); opacity: 0.8; }
+    .css-bulb-reflection-right { position:absolute; top: 20%; right: 15%; width: 8px; height: 20px; background:linear-gradient(200deg, rgba(255, 255, 255, 0.6) 0%, rgba(255, 255, 255, 0) 100%); border-radius: 50%; transform:rotate(20deg); filter:blur(0.5px); opacity: 0.6; }
+
+    /* Light Beam Effect-Subtle Ambiance */
+    .bulb-beam { position:absolute; bottom: -40px; left: 50%; transform:translateX(-50%); width: 140px; height: 100px; background:radial-gradient(ellipse at top, rgba(255, 200, 80, 0.15) 0%, transparent 70%); filter:blur(15px); pointer-events:none; transition:opacity 0.1s; mix-blend-mode:screen; z-index: 1; }
+
+    /* Inner Glow (Gas) */
+    .css-bulb-inner { position:absolute; top: 0; left: 0; width: 100%; height: 100%; background:radial-gradient(circle at 50% 60%, rgba(255, 180, 60, 0.45) 0%, rgba(255, 140, 0, 0.15) 55%, transparent 85%); mix-blend-mode:screen; transition:opacity 0.1s; }
+
+    /* Filament SVG-Scaled */
+    .css-bulb-filament { position:absolute; top: 15%; left: 15%; width: 70%; height: 70%; transition:opacity 0.1s, filter 0.1s; }
+
+    /* Glass Reflections-Adjusted */
+    .css-bulb-reflection-left { position:absolute; top: 15%; left: 12%; width: 28px; height: 45px; background:linear-gradient(135deg, rgba(255, 255, 255, 0.45) 0%, rgba(255, 255, 255, 0) 100%); border-radius: 50%; transform:rotate(-15deg); filter:blur(2px); opacity: 0.65; }
+    .css-bulb-reflection-right { position:absolute; top: 22%; right: 14%; width: 12px; height: 25px; background:linear-gradient(225deg, rgba(255, 255, 255, 0.35) 0%, rgba(255, 255, 255, 0) 100%); border-radius: 50%; transform:rotate(15deg); filter:blur(1px); opacity: 0.45; }
+
+    /* Light Beam Effect-Broadened */
+    .bulb-beam { position:absolute; bottom: -40px; left: 50%; transform:translateX(-50%); width: 140px; height: 100px; background:linear-gradient(180deg, rgba(255, 220, 100, 0.15) 0%, rgba(255, 200, 80, 0.05) 50%, transparent 100%); clip-path:polygon(20% 0%, 80% 0%, 100% 100%, 0% 100%); filter:blur(25px); pointer-events:none; transition:opacity 0.1s; mix-blend-mode:screen; }
+
+    /* Brightness Value Below */
+    .brightness-value-center { text-align:center; font-size: 1.3rem; font-weight: 700; color: #fbbf24; margin-top: 15px; text-shadow: 0 0 10px rgba(251, 191, 36, 0.5); }
+    .brightness-hint { text-align:center; font-size: 0.75rem; color: #6ee7b7; font-weight: 400; margin-top: 5px; opacity: 0.8; letter-spacing: 0.5px; }
+
+    /* Advanced Temperature Control */
+    .temp-control-advanced { margin-top: 15px; padding: 15px; }
+
+    /* Min / Current / Max Labels */
+    /* Min / Current / Max Labels-Compacted */
+    .temp-labels { display:flex; justify-content:space-between; align-items:flex-end; margin-bottom: 8px; }
+    .temp-label-item { text-align:center; flex: 1; }
+    .temp-label-item.current { flex: 1.5; }
+    .temp-label-title { font-size: 0.65rem; color:var(--mut); text-transform:uppercase; letter-spacing: 0.5px; margin-bottom: 2px; }
+    .temp-label-value { font-size: 0.9rem; font-weight: 600; }
+    .temp-label-value-large { font-size: 1.5rem; font-weight: 700; color: #fbbf24; text-shadow: 0 0 10px rgba(251, 191, 36, 0.5); }
+
+    /* Advanced Slider-Compact Pill Shape */
+    .temp-slider-advanced { padding: 5px 0; cursor:pointer; }
+    .temp-slider-track-advanced { position:relative; height: 32px; background:rgba(30, 30, 30, 0.9); border-radius: 20px; overflow:visible; }
+    .temp-slider-fill-advanced { position:absolute; height: 100%; background:linear-gradient(90deg, #3b82f6 0%, #8b5cf6 50%, #ef4444 100%); border-radius: 20px; transition:width 0.1s; box-shadow: 0 0 20px rgba(139, 92, 246, 0.5), inset 0 2px 8px rgba(255, 255, 255, 0.1); }
+    .temp-slider-thumb-advanced { position:absolute; top: 50%; transform:translate(-50%, -50%); width: 28px; height: 28px; background:radial-gradient(circle, #ffffff 0%, #f0f0f0 100%); border-radius: 50%; box-shadow: 0 0 15px rgba(255, 255, 255, 0.8), 0 0 30px rgba(139, 92, 246, 0.5), 0 3px 8px rgba(0, 0, 0, 0.3); transition:left 0.1s; cursor:grab; border: 2px solid rgba(255, 255, 255, 0.8); }
+    .temp-slider-thumb-advanced:active { cursor:grabbing; transform:translate(-50%, -50%) scale(1.15); box-shadow: 0 0 25px rgba(255, 255, 255, 1), 0 0 50px rgba(139, 92, 246, 0.7); }
+
+    /* Unified Video Wrapper for Alignment */
+    .video-sensor-wrapper {
+  height: 240px;
+  position:relative;
+  width: 100%;
+  border-radius: 12px;
+  overflow:hidden;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+    /* Comfort Zone Indicators */
+    .temp-zones { display:flex; justify-content:space-between; margin-top: 12px; padding: 0 10px; }
+    .temp-zone { display:flex; align-items:center; gap: 6px; font-size: 0.8rem; color:var(--mut); }
+    .zone-icon { font-size: 1.1rem; }
+    .zone-label { font-weight: 500; }
+
+    /* VIZ STAGES (Preserved & Adapted) */
+    .viz-stage {
+  height: 120px; width: 100%;
+  background:radial-gradient(circle at center, #1e293b 0%, #020617 100%);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow:inset 0 0 20px rgba(0, 0, 0, 0.5);
+  border-radius: 12px; margin: 16px 0;
+  position:relative; overflow:hidden;
+  display:flex; align-items:center; justify-content:center;
+}
+    /* Light Beam */
+    .light-stage { flex-direction:column; justify-content:flex-start; }
+    .lamp-socket { width: 32px; height: 14px; background: #334155; border-radius: 4px 4px 8px 8px; margin-top: 0; position:relative; z-index: 5; }
+    .lamp-socket::after { content: ''; position:absolute; bottom: -8px; left: 50%; transform:translateX(-50%); width: 14px; height: 14px; border-radius: 50%; background: #fff; box-shadow: 0 0 15px #fff; }
+    .light-beam { width: 100%; height: 100%; position:absolute; top: 10px; left: 0; background:radial-gradient(ellipse at top, rgba(34, 211, 238, 0.6) 0%, rgba(34, 211, 238, 0.1) 40%, transparent 80%); filter:blur(8px); mix-blend-mode:screen; pointer-events:none; transition:opacity .3s; }
+
+    /* Curtain */
+    .curtain-stage { padding: 0; display:block; }
+    .window-frame-fancy { position:absolute; inset: 8px; border: 4px solid #475569; background: #0f172a; overflow:hidden; }
+    .window-bg-day { position:absolute; inset: 0; background:linear-gradient(180deg, #1e1b4b 0%, #312e81 100%); opacity: 0.8; }
+    .curtain-fabric-l, .curtain-fabric-r { position:absolute; top: 0; bottom: 0; width: 50%; background:repeating-linear-gradient(90deg, #334155, #334155 4px, #1e293b 4px, #1e293b 8px); transition:transform 1.2s cubic-bezier(0.22, 1, 0.36, 1); z-index: 2; }
+    .curtain-fabric-l { left: 0; transform-origin:left; } .curtain-fabric-r { right: 0; transform-origin:right; }
+    .shut { transform:scaleX(1); } .curtain-fabric-l:not(.shut) { transform:scaleX(0.1); } .curtain-fabric-r:not(.shut) { transform:scaleX(0.1); }
+
+    /* Water */
+    .water-stage { display:block; }
+    .pipe-horz { position:absolute; top: 30px; left: 0; right: 45%; height: 18px; background:linear-gradient(to bottom, #94a3b8, #475569); border-radius: 0 8px 8px 0; }
+    .pipe-joint { position:absolute; top: 24px; right: 45%; width: 28px; height: 30px; background:linear-gradient(135deg, #64748b, #334155); border-radius: 6px; z-index: 2; }
+    .pipe-vert { position:absolute; top: 40px; right: 46.5%; width: 14px; height: 40px; background:linear-gradient(to right, #475569, #94a3b8, #475569); z-index: 1; }
+    .water-drop { width: 10px; height: 10px; background: #06b6d4; border-radius: 0 50% 50% 50%; transform:rotate(45deg); position:absolute; top: 75px; right: 47%; opacity: 0; box-shadow: 0 0 10px #06b6d4; }
+
+    /* Custom Large Action Button for Bottom Controls */
+    .btn-act-large {
+  width: 100%;
+  padding: 12px;
+  background:var(--pri); /* Always Primary (Yellow) */
+  border: 2px solid var(--pri);
+  border-radius: 12px;
+  color: #0f172a; /* Dark text for contrast */
+  font-weight: 700;
+  cursor:pointer;
+  transition:all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  text-transform:uppercase;
+  letter-spacing: 1px;
+  box-shadow: 0 4px 15px rgba(59, 130, 246, 0.3);
+  position:relative;
+  overflow:hidden;
+}
+    .btn-act-large:hover {
+  background: #f97316; /* Orange on hover */
+  border-color: #f97316;
+  transform:translateY(-2px);
+  box-shadow: 0 8px 25px rgba(249, 115, 22, 0.5);
+}
+    .btn-act-large:active {
+  transform:translateY(0);
+  box-shadow: 0 2px 8px rgba(251, 191, 36, 0.3);
+}
+    
+    .d1 { animation:drop-fall 1.5s infinite ease-in; } .d2 { animation:drop-fall 1.5s 0.75s infinite ease-in; }
+    .water-pool { position:absolute; bottom: 8px; left: 10%; right: 10%; height: 6px; background: #06b6d4; filter:blur(6px); border-radius: 50%; transform:scaleX(0); transition:transform 0.5s; opacity: 0.6; }
+    .sensor-card.danger.water-pool { transform:scaleX(1); animation:ripple 2s infinite; }
+
+    /* Smoke */
+    .smoke-stage { background:radial-gradient(circle at center, #44403c, #1c1917); }
+    .sensor-body-sm { width: 56px; height: 56px; background:linear-gradient(135deg, #57534e, #292524); border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.1); position:relative; z-index: 5; display:grid; place-items:center; }
+    .led-indicator { width: 8px; height: 8px; border-radius: 50%; background: #22c55e; box-shadow: 0 0 8px #22c55e; }
+    .led-indicator.flash { background: #ef4444; animation:blink-fast 0.2s infinite; }
+    .smoke-cloud { position:absolute; inset: 0; z-index: 1; pointer-events:none; }
+    .particle { position:absolute; background:radial-gradient(circle, rgba(255, 255, 255, 0.15) 0%, transparent 70%); border-radius: 50%; filter:blur(5px); animation:smoke-float 4s infinite linear; }
+    .p1 { width: 100px; height: 100px; left: 10%; top: 50%; } .p2 { width: 80px; height: 80px; left: 50%; top: 40%; animation-delay: 1.5s; } .p3 { width: 90px; height: 90px; left: 30%; top: 60%; animation-delay: 3s; }
+    .ppm-display { position:absolute; bottom: 10px; font-family: 'Courier New', monospace; color:rgba(255, 255, 255, 0.4); font-size: 0.75rem; letter-spacing: 2px; }
+    .ppm-display.high { color: #fecaca; text-shadow: 0 0 15px #ef4444; }
+
+    /* Motion */
+    .motion-stage { background:radial-gradient(circle at center, #0f172a 0%, #000 100%); }
+    .radar-grid { position:absolute; width: 100%; height: 100%; opacity: 0.3; }
+    .radar-line-v { position:absolute; left: 50%; top: 0; bottom: 0; width: 1px; background:var(--pri); }
+    .radar-line-h { position:absolute; top: 50%; left: 0; right: 0; height: 1px; background:var(--pri); }
+    .radar-circle { position:absolute; top: 50%; left: 50%; transform:translate(-50%, -50%); border: 1px solid var(--pri); border-radius: 50%; } .c1 { width: 90px; height: 90px; }
+    .radar-sweep { position:absolute; width: 180px; height: 180px; background:conic-gradient(from 0deg, transparent 240deg, rgba(34, 211, 238, 0.1) 320deg, rgba(34, 211, 238, 0.6) 360deg); border-radius: 50%; animation:radar-spin 2.5s linear infinite; mix-blend-mode:screen; }
+    .target-dot { width: 10px; height: 10px; background:var(--warn); border-radius: 50%; position:absolute; top: 35px; left: 75%; box-shadow: 0 0 15px var(--warn); animation:pulse-target 1s infinite; }
+
+@keyframes drop-fall { 0% { top: 80px; opacity: 1; transform:scale(1) rotate(- 45deg); } 100% { top: 100%; opacity: 0; transform:scale(0.5) rotate(- 45deg); } }
+@keyframes ripple { 0%, 100% { opacity: 0.5; transform:scaleX(0.9); } 50% { opacity: 1; transform:scaleX(1); } }
+@keyframes blink-fast { 50% { opacity: 0.3; } }
+@keyframes smoke-float { 0% { transform:translateY(0) scale(1); opacity: 0.3; } 50% { opacity: 0.6; } 100% { transform:translateY(-30px) scale(1.5); opacity: 0; } }
+@keyframes radar-spin { from { transform:rotate(0deg); } to { transform:rotate(360deg); } }
+@keyframes pulse-target { 0% { transform:scale(1); opacity: 1; } 50% { transform:scale(1.5); opacity: 0.5; } 100% { transform:scale(1); opacity: 1; } }
 
     /* Analytics Section */
     .sensor-analytics-section {
-        grid-column: 1 / -1; margin-top: 20px;
-        background: var(--bg-card); border: 1px solid var(--bord);
-        border-radius: 20px; padding: 24px;
-        backdrop-filter: blur(10px);
-    }
-    .sa-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+  grid-column: 1 / -1; margin-top: 20px;
+  background:var(--bg-card); border: 1px solid var(--bord);
+  border-radius: 20px; padding: 24px;
+  backdrop-filter:blur(10px);
+}
+    .sa-header { display:flex; justify-content:space-between; align-items:center; margin-bottom: 20px; }
     .sa-header h3 { margin: 0; font-size: 1.1rem; }
-    .sa-filters { display: flex; gap: 8px; background: rgba(0,0,0,0.2); padding: 4px; border-radius: 12px; }
-    .filter-btn { background: transparent; border: none; color: var(--mut); padding: 6px 16px; border-radius: 8px; cursor: pointer; font-size: 0.8rem; transition: .2s; }
-    .filter-btn.active { background: var(--bg); color: var(--pri); font-weight: 600; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+    .sa-filters { display:flex; gap: 8px; background:rgba(0, 0, 0, 0.2); padding: 4px; border-radius: 12px; }
+    .filter-btn { background:transparent; border:none; color:var(--mut); padding: 6px 16px; border-radius: 8px; cursor:pointer; font-size: 0.8rem; transition: .2s; }
+    .filter-btn.active { background:var(--bg); color:var(--pri); font-weight: 600; box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1); }
     
-    .sa-content { display: flex; gap: 30px; flex-wrap: wrap; }
-    .sa-chart-container { flex: 2; min-width: 300px; height: 320px; background: rgba(255,255,255,0.02); border-radius: 16px; padding: 16px; position: relative; }
-    .sa-table-container { flex: 1; min-width: 300px; height: 320px; overflow: hidden; display: flex; flex-direction: column; }
-    .sa-table-container h4 { margin: 0 0 12px; font-size: 0.95rem; color: var(--mut); }
+    .sa-content { display:flex; gap: 30px; flex-wrap:wrap; }
+    .sa-chart-container { flex: 2; min-width: 300px; height: 320px; background:rgba(255, 255, 255, 0.02); border-radius: 16px; padding: 16px; position:relative; }
+    .sa-table-container { flex: 1; min-width: 300px; height: 320px; overflow:hidden; display:flex; flex-direction:column; }
+    .sa-table-container h4 { margin: 0 0 12px; font-size: 0.95rem; color:var(--mut); }
     
-    .table-scroll { flex: 1; overflow-y: auto; }
-    .cyber-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
-    .cyber-table th { text-align: left; padding: 10px; color: var(--mut); font-weight: 500; position: sticky; top: 0; background: var(--bg-card); z-index: 10; }
-    .cyber-table td { padding: 10px; border-bottom: 1px solid var(--bord); color: var(--txt); }
-    .cyber-table .crit { color: var(--warn); font-weight: 700; }
-    .cyber-table .warn { color: #facc15; }
-    .status-pill { background: rgba(255,255,255,0.05); padding: 2px 8px; border-radius: 12px; font-size: 0.75rem; }
+    .table-scroll { flex: 1; overflow-y:auto; }
+    .cyber-table { width: 100%; border-collapse:collapse; font-size: 0.85rem; }
+    .cyber-table th { text-align:left; padding: 10px; color:var(--mut); font-weight: 500; position:sticky; top: 0; background:var(--bg-card); z-index: 10; }
+    .cyber-table td { padding: 10px; border-bottom: 1px solid var(--bord); color:var(--txt); }
+    .cyber-table.crit { color:var(--warn); font-weight: 700; }
+    .cyber-table.warn { color: #facc15; }
+    .status-pill { background:rgba(255, 255, 255, 0.05); padding: 2px 8px; border-radius: 12px; font-size: 0.75rem; }
 
-    @media (max-width: 1000px) {
+@media(max-width: 1000px) {
         .cyber-grid { grid-template-columns: 1fr; }
-        .col-left, .col-mid, .col-right { grid-column: auto; }
-    }
+        .col-left, .col-mid, .col-right { grid-column:auto; }
+}
 
-    /* --- LIGHT THEME OVERRIDES --- */
+    /* --- LIGHT THEME OVERRIDES - MODERN & ELEGANT --- */
     .cyber-shell[data-theme='light'] {
-        background-color: #f8fafc;
-        color: #1e293b;
-    }
-    .cyber-shell[data-theme='light'] .section-title {
-        color: #0f172a;
-        font-weight: 700;
-        text-shadow: none;
-    }
-    .cyber-shell[data-theme='light'] .qa-box {
-        background: #ffffff;
-        border: 1px solid #cbd5e1;
-        box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1);
-        color: #1e293b;
-    }
-    .cyber-shell[data-theme='light'] .qa-btn {
-        background: #f1f5f9;
-        color: #334155;
-        border: 1px solid #e2e8f0;
-    }
-    .cyber-shell[data-theme='light'] .qa-btn:hover {
-        background: #e2e8f0;
-        color: #0f172a;
-    }
-    .cyber-shell[data-theme='light'] .room-card {
-        background: #ffffff;
-        border: 1px solid #cbd5e1;
-        box-shadow: 0 10px 15px -3px rgba(0,0,0,0.1);
-    }
-    .cyber-shell[data-theme='light'] .rc-name {
-        color: #0f172a;
-        text-shadow: none;
-    }
-    .cyber-shell[data-theme='light'] .rc-stat {
-        color: #475569;
-    }
+  background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+  color: #1e293b;
+}
+
+    /* Section Headers */
+    .cyber-shell[data-theme='light'] .section-header h3 {
+  color: #0f172a;
+  font-weight: 700;
+  text-shadow: none;
+}
+
+    /* Room Cards - Elegant Glass Design */
+    .cyber-shell[data-theme='light'] .room-card-new {
+  background: linear-gradient(145deg, rgba(255,255,255,0.98), rgba(248,250,252,0.95));
+  border: 1px solid rgba(203,213,225,0.4);
+  box-shadow: 0 10px 30px rgba(15,23,42,0.08), 0 4px 10px rgba(15,23,42,0.04);
+}
+    .cyber-shell[data-theme='light'] .room-card-new:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 15px 40px rgba(15,23,42,0.12), 0 6px 15px rgba(59,130,246,0.1);
+  border-color: rgba(59,130,246,0.4);
+}
+
+    /* Room Card Content */
+    .cyber-shell[data-theme='light'] .rcn-bot h4 {
+  color: #ffffff;
+  text-shadow: 0 2px 4px rgba(0,0,0,0.3);
+}
+    .cyber-shell[data-theme='light'] .rcn-info {
+  color: rgba(255,255,255,0.95);
+}
+
+    /* Notifications - Sleek Cards */
+    .cyber-shell[data-theme='light'] .notif-item {
+  background: rgba(255,255,255,0.9);
+  border: 1px solid rgba(203,213,225,0.3);
+  box-shadow: 0 4px 12px rgba(15,23,42,0.06);
+}
+    .cyber-shell[data-theme='light'] .notif-item:hover {
+  background: rgba(255,255,255,1);
+  border-color: rgba(59,130,246,0.3);
+  box-shadow: 0 6px 16px rgba(59,130,246,0.1);
+}
+    .cyber-shell[data-theme='light'] .ni-t {
+  color: #0f172a;
+  font-weight: 600;
+}
+    .cyber-shell[data-theme='light'] .ni-d {
+  color: #64748b;
+}
+
+    /* Recommendations */
     .cyber-shell[data-theme='light'] .rec-item {
-        background: #ffffff;
-        border: 1px solid #cbd5e1;
-        box-shadow: 0 2px 4px rgba(0,0,0,0.05);
-    }
+  background: rgba(255,255,255,0.9);
+  border: 1px solid rgba(203,213,225,0.3);
+  box-shadow: 0 2px 8px rgba(15,23,42,0.04);
+}
+    .cyber-shell[data-theme='light'] .rec-item:hover {
+  background: rgba(255,255,255,1);
+  box-shadow: 0 4px 12px rgba(59,130,246,0.08);
+}
     .cyber-shell[data-theme='light'] .rt-t {
-        color: #0f172a;
-    }
+  color: #0f172a;
+}
     .cyber-shell[data-theme='light'] .rt-d {
-        color: #64748b;
-    }
+  color: #64748b;
+}
+
+    /* Quick Action Buttons */
+    .cyber-shell[data-theme='light'] .act-btn {
+  background: linear-gradient(145deg, rgba(255,255,255,0.95), rgba(248,250,252,0.9));
+  border: 1px solid rgba(203,213,225,0.3);
+  color: #1e293b;
+  box-shadow: 0 2px 8px rgba(15,23,42,0.06);
+}
+    .cyber-shell[data-theme='light'] .act-btn:hover {
+  background: linear-gradient(145deg, rgba(255,255,255,1), rgba(248,250,252,1));
+  border-color: rgba(59,130,246,0.3);
+  box-shadow: 0 4px 12px rgba(59,130,246,0.1);
+}
+    .cyber-shell[data-theme='light'] .act-btn.active {
+  background: linear-gradient(135deg, rgba(59,130,246,0.1), rgba(59,130,246,0.05));
+  border-color: rgba(59,130,246,0.4);
+  color: #3b82f6;
+}
+
+    /* Weather Widget */
+    .cyber-shell[data-theme='light'] .qa-weather {
+  background: linear-gradient(135deg, rgba(249,115,22,0.1), rgba(59,130,246,0.08));
+  border-color: rgba(249,115,22,0.3);
+}
+
+    /* Filter Buttons */
+    .cyber-shell[data-theme='light'] .filter-btn {
+  color: #64748b;
+}
+    .cyber-shell[data-theme='light'] .filter-btn.active {
+  background: linear-gradient(135deg, #3b82f6, #2563eb);
+  color: #ffffff;
+  box-shadow: 0 4px 12px rgba(59,130,246,0.3);
+}
+
+    /* Sensor Analytics Section */
+    .cyber-shell[data-theme='light'] .sensor-analytics-section {
+  background: rgba(255,255,255,0.9);
+  border: 1px solid rgba(203,213,225,0.3);
+  box-shadow: 0 8px 24px rgba(15,23,42,0.08);
+}
     .cyber-shell[data-theme='light'] .scene-node {
-        background: #ffffff;
-        border: 1px solid #cbd5e1;
-        color: #334155;
-        box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1);
-    }
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  color: #334155;
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+}
     .cyber-shell[data-theme='light'] .scene-node.active {
-        background: #e0f2fe;
-        border-color: #0ea5e9;
-        color: #0284c7;
-        box-shadow: 0 0 15px rgba(14, 165, 233, 0.2);
-    }
+  background: #e0f2fe;
+  border-color: #0ea5e9;
+  color: #0284c7;
+  box-shadow: 0 0 15px rgba(14, 165, 233, 0.2);
+}
     .cyber-shell[data-theme='light'] .energy-card {
-        background: #ffffff;
-        border: 1px solid #cbd5e1;
-        box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1);
-    }
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+}
     .cyber-shell[data-theme='light'] .card-head h4 {
-        color: #0f172a;
-        text-shadow: none;
-    }
+  color: #0f172a;
+  text-shadow:none;
+}
     .cyber-shell[data-theme='light'] .notif-cy {
-        background: #ffffff;
-        border: 1px solid #cbd5e1;
-        box-shadow: 0 1px 3px rgba(0,0,0,0.1);
-        margin-bottom: 8px;
-    }
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+  margin-bottom: 8px;
+}
     .cyber-shell[data-theme='light'] .notif-cy:hover {
-        background: #f8fafc;
-        border-color: #94a3b8;
-    }
+  background: #f8fafc;
+  border-color: #94a3b8;
+}
     .cyber-shell[data-theme='light'] .nc-t {
-        color: #0f172a;
-        font-weight: 600;
-    }
+  color: #0f172a;
+  font-weight: 600;
+}
     .cyber-shell[data-theme='light'] .nc-d {
-        color: #475569;
-    }
+  color: #475569;
+}
     .cyber-shell[data-theme='light'] .nc-arr {
-        color: #94a3b8;
-    }
+  color: #94a3b8;
+}
     .cyber-shell[data-theme='light'] .glass-panel {
-        background: #f1f5f9;
-        border: 1px solid #cbd5e1;
-        color: #334155;
-    }
+  background: #f1f5f9;
+  border: 1px solid #cbd5e1;
+  color: #334155;
+}
     .cyber-shell[data-theme='light'] .nd-val {
-        color: #0f172a;
-    }
+  color: #0f172a;
+}
     .cyber-shell[data-theme='light'] .dim {
-        color: #94a3b8;
-    }
+  color: #94a3b8;
+}
     .cyber-shell[data-theme='light'] .nav-left {
-        background: #ffffff;
-        border: 1px solid #cbd5e1;
-        box-shadow: 0 2px 4px rgba(0,0,0,0.05);
-    }
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+}
     .cyber-shell[data-theme='light'] .nav-link {
-        color: #475569;
-    }
+  color: #475569;
+}
     .cyber-shell[data-theme='light'] .nav-link:hover,
     .cyber-shell[data-theme='light'] .nav-link.active {
-        color: #0891b2;
-        text-shadow: none;
-    }
+  color: #0891b2;
+  text-shadow:none;
+}
     .cyber-shell[data-theme='light'] .nav-icon-btn {
-        color: #475569;
-    }
-    
+  color: #475569;
+}
+
     /* Weather Row Styles */
     .weather-row {
-        display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px;
-        margin-top: 10px; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 10px;
-    }
+  display:flex; gap: 8px; overflow-x:auto; padding-bottom: 4px;
+  margin-top: 10px; border-top: 1px solid rgba(255, 255, 255, 0.1); padding-top: 10px;
+}
     .wr-item {
-        display: flex; flex-direction: column; align-items: center; min-width: 40px;
-    }
-    .wr-d { font-size: 0.7rem; color: var(--mut); }
+  display:flex; flex-direction:column; align-items:center; min-width: 40px;
+}
+    .wr-d { font-size: 0.7rem; color:var(--mut); }
     .wr-i { font-size: 1.2rem; margin: 2px 0; }
     .wr-t { font-size: 0.8rem; font-weight: 600; }
 
-  `]
+`]
 })
 export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
   theme$ = this.themeService.theme$;
@@ -941,13 +1918,20 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
   weather7Days: any[] = [];
   currentWeather: any = { icon: '☀️', temp: 0, desc: 'Loading' };
 
+  // Sensor Analytics
+  historyData: any[] = [];
+  selectedHistorySensor: string = 'Temperature Sensor';
+  sensorFlowData: any[] = [];
+  minVal: number | null = null;
+  maxVal: number | null = null;
+  avgVal: number | null = null;
+
   // Rooms and Sensor States have been moved below to support Smart Notification logic
   currentUser$ = this.authService.currentUser$;
 
   private subs = new Subscription();
 
-  constructor(
-    private api: DashboardApiService,
+  constructor(private api: DashboardApiService,
     public themeService: ThemeService,
     private route: ActivatedRoute,
     private ngZone: NgZone,
@@ -957,13 +1941,15 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
   ) { }
 
   ngOnInit() {
+    this.selectedRoom = null;
     this.reloadAll();
     this.loadRecommendations();
-    // this.generateNotifications(); // Initial check - DISABLED IN FAVOR OF BACKEND DATA
+    // this.generateNotifications(); // Initial check-DISABLED IN FAVOR OF BACKEND DATA
 
     // Load Prefs
     this.subs.add(this.authService.getPreferences().subscribe(prefs => {
       if (prefs?.tempUnit) this.tempUnit = prefs.tempUnit;
+      if (prefs?.gender) this.userGender = prefs.gender;
     }));
 
     // Load Dashboard Data
@@ -977,6 +1963,8 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
       this.energyStats = e;
       this.initEnergyChart();
     }));
+
+    this.initAnalytics();
   }
 
   ngAfterViewInit() {
@@ -1068,39 +2056,38 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
     return 'Clear';
   }
 
-  rooms: RoomVM[] = [
-    {
-      id: '1', name: 'Garage', subtitle: 'Vehicle & Door Control', imageUrl: 'https://images.unsplash.com/photo-1582533285189-20dbb2d2db7e?auto=format&fit=crop&w=600&q=80',
-      temp: 18, humidity: 40, motion: false, smoke: false, leak: false, lights: true, curtainOpen: false, doorLocked: true
-    },
-    {
-      id: '3', name: 'Living Room', subtitle: 'Guest & Event', imageUrl: 'https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&fit=crop&w=600&q=80',
-      temp: 24, humidity: 45, motion: true, smoke: false, leak: false, lights: true, curtainOpen: true, doorLocked: false
-    },
-    {
-      id: '2', name: 'Sitting Room', subtitle: 'Daily Life', imageUrl: 'https://images.unsplash.com/photo-1616047006789-b7af5afb8c20?auto=format&fit=crop&w=600&q=80',
-      temp: 23, humidity: 42, motion: false, smoke: false, leak: false, lights: true, curtainOpen: true, doorLocked: false
-    },
-    {
-      id: '6', name: 'Kitchen', subtitle: 'Dining & Security', imageUrl: 'https://images.unsplash.com/photo-1556911220-e15b29be8c8f?auto=format&fit=crop&w=600&q=80',
-      temp: 25, humidity: 60, motion: true, smoke: false, leak: true, lights: true, curtainOpen: true, doorLocked: false
-    },
-    {
-      id: '4', name: 'Bedroom', subtitle: 'Rest', imageUrl: 'https://images.unsplash.com/photo-1566665797739-1674de7a421a?auto=format&fit=crop&w=600&q=80',
-      temp: 21, humidity: 35, motion: false, smoke: false, leak: false, lights: false, curtainOpen: false, doorLocked: true
-    },
-    {
-      id: '5', name: 'Kids Room', subtitle: 'Play & Sleep', imageUrl: 'https://images.unsplash.com/photo-1526657782461-9fe13402a841?auto=format&fit=crop&w=600&q=80',
-      temp: 22, humidity: 45, motion: true, smoke: false, leak: false, lights: true, curtainOpen: true, doorLocked: false
-    },
-    {
-      id: '7', name: 'Bathroom', subtitle: 'Hygiene', imageUrl: 'https://images.unsplash.com/photo-1584622650111-993a426fbf0a?auto=format&fit=crop&w=600&q=80',
-      temp: 24, humidity: 80, motion: false, smoke: false, leak: false, lights: false, curtainOpen: false, doorLocked: false
-    },
-    {
-      id: '8', name: 'Hallway', subtitle: 'Passage', imageUrl: 'https://images.unsplash.com/photo-1517817748493-49ec54a32465?auto=format&fit=crop&w=600&q=80',
-      temp: 20, humidity: 30, motion: true, smoke: false, leak: false, lights: true, curtainOpen: true, doorLocked: true
-    }
+  rooms: RoomVM[] = [{
+    id: '1', name: 'Garage', subtitle: 'Vehicle & Door Control', imageUrl: 'https://images.unsplash.com/photo-1582533285189-20dbb2d2db7e?auto=format&fit=crop&w=600&q=80',
+    temp: 18, humidity: 40, motion: false, smoke: false, leak: false, lights: true, curtainOpen: false, doorLocked: true
+  },
+  {
+    id: '3', name: 'Living Room', subtitle: 'Guest & Event', imageUrl: 'https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&fit=crop&w=600&q=80',
+    temp: 24, humidity: 45, motion: true, smoke: false, leak: false, lights: true, curtainOpen: true, doorLocked: false
+  },
+  {
+    id: '2', name: 'Sitting Room', subtitle: 'Daily Life', imageUrl: 'https://images.unsplash.com/photo-1616047006789-b7af5afb8c20?auto=format&fit=crop&w=600&q=80',
+    temp: 23, humidity: 42, motion: false, smoke: false, leak: false, lights: true, curtainOpen: true, doorLocked: false
+  },
+  {
+    id: '6', name: 'Kitchen', subtitle: 'Dining & Security', imageUrl: 'https://images.unsplash.com/photo-1556911220-e15b29be8c8f?auto=format&fit=crop&w=600&q=80',
+    temp: 25, humidity: 60, motion: true, smoke: false, leak: true, lights: true, curtainOpen: true, doorLocked: false
+  },
+  {
+    id: '4', name: 'Bedroom', subtitle: 'Rest', imageUrl: 'https://images.unsplash.com/photo-1566665797739-1674de7a421a?auto=format&fit=crop&w=600&q=80',
+    temp: 21, humidity: 35, motion: false, smoke: false, leak: false, lights: false, curtainOpen: false, doorLocked: true
+  },
+  {
+    id: '5', name: 'Kids Room', subtitle: 'Play & Sleep', imageUrl: 'https://images.unsplash.com/photo-1526657782461-9fe13402a841?auto=format&fit=crop&w=600&q=80',
+    temp: 22, humidity: 45, motion: true, smoke: false, leak: false, lights: true, curtainOpen: true, doorLocked: false
+  },
+  {
+    id: '7', name: 'Bathroom', subtitle: 'Hygiene', imageUrl: 'https://images.unsplash.com/photo-1584622650111-993a426fbf0a?auto=format&fit=crop&w=600&q=80',
+    temp: 24, humidity: 80, motion: false, smoke: false, leak: false, lights: false, curtainOpen: false, doorLocked: false
+  },
+  {
+    id: '8', name: 'Hallway', subtitle: 'Passage', imageUrl: 'https://images.unsplash.com/photo-1517817748493-49ec54a32465?auto=format&fit=crop&w=600&q=80',
+    temp: 20, humidity: 30, motion: true, smoke: false, leak: false, lights: true, curtainOpen: true, doorLocked: true
+  }
   ];
 
   selectedRoom: RoomVM | null = null;
@@ -1122,20 +2109,37 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
   smokeAlert = false;
   motionAlert = false;
 
+  // Mute controls for sensors
+  waterMuted = false;
+  smokeMuted = false;
+  motionMuted = false;
+
+  // User gender for motion sensor video selection
+  userGender: 'male' | 'female' = 'male';
+
+  // Light sensor value
+  lightSensorLux = 500;
+
+  // Light brightness control (0-100%)
+  lightBrightness = 75;
+  draggingBrightness = false;
+
   draggingLight = false;
   draggingTemp = false;
+  draggingLightSensor = false;
+
+
 
   // Analytics
   chartFilter = '24h';
   @ViewChild('sensorHistoryChart') sensorHistoryCanvas?: ElementRef<HTMLCanvasElement>;
   historyChart?: Chart;
 
-  alarmHistory = [
-    { time: '10:42 AM', room: 'Kitchen', type: 'Crit', alert: 'Smoke', status: 'Resolved' },
-    { time: '09:15 AM', room: 'Living Room', type: 'Warn', alert: 'Motion', status: 'Ack' },
-    { time: 'Yesterday', room: 'Garage', type: 'Warn', alert: 'Door Unlocked', status: 'Fixed' },
-    { time: 'Yesterday', room: 'Bathroom', type: 'Crit', alert: 'Water Leak', status: 'Resolved' },
-    { time: 'Mon', room: 'Bedroom', type: 'Info', alert: 'Temp > 26', status: 'Auto' },
+  alarmHistory = [{ time: '10:42 AM', room: 'Kitchen', type: 'Crit', alert: 'Smoke', status: 'Resolved' },
+  { time: '09:15 AM', room: 'Living Room', type: 'Warn', alert: 'Motion', status: 'Ack' },
+  { time: 'Yesterday', room: 'Garage', type: 'Warn', alert: 'Door Unlocked', status: 'Fixed' },
+  { time: 'Yesterday', room: 'Bathroom', type: 'Crit', alert: 'Water Leak', status: 'Resolved' },
+  { time: 'Mon', room: 'Bedroom', type: 'Info', alert: 'Temp> 26', status: 'Auto' },
   ];
 
   // ... existing fields ...
@@ -1151,7 +2155,7 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
     // If starts with http, return as is
     if (url.startsWith('http')) return url;
     // else prepend base
-    return `http://localhost:5084${url}`;
+    return `http://localhost:5083${url}`;
   }
 
   selectRoom(r: RoomVM) {
@@ -1310,7 +2314,7 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
         labels: ['Used', 'Remaining'],
         datasets: [{
           data: [45, 55],
-          backgroundColor: ['#22d3ee', 'rgba(255,255,255,0.05)'],
+          backgroundColor: ['#3b82f6', 'rgba(255,255,255,0.05)'],
           borderWidth: 0,
           borderRadius: 20
         }]
@@ -1358,11 +2362,12 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
         datasets: [{
           label: 'Avg Temp (Â°C)',
           data: data1,
-          borderColor: '#22d3ee',
-          backgroundColor: 'rgba(34, 211, 238, 0.1)',
+          borderColor: '#3b82f6',
+          backgroundColor: 'rgba(59, 130, 246, 0.1)',
           fill: true,
           tension: 0.4
-        }]      },
+        }]
+      },
       options: {
         responsive: true,
         maintainAspectRatio: false,
@@ -1465,15 +2470,14 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
     console.log('ğŸ” Komut iÅŸleniyor:', command);
 
     // Oda eÅŸleÅŸtirmeleri
-    const roomMap = [
-      { words: ['salon'], room: { id: '3', name: 'Salon' } },
-      { words: ['mutfak'], room: { id: '6', name: 'Mutfak' } },
-      { words: ['oturma'], room: { id: '2', name: 'Oturma OdasÄ±' } },
-      { words: ['yatak'], room: { id: '4', name: 'Yatak OdasÄ±' } },
-      { words: ['Ã§ocuk'], room: { id: '5', name: 'Ã‡ocuk OdasÄ±' } },
-      { words: ['banyo'], room: { id: '7', name: 'Banyo' } },
-      { words: ['koridor'], room: { id: '8', name: 'Koridor' } },
-      { words: ['otopark', 'garaj'], room: { id: '1', name: 'Otopark' } }
+    const roomMap = [{ words: ['salon'], room: { id: '3', name: 'Salon' } },
+    { words: ['mutfak'], room: { id: '6', name: 'Mutfak' } },
+    { words: ['oturma'], room: { id: '2', name: 'Oturma OdasÄ±' } },
+    { words: ['yatak'], room: { id: '4', name: 'Yatak OdasÄ±' } },
+    { words: ['Ã§ocuk'], room: { id: '5', name: 'Ã‡ocuk OdasÄ±' } },
+    { words: ['banyo'], room: { id: '7', name: 'Banyo' } },
+    { words: ['koridor'], room: { id: '8', name: 'Koridor' } },
+    { words: ['otopark', 'garaj'], room: { id: '1', name: 'Otopark' } }
     ];
 
     // Oda arama
@@ -1526,12 +2530,51 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
   toggleSmokeAlert() { this.smokeAlert = !this.smokeAlert; }
   toggleMotionAlert() { this.motionAlert = !this.motionAlert; }
 
+  // Mute toggle methods
+  toggleWaterMute() { this.waterMuted = !this.waterMuted; }
+  toggleSmokeMute() { this.smokeMuted = !this.smokeMuted; }
+  toggleMotionMute() { this.motionMuted = !this.motionMuted; }
+
+  // Get motion video source based on user gender
+  getMotionVideoSource(): string {
+    return this.userGender === 'male'
+      ? 'assets/motion-male.mp4'
+      : 'assets/motion-female.mp4';
+  }
+
+  // Save brightness to backend with debounce
+  private brightnessTimeout: any;
+  saveBrightnessToBackend() {
+    if (this.brightnessTimeout) clearTimeout(this.brightnessTimeout);
+    this.brightnessTimeout = setTimeout(() => {
+      // API call to save brightness
+      if (this.selectedRoom) {
+        this.http.put(`/api/rooms/${this.selectedRoom.id}/brightness`, { brightness: this.lightBrightness })
+          .subscribe({
+            next: () => console.log('Brightness saved:', this.lightBrightness),
+            error: (err) => console.error('Failed to save brightness:', err)
+          });
+      }
+    }, 500); // Wait 500ms after user stops dragging
+  }
+
   // Drag
   startTempDrag(e: any) { this.draggingTemp = true; }
+  // Drag center
+  brightnessCenter = { x: 0, y: 0 };
+
   startLightDrag(e: any) { this.draggingLight = true; }
+  startLightSensorDrag(e: any) { this.draggingLightSensor = true; }
+  startBrightnessDrag(e: any) {
+    this.draggingBrightness = true;
+    e.preventDefault(); // Prevent text selection/scroll
+    const target = e.currentTarget as HTMLElement;
+    const rect = target.getBoundingClientRect();
+    this.brightnessCenter = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+  }
 
   @HostListener('window:mouseup') @HostListener('window:touchend')
-  stopDrag() { this.draggingTemp = false; this.draggingLight = false; }
+  stopDrag() { this.draggingTemp = false; this.draggingLight = false; this.draggingLightSensor = false; this.draggingBrightness = false; }
 
   @HostListener('window:mousemove', ['$event']) @HostListener('window:touchmove', ['$event'])
   onMove(e: any) {
@@ -1543,5 +2586,132 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
       this.lightPercent = Math.min(100, Math.max(0, this.lightPercent + (e.movementX || 0) * 0.5));
       this.lightPercentProxy = this.lightPercent;
       this.lightTargetLux = Math.round(this.lightPercent * 10);
-    }  }
+    }
+    if (this.draggingLightSensor) {
+      this.lightSensorLux = Math.min(1000, Math.max(0, this.lightSensorLux + (e.movementX || 0) * 2));
+    }
+    if (this.draggingBrightness) {
+      const clientX = e.clientX || (e.touches && e.touches[0].clientX);
+      const clientY = e.clientY || (e.touches && e.touches[0].clientY);
+
+      const deltaX = clientX - this.brightnessCenter.x;
+      const deltaY = clientY - this.brightnessCenter.y;
+
+      // Calculate angle in degrees (0 = 3 o'clock, 90 = 6 o'clock)
+      let angleDeg = Math.atan2(deltaY, deltaX) * (180 / Math.PI);
+
+      // Rotate so 0 is at 12 o'clock (-90 deg in atan2)
+      // atan2:Right=0, Down=90, Left=180, Up=-90
+      // We want Up=0
+      angleDeg += 90;
+
+      // Normalize to 0-360
+      if (angleDeg < 0) angleDeg += 360;
+
+      // Map 0-360 to 0-100
+      this.lightBrightness = Math.round((angleDeg / 360) * 100);
+
+      this.saveBrightnessToBackend(); // Save to backend with debounce
+    }
+  }
+
+  // Calculate thumb position for circular slider
+  getBrightnessThumbX(): number {
+    // Radius 45 (matches SVG r=45), Center 50
+    // Angle: -90 (top) start, clockwise
+    const angleRad = (this.lightBrightness / 100) * 2 * Math.PI - (Math.PI / 2);
+    return 50 + 45 * Math.cos(angleRad);
+  }
+
+  getBrightnessThumbY(): number {
+    const angleRad = (this.lightBrightness / 100) * 2 * Math.PI - (Math.PI / 2);
+    return 50 + 45 * Math.sin(angleRad);
+  }
+
+  // --- SENSOR ANALYTICS LOGIC ---
+
+  fetchSensorHistory(deviceName: string) {
+    this.selectedHistorySensor = deviceName;
+    // Map UI name to Device Name if needed, or use direct
+    // Names: 'Temperature Sensor', 'Humidity Sensor', etc.
+    // If user clicks a tab like 'Temperature', we pass 'Temperature Sensor'.
+
+    // Normalize name for API
+    let apiName = deviceName;
+    if (!deviceName.includes('Sensor') && !deviceName.includes('Controller')) {
+      apiName = deviceName + ' Sensor'; // Simple heuristic
+    }
+
+    this.http.get<any[]>(`http://localhost:5083/api/readings/device/${apiName}?hours=24`).subscribe({
+      next: (data) => {
+        // Sort by time
+        this.historyData = data.sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime());
+
+        // Calculate Stats
+        const vals = this.historyData.map(d => d.value);
+        if (vals.length) {
+          this.minVal = Math.min(...vals);
+          this.maxVal = Math.max(...vals);
+          this.avgVal = vals.reduce((a, b) => a + b, 0) / vals.length;
+        } else {
+          this.minVal = null; this.maxVal = null; this.avgVal = null;
+        }
+      },
+      error: (err) => console.error('Failed to fetch history', err)
+    });
+  }
+
+  get historyPath(): string {
+    if (!this.historyData || this.historyData.length < 2) return '';
+
+    const width = 800; // viewBox width
+    const height = 200; // viewBox height
+    const margin = 20;
+
+    // Find Min/Max
+    const values = this.historyData.map(d => d.value);
+    let min = Math.min(...values);
+    let max = Math.max(...values);
+
+    // Buffer
+    const range = max - min || 1;
+    min -= range * 0.1;
+    max += range * 0.1;
+
+    // Generate Points
+    const points = this.historyData.map((d, i) => {
+      const x = (i / (this.historyData.length - 1)) * width;
+      const normalizedY = (d.value - min) / (max - min);
+      const y = height - (normalizedY * height); // Invert Y
+      return `${x},${y}`;
+    });
+
+    // Q Bezier smoothing could be applied or standard polyline
+    // Let's do simple linear or Catmull-Rom if complexity allows. 
+    // Linear for now, looks "techy".
+    return points.join(' ');
+  }
+
+  get historyGradientPath(): string {
+    const path = this.historyPath;
+    if (!path) return '';
+    // Close the path to form a shape for filling
+    return `M0,200 L${path.replace(/ /g, ' L')} L800,200 Z`;
+  }
+
+  getHistoryLabel(i: number): string {
+    if (!this.historyData.length) return '';
+    // Return 5 labels max
+    const step = Math.floor(this.historyData.length / 5);
+    const index = i * step;
+    if (index >= this.historyData.length) return '';
+    const date = new Date(this.historyData[index].timestamp);
+    return date.getHours() + ':00';
+  }
+
+  // Initial Fetch
+  initAnalytics() {
+    this.fetchSensorHistory('Temperature Sensor');
+  }
+
 }

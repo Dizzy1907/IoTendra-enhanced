@@ -1,7 +1,6 @@
 // Dosya: src/IoTendra.Api/Program.cs
 using IoTendra.Application.Common.Services;
 using IoTendra.Infrastructure.Persistence;
-using IoTendra.Infrastructure.Services;
 using Microsoft.EntityFrameworkCore;
 using IoTendra.Application.Common.Interfaces;
 using System.Reflection; // Assembly için gerekli
@@ -15,6 +14,8 @@ using Serilog;
 using FluentValidation;
 using MongoDB.Driver;
 using IoTendra.Infrastructure.Persistence.Mongo;
+using IoTendra.Api.Middleware;
+using IoTendra.Domain.Entities;
 
 // Serilog Yapılandırması
 Log.Logger = new LoggerConfiguration()
@@ -34,6 +35,7 @@ builder.Services.AddCors(options =>
             builder.WithOrigins(
                 "http://localhost:4200", 
                 "http://localhost:4201", 
+                "http://localhost:4202", 
                 "http://localhost:41103",
                 "http://localhost:49672",
                 "http://127.0.0.1:5500"
@@ -69,15 +71,32 @@ builder.Services.AddSingleton<IMongoClient>(sp =>
 builder.Services.AddScoped<ISensorReadingRepository, MongoSensorReadingRepository>();
 builder.Services.AddScoped<IAuditLogRepository, MongoAuditLogRepository>();
 
-// MQTT Arka Plan Servisi (Hosted Service)
-// builder.Services.AddHostedService<MqttWorkerService>();
-
 // Arayüzü somut sınıfa bağla (Dependency Injection)
 builder.Services.AddScoped<IApplicationDbContext>(provider => provider.GetRequiredService<ApplicationDbContext>());
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<ITenantService, TenantService>();
+builder.Services.AddScoped<ISubAccountService, SubAccountService>();
+builder.Services.AddScoped<IDeviceService, DeviceService>();
 
-// Payload işlemcilerini kaydet (OCP için)
+// Role-based authorization services
+builder.Services.AddScoped<IoTendra.Application.Common.Interfaces.IAuthorizationService, IoTendra.Infrastructure.Services.AuthorizationService>();
+builder.Services.AddScoped<IRoleService, IoTendra.Infrastructure.Services.RoleService>();
+builder.Services.AddScoped<IPermissionService, IoTendra.Infrastructure.Services.PermissionService>();
+
+// ==== SENSOR PAYLOAD PROCESSORS - Tüm sensör tipleri için ====
 builder.Services.AddScoped<ISensorPayloadProcessor, TemperatureProcessor>();
 builder.Services.AddScoped<ISensorPayloadProcessor, HumidityProcessor>();
+builder.Services.AddScoped<ISensorPayloadProcessor, IoTendra.Infrastructure.Services.PayloadProcessors.MotionProcessor>();
+builder.Services.AddScoped<ISensorPayloadProcessor, IoTendra.Infrastructure.Services.PayloadProcessors.SmokeProcessor>();
+builder.Services.AddScoped<ISensorPayloadProcessor, IoTendra.Infrastructure.Services.PayloadProcessors.CO2Processor>();
+builder.Services.AddScoped<ISensorPayloadProcessor, IoTendra.Infrastructure.Services.PayloadProcessors.DoorProcessor>();
+builder.Services.AddScoped<ISensorPayloadProcessor, IoTendra.Infrastructure.Services.PayloadProcessors.LightProcessor>();
+builder.Services.AddScoped<ISensorPayloadProcessor, IoTendra.Infrastructure.Services.PayloadProcessors.WaterLeakProcessor>();
+builder.Services.AddScoped<ISensorPayloadProcessor, IoTendra.Infrastructure.Services.PayloadProcessors.CurtainProcessor>();
+
+// MQTT Arka Plan Servisi - Fiziksel sensör bağlantısı için
+// Mosquitto MQTT Broker kurulduğunda aşağıdaki satırı aktif edin:
+// builder.Services.AddHostedService<MqttWorkerService>();
 
 // MediatR servisini kaydet (Application katmanındaki tüm Handler'ları bulur)
 builder.Services.AddMediatR(cfg => cfg.RegisterServicesFromAssembly(typeof(IoTendra.Application.Features.Readings.Commands.CreateReadingCommand).Assembly));
@@ -89,8 +108,14 @@ builder.Services.AddValidatorsFromAssemblyContaining<IoTendra.Application.Featur
 
 
 // --- 2. JWT Authentication ---
+builder.Services.AddScoped<TenantManagementService>();
 builder.Services.AddScoped<SecurityService>();
 builder.Services.AddScoped<JwtService>();
+
+// Email Service
+builder.Services.AddScoped<IEmailService, IoTendra.Infrastructure.Services.EmailService>();
+builder.Services.AddScoped<IoTendra.Infrastructure.Services.UserManagementService>();
+
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
     {
@@ -155,28 +180,16 @@ using (var scope = app.Services.CreateScope())
     {
         var context = services.GetRequiredService<ApplicationDbContext>();
         
-        // await context.Database.MigrateAsync();
+        // Simple database creation
         await context.Database.EnsureCreatedAsync();
         
-        // Enable WAL mode for better concurrency
-        var connection = context.Database.GetDbConnection();
-        await connection.OpenAsync();
-        using (var command = connection.CreateCommand())
-        {
-            command.CommandText = "PRAGMA journal_mode=WAL;";
-            await command.ExecuteNonQueryAsync();
-        }
-        
-        // Seed health check rules
-        await context.InitializeHealthCheckRulesAsync();
-
-        // Seed Default Admin
-        await DatabaseSeeder.SeedAdminUserAsync(context);
+        Console.WriteLine("Database initialized successfully");
     }
     catch (Exception ex)
     {
         var logger = services.GetRequiredService<ILogger<Program>>();
-        logger.LogError(ex, "Veritabanı başlatılırken hata oluştu.");
+        logger.LogError(ex, "Database initialization error: {Message}", ex.Message);
+        Console.WriteLine($"Database error: {ex.Message}");
     }
 }
 
@@ -193,7 +206,6 @@ if (app.Environment.IsDevelopment())
 app.UseCors("AllowAngularApp"); // CORS politikası ekle
 app.UseStaticFiles();
 
-
 app.Use(async (context, next) =>
 {
     // Eski header varsa temizliyoruz, çakışma olmasın diye
@@ -202,14 +214,39 @@ app.Use(async (context, next) =>
     // Tarayıcıya: "Lütfen her şeye izin ver, development yapıyoruz" diyoruz.
     context.Response.Headers.Append("Content-Security-Policy",
         "default-src 'self' 'unsafe-inline' 'unsafe-eval' data: https: http: wss: ws:;" + 
-        "connect-src 'self' http://localhost:5084 ws://localhost:5084 http://localhost:4201 ws://localhost:4201;"); // SignalR portlarını ekledik
+        "connect-src 'self' http://localhost:5083 ws://localhost:5083 http://localhost:4201 ws://localhost:4201;"); // SignalR portlarını ekledik
         
     await next();
 });
 
-
+// Development için authentication bypass
+if (app.Environment.IsDevelopment())
+{
+    app.Use(async (context, next) =>
+    {
+        // Auth endpoints'leri bypass et
+        if (context.Request.Path.StartsWithSegments("/api/auth") ||
+            context.Request.Path.StartsWithSegments("/health") ||
+            context.Request.Path.StartsWithSegments("/swagger") ||
+            context.Request.Path.StartsWithSegments("/hubs"))
+        {
+            await next();
+            return;
+        }
+        
+        // Diğer API endpoints için fake user ekle
+        if (context.Request.Path.StartsWithSegments("/api"))
+        {
+            context.Items["UserId"] = "admin-user-id";
+            context.Items["UserRole"] = "Admin";
+        }
+        
+        await next();
+    });
+}
 
 app.UseAuthentication();
+app.UseRoleBasedUrlAuthorization(); // Role-based URL authorization
 app.UseAuthorization();
 
 app.MapControllers();

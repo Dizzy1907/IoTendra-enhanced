@@ -1,0 +1,12 @@
+$path = 'c:\Users\melke\Desktop\IoTendra-SonRevize\frontend\src\app\home\home.component.ts';
+$c = Get-Content $path -Raw;
+$c = $c -replace '< ([a-zA-Z/!])', '<$1';
+$c = $c -replace '\[ ([a-zA-Z])', '[$1';
+$c = $c -replace '\* ng', '*ng';
+$c = $c -replace 'class= "', 'class="';
+$c = $c -replace 'style = "', 'style="';
+$c = $c -replace '([a-z]) - ([a-z])', '$1-$2';
+$c = $c -replace '([a-z])\s+=\s+"', '$1="';
+$c = $c -replace '</ ([a-z])', '</$1';
+$c = $c -replace '\( ([a-z])', '($1';
+Set-Content $path $c -NoNewline;

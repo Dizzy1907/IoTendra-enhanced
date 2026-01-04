@@ -7,22 +7,51 @@ namespace IoTendra.Domain.Entities
     public class Device : BaseEntity
     {
         public string Name { get; private set; }
+        public string SerialNumber { get; private set; } // Unique Inventory ID
         public string MqttTopic { get; private set; }
         public DeviceType Type { get; private set; }
+        public string DeviceType => Type.ToString();
+        public string? Room { get; private set; }
         public bool IsActive { get; private set; }
         
+        // Ownership & Location
+        public Guid? TenantId { get; private set; }
+        public virtual Tenant? Tenant { get; private set; }
+
+        public Guid? SubAccountId { get; private set; }
+        public virtual SubAccount? SubAccount { get; private set; }
+
         // Cihazın son görüldüğü zaman (Health check için kritik)
         public DateTime? LastSeen { get; private set; }
 
-        public Device(string name, string mqttTopic, DeviceType type)
+        public Device(string name, string serialNumber, string mqttTopic, DeviceType type, string? room = null)
         {
-            // Basit doğrulama kuralı
             if (string.IsNullOrWhiteSpace(name)) throw new ArgumentException("Cihaz adı boş olamaz.");
-            
+            if (string.IsNullOrWhiteSpace(serialNumber)) throw new ArgumentException("Seri numarası boş olamaz.");
+
             Name = name;
+            SerialNumber = serialNumber;
             MqttTopic = mqttTopic;
             Type = type;
+            Room = room;
             IsActive = true;
+        }
+
+        public void Claim(Guid tenantId)
+        {
+            if (TenantId != null) throw new InvalidOperationException("Device is already claimed.");
+            TenantId = tenantId;
+        }
+
+        public void AssignToSubAccount(Guid subAccountId)
+        {
+            if (TenantId == null) throw new InvalidOperationException("Device must be claimed by a tenant first.");
+            SubAccountId = subAccountId;
+        }
+
+        public void Unassign()
+        {
+            SubAccountId = null;
         }
 
         public void UpdateLastSeen()
@@ -34,6 +63,11 @@ namespace IoTendra.Domain.Entities
         public void Deactivate()
         {
             IsActive = false;
+        }
+
+        public void SetRoom(string? room)
+        {
+            Room = room;
         }
     }
 
