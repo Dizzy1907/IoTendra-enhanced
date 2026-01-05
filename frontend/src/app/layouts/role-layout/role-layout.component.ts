@@ -52,15 +52,36 @@ import { ThemeService } from '../../services/theme.service';
   styles: [`
     @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap');
     
-    :host { display: block; font-family: 'Outfit', sans-serif; min-height: 100vh; }
+    :host { 
+      display: block; 
+      font-family: 'Outfit', sans-serif; 
+      min-height: 100vh;
+      padding-top: 80px; /* Space for fixed navbar */
+    }
     .cyber-shell { min-height: 100vh; color: var(--txt); }
     
-    /* NAV */
-    .cyber-nav { display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px; padding: 20px 40px; }
+    /* STICKY NAV */
+    .cyber-nav {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 1000;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 20px 40px;
+      background: rgba(10, 14, 23, 0.95);
+      backdrop-filter: blur(20px);
+      border-bottom: 1px solid rgba(59, 130, 246, 0.1);
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+      transition: all 0.3s ease;
+    }
     .nav-left { display: flex; align-items: center; gap: 20px; }
     .nav-links-group { display: flex; align-items: center; gap: 20px; background: rgba(0,0,0,0.2); padding: 10px 20px; border-radius: 99px; border: 1px solid var(--bord); }
     
-    .nav-icon-btn { background: none; border: none; color: var(--pri); cursor: pointer; display: grid; place-items: center; }
+    .nav-icon-btn { background: none; border: none; color: var(--pri); cursor: pointer; display: grid; place-items: center; transition: all 0.2s; }
+    .nav-icon-btn:hover { color: #fff; transform: scale(1.1); }
     .nav-icon-btn svg { width: 24px; height: 24px; stroke: currentColor; fill: none; stroke-width: 2; }
     
     .nav-link { color: var(--mut); text-decoration: none; font-weight: 500; cursor: pointer; transition: .2s; position: relative; }
@@ -69,8 +90,9 @@ import { ThemeService } from '../../services/theme.service';
 
     .nav-right { display: flex; align-items: center; gap: 20px; }
     .user-avatars { display: flex; }
-    .avatar { width: 36px; height: 36px; border-radius: 50%; border: 2px solid var(--bg); margin-left: -10px; }
+    .avatar { width: 36px; height: 36px; border-radius: 50%; border: 2px solid var(--bg); margin-left: -10px; transition: all 0.2s; }
     .avatar:first-child { margin-left: 0; }
+    .user-avatars:hover .avatar { transform: scale(1.1); border-color: var(--pri); }
 
     /* High Visibility Theme Toggle */
     .theme-switch {

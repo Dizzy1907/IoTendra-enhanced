@@ -24,6 +24,7 @@ import {
 } from '../services/dashboard-api.service';
 import { ThemeService } from '../services/theme.service';
 import { AuthService } from '../services/auth.service';
+import { NavbarComponent } from '../shared/components/navbar/navbar.component';
 
 Chart.register(...registerables);
 
@@ -45,46 +46,13 @@ export interface RoomVM {
 @Component({
   selector: 'app-home',
   standalone: true,
-  imports: [CommonModule, RouterLink, FormsModule, HttpClientModule],
+  imports: [CommonModule, RouterLink, FormsModule, HttpClientModule, NavbarComponent],
   providers: [DatePipe],
   template: `
     <div class="cyber-shell" [attr.data-theme]="theme$ | async">
       
-      <!-- TOP NAVIGATION BAR -->
-      <nav class="cyber-nav">
-        <div class="nav-left">
-           <button class="nav-icon-btn"><svg viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></button>
-           <div class="nav-links-group">
-            <a class="nav-link active">Home</a>
-            <a class="nav-link" routerLink="/tour">Tour</a>
-             <a class="nav-link" routerLink="/scenes">Scenes</a>
-            <a class="nav-link" *ngIf="(currentUser$ | async)?.role === 'Admin'" routerLink="/security">Security</a>
-            <a class="nav-link" routerLink="/profile">Profile</a>
-            <a class="nav-link" *ngIf="(currentUser$ | async)?.role === 'Admin'" routerLink="/devices">Devices</a>
-            <a class="nav-link" *ngIf="(currentUser$ | async)?.role === 'Admin'" routerLink="/roles">Roles</a>
-            <a class="nav-link" *ngIf="(currentUser$ | async)?.role === 'Admin'" routerLink="/sub-accounts">Sub-Accounts</a>
-          </div>
-        </div>
-        <div class="nav-right">
-           <div class="user-avatars" routerLink="/profile" style="cursor:pointer">
-              <img [src]="resolveUrl((currentUser$ | async)?.profilePictureUrl) || 'https://i.pravatar.cc/150?u=1'" class="avatar">
-           </div>
-           <button class="nav-icon-btn small" [class.active]="isListening" (click)="startVoiceControl()"><svg viewBox="0 0 24 24"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/></svg></button>
-           <button class="nav-icon-btn small logout" title="Logout" (click)="logout()">
-              <svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
-           </button>
-           <button class="nav-icon-btn theme-switch" (click)="toggleTheme()">
-              <ng-container *ngIf="(theme$ | async) === 'dark'; else moonIcon">
-                 <!-- Sun Icon (Switch to Light) -->
-                 <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><path d="M12 1v2m0 18v2M4.22 4.22l1.42 1.42m12.72 12.72l1.42 1.42M1 12h2m18 0h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
-              </ng-container>
-              <ng-template #moonIcon>
-                 <!-- Moon Icon (Switch to Dark) -->
-                 <svg viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
-              </ng-template>
-           </button>
-        </div>
-      </nav>
+      <!-- SHARED NAVBAR COMPONENT -->
+      <app-navbar></app-navbar>
 
       <!-- MAIN LAYOUT-FULL WIDTH -->
       <div class="main-dashboard">
@@ -368,6 +336,10 @@ export interface RoomVM {
 
     <!--DETAIL VIEW OVERLAY(Preserved)-->
     <div class="view-detail-overlay" *ngIf="selectedRoom">
+    <!-- ATMOSPHERIC ROOM BACKGROUND -->
+    <div class="room-atmosphere-bg" 
+         [style.backgroundImage]="'url(' + $any(selectedRoom).imageUrl + ')'"></div>
+    
     <div class="detail-container glass-panel">
     <header class="detail-head">
     <button class="back-btn"(click)="clearSelection()">
@@ -605,54 +577,363 @@ style="width: 100%; height: 100%; object-fit:cover; border-radius: 8px;">
     :host {
   display:block; font-family: 'Outfit', sans-serif; min-height: 100vh;
 }
-    .cyber-shell { padding: 20px 30px; max-width: 1920px; margin: 0 auto; }
-
-    /* TOP NAV */
-    .cyber-nav { display:flex; justify-content:space-between; align-items:center; margin-bottom: 30px; }
-    .nav-left { display:flex; align-items:center; gap: 30px; background:rgba(0, 0, 0, 0.2); padding: 10px 20px; border-radius: 99px; border: 1px solid var(--bord); }
-    .nav-links-group { display:flex; gap: 20px; }
-    .nav-icon-btn { background:none; border:none; color:var(--pri); cursor:pointer; display:grid; place-items:center; }
-    .nav-icon-btn svg { width: 24px; height: 24px; stroke:currentColor; fill:none; stroke-width: 2; }
-    .nav-icon-btn.small svg { width: 20px; height: 20px; color:var(--mut); }
-    .nav-link { color:var(--mut); text-decoration:none; font-weight: 500; cursor:pointer; transition: .2s; position:relative; }
-    .nav-link:hover, .nav-link.active { color: #fff; }
-    .nav-link.active::after { content: ''; position:absolute; bottom: -6px; left: 0; right: 0; height: 2px; background:var(--pri); box-shadow: 0 0 10px var(--pri); }
-    
-    .nav-right { display:flex; align-items:center; gap: 20px; }
-    .user-avatars { display:flex; }
-    .avatar { width: 36px; height: 36px; border-radius: 50%; border: 2px solid var(--bg); margin-left: -10px; }
-    .avatar:first-child { margin-left: 0; }
-
-    .nav-icon-btn.active { color: #f43f5e; border-color: #f43f5e; animation:pulse-red 1.5s infinite; }
-@keyframes pulse-red { 0% { box-shadow: 0 0 0 0 rgba(244, 63, 94, 0.4); } 70% { box-shadow: 0 0 0 10px rgba(244, 63, 94, 0); } 100% { box-shadow: 0 0 0 0 rgba(244, 63, 94, 0); } }
-
-    /* High Visibility Theme Toggle */
-    .theme-switch {
-  width: 44px; height: 44px;
-  background:var(--bg-card);
-border: 2px solid var(--bord); /* Thicker border */
-border-radius: 50%;
-color:var(--pri);
-transition:all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
-display:grid; place-items:center; /* Ensure centered icon */
-position:relative;
-overflow:hidden;
+    .cyber-shell { 
+      padding: 20px 30px; 
+      padding-top: 100px; /* Space for fixed navbar */
+      max-width: 1920px; 
+      margin: 0 auto; 
     }
-    .theme-switch::before {
-  content: ''; position:absolute; inset: 0; background:var(--pri); opacity: 0; transition:opacity .3s;
-}
-    .theme-switch:hover {
-  transform:scale(1.1);
-  box-shadow: 0 0 25px var(--pri);
-  border-color:var(--pri);
-}
-    .theme-switch:hover svg {
-  animation:sun-spin 4s linear infinite;
-}
-@keyframes sun-spin { from { transform:rotate(0deg); } to { transform:rotate(180deg); } }
+
+    /* ========== ROOM ATMOSPHERE BACKGROUND ========== */
+    .room-atmosphere-bg {
+      position: absolute !important; 
+      top: 0; left: 0; right: 0; bottom: 0;
+      z-index: 0 !important; 
+      background-size: cover;
+      background-position: center;
+      background-repeat: no-repeat;
+      filter: blur(4px); /* Very light blur */
+      transform: scale(1.05); /* Slight zoom reduce */
+      opacity: 1 !important;
+    }
+    .room-atmosphere-bg::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.15); /* Very transparent overlay */
+      backdrop-filter: none;
+      z-index: 1;
+    }
     
-    .theme-switch svg { width: 24px; height: 24px; stroke-width: 2; position:relative; z-index: 2; }
+    .view-detail-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    
+    .detail-container {
+      position: relative;
+      z-index: 10; /* Above the background */
+      width: 100%;
+      max-width: 1400px;
+      max-height: 90vh;
+      overflow-y: auto;
+      background: transparent !important;
+      border: none;
+      box-shadow: none;
+    }
+    
+    .detail-head {
+      padding: 24px 30px;
+      border-bottom: 1px solid rgba(59, 130, 246, 0.1);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: rgba(0, 0, 0, 0.2);
+      backdrop-filter: blur(10px);
+    }
+    
+    .back-btn {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: rgba(59, 130, 246, 0.1);
+      border: 1px solid rgba(59, 130, 246, 0.3);
+      color: var(--pri);
+      padding: 10px 20px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.2s;
+      font-weight: 500;
+    }
+    .back-btn:hover {
+      background: rgba(59, 130, 246, 0.2);
+      border-color: var(--pri);
+      transform: translateX(-5px);
+    }
+    .back-btn svg {
+      width: 20px;
+      height: 20px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 2;
+    }
+    
+    .detail-content {
+      padding: 30px;
+    }
+
+    /* ========== SENSOR CARDS GLASSMORPHISM ========== */
+    .detail-content .sensor-stack {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr); /* 3 columns fixed */
+      gap: 20px;
+      margin-top: 20px;
+    }
+    
+    /* Responsive: 2 columns on tablets */
+    @media (max-width: 1200px) {
+      .detail-content .sensor-stack {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+    
+    /* Responsive: 1 column on mobile */
+    @media (max-width: 768px) {
+      .detail-content .sensor-stack {
+        grid-template-columns: 1fr;
+      }
+    }
+    
+    .detail-content .sensor-card,
+    .detail-content .sensor-card.glass-panel {
+      position: relative;
+      padding: 24px;
+      border-radius: 20px;
+      /* Glassmorphism Effect - FORCED */
+      background: rgba(255, 255, 255, 0.05) !important;
+      backdrop-filter: blur(20px) saturate(180%) !important;
+      -webkit-backdrop-filter: blur(20px) saturate(180%) !important;
+      /* Borders & Shadow */
+      border: 1px solid rgba(255, 255, 255, 0.18) !important;
+      box-shadow: 
+        0 8px 32px rgba(0, 0, 0, 0.37),
+        inset 0 1px 0 rgba(255, 255, 255, 0.1),
+        0 0 0 1px rgba(255, 255, 255, 0.05) !important;
+      /* Transitions */
+      transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+      overflow: hidden;
+    }
+    
+    /* Highlight Effect - Top Light Reflection */
+    .sensor-card::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 50%;
+      background: linear-gradient(
+        to bottom,
+        rgba(255, 255, 255, 0.15) 0%,
+        rgba(255, 255, 255, 0.05) 50%,
+        transparent 100%
+      );
+      pointer-events: none;
+      opacity: 0.6;
+    }
+    
+    /* Shimmer Effect - Subtle Shine */
+    .sensor-card::after {
+      content: '';
+      position: absolute;
+      top: -50%;
+      left: -50%;
+      width: 200%;
+      height: 200%;
+      background: linear-gradient(
+        45deg,
+        transparent 30%,
+        rgba(255, 255, 255, 0.1) 50%,
+        transparent 70%
+      );
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.6s;
+    }
+    
+    .sensor-card:hover {
+      background: rgba(255, 255, 255, 0.08);
+      border-color: rgba(255, 255, 255, 0.25);
+      box-shadow: 
+        0 8px 32px rgba(31, 38, 135, 0.37),
+        inset 0 1px 0 rgba(255, 255, 255, 0.15),
+        0 0 0 1px rgba(255, 255, 255, 0.1),
+        0 0 20px rgba(59, 130, 246, 0.2);
+      transform: translateY(-4px);
+    }
+    
+    .sensor-card:hover::after {
+      opacity: 1;
+      animation: shimmer 2s ease-in-out;
+    }
+    
+    @keyframes shimmer {
+      0% { transform: translateX(-100%) translateY(-100%) rotate(45deg); }
+      100% { transform: translateX(100%) translateY(100%) rotate(45deg); }
+    }
+    
+    .glass-panel {
+      /* Additional glassmorphism for nested panels */
+      background: rgba(255, 255, 255, 0.03);
+      backdrop-filter: blur(15px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    
+    .interactive {
+      cursor: pointer;
+    }
+    
+    .sc-head {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 16px;
+      font-size: 1rem;
+      font-weight: 600;
+      color: rgba(255, 255, 255, 0.95);
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+    }
+    
+    .sc-icon {
+      width: 40px;
+      height: 40px;
+      display: grid;
+      place-items: center;
+      background: rgba(59, 130, 246, 0.15);
+      border-radius: 12px;
+      border: 1px solid rgba(59, 130, 246, 0.3);
+    }
+    
+    .sc-icon svg {
+      color: #3b82f6;
+      filter: drop-shadow(0 0 8px rgba(59, 130, 246, 0.5));
+    }
+    
+    .sc-body {
+      position: relative;
+      z-index: 1;
+    }
+
+    /* ========== ROOM CARDS SECTION ========== */
+    .rooms-section {
+      margin-bottom: 30px;
+    }
+    
+    .section-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+    }
+    
+    .section-header h3 {
+      font-size: 1.5rem;
+      font-weight: 600;
+      color: var(--txt);
+    }
+    
+    .rooms-grid-4col {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 20px;
+    }
+    
+    .room-card-new {
+      position: relative;
+      height: 280px;
+      border-radius: 16px;
+      overflow: hidden;
+      cursor: pointer;
+      transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+      border: 1px solid rgba(59, 130, 246, 0.2);
+    }
+    
+    .room-card-new:hover {
+      transform: translateY(-8px);
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(59, 130, 246, 0.4);
+    }
+    
+    .room-card-new.has-alert {
+      border-color: #ef4444;
+      box-shadow: 0 0 20px rgba(239, 68, 68, 0.3);
+      animation: pulse-red 2s infinite;
+    }
+    
+    /* ROOM BACKGROUND IMAGE - FORCED */
+    .room-card-new .rcn-bg {
+      position: absolute !important;
+      top: 0 !important;
+      left: 0 !important;
+      right: 0 !important;
+      bottom: 0 !important;
+      width: 100% !important;
+      height: 100% !important;
+      background-size: cover !important;
+      background-position: center !important;
+      background-repeat: no-repeat !important;
+      filter: brightness(0.7) !important;
+      transition: all 0.3s !important;
+      z-index: 0 !important;
+    }
+    
+    .room-card-new:hover .rcn-bg {
+      filter: brightness(0.9) !important;
+      transform: scale(1.05) !important;
+    }
+    
+    .room-card-new .rcn-overlay {
+      position: absolute !important;
+      top: 0 !important;
+      left: 0 !important;
+      right: 0 !important;
+      bottom: 0 !important;
+      background: linear-gradient(
+        to top,
+        rgba(10, 14, 23, 0.95) 0%,
+        rgba(10, 14, 23, 0.7) 40%,
+        rgba(10, 14, 23, 0.3) 70%,
+        transparent 100%
+      ) !important;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      z-index: 1 !important;
+    }
+    
+    .rcn-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+    }
+    
+    .rcn-name {
+      font-size: 1.5rem;
+      font-weight: 600;
+      color: #fff;
+      margin-bottom: 4px;
+    }
+    
+    .rcn-subtitle {
+      font-size: 0.875rem;
+      color: rgba(255, 255, 255, 0.7);
+    }
+    
+    .rcn-stats {
+      display: flex;
+      gap: 12px;
+      margin-top: 12px;
+    }
+    
+    .rcn-stat {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.875rem;
+      color: rgba(255, 255, 255, 0.9);
+    }
+    
+    .rcn-stat svg {
+      width: 16px;
+      height: 16px;
+      stroke: currentColor;
+      fill: none;
+    }
 
     /* VOICE MODAL */
     .voice-modal { position:fixed; inset: 0; z-index: 200; background:rgba(15, 23, 42, 0.9); backdrop-filter:blur(15px); display:flex; align-items:center; justify-content:center; animation:fadeIn .3s; }

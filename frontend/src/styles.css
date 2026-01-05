@@ -75,3 +75,59 @@ body {
     radial-gradient(ellipse at 100% 100%, rgba(234, 88, 12, 0.06), transparent 40%),
     linear-gradient(to bottom, #f8fafc, #f1f5f9 50%, #e2e8f0);
 }
+
+/* =========================================
+   CUSTOM SCROLLBAR - Modern & Aesthetic
+   ========================================= */
+
+/* Webkit Browsers (Chrome, Edge, Safari) */
+::-webkit-scrollbar {
+  width: 10px;  /* Vertical scroll width */
+  height: 10px; /* Horizontal scroll height */
+}
+
+/* Track (Yol) */
+::-webkit-scrollbar-track {
+  background: transparent; /* Şeffaf track */
+  margin: 4px;
+}
+
+/* Thumb (Kaydıraç) - Gradient & Round */
+::-webkit-scrollbar-thumb {
+  background: linear-gradient(
+    to bottom,
+    #6366f1 0%,   /* Indigo */
+    #8b5cf6 50%,  /* Violet */
+    #d946ef 100%  /* Fuchsia (Referans görseldeki mor tonları) */
+  );
+  border-radius: 99px; /* Tam yuvarlak */
+  
+  /* Kenarlardan boşluk bırakarak 'yüzen' efekt verme */
+  border: 3px solid transparent; 
+  background-clip: content-box; 
+  
+  transition: background 0.3s ease, border 0.3s ease;
+}
+
+/* Hover Durumu */
+::-webkit-scrollbar-thumb:hover {
+  background: linear-gradient(
+    to bottom,
+    #4f46e5 0%, 
+    #7c3aed 50%, 
+    #c026d3 100%
+  );
+  border: 2px solid transparent; /* Hover'da biraz kalınlaşsın */
+  background-clip: content-box;
+}
+
+/* Corner (Kesişim) */
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+/* Firefox Support */
+* {
+  scrollbar-width: thin; /* İnce */
+  scrollbar-color: #8b5cf6 transparent; /* Thumb / Track */
+}
