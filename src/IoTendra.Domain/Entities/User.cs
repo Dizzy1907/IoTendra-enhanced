@@ -37,16 +37,16 @@ namespace IoTendra.Domain.Entities
 
         [Required]
         [MaxLength(100)]
-        public string UserName { get; private set; }
+        public string UserName { get; set; }
 
         [Required]
         [MaxLength(200)]
-        public string Email { get; private set; }
+        public string Email { get; set; }
 
-        public string? PasswordHash { get; private set; }
-        public string? ProfilePictureUrl { get; private set; }
-        public string? Preferences { get; private set; } // JSON string for settings
-        public bool EmailVerified { get; private set; } = false;
+        public string? PasswordHash { get; set; }
+        public string? ProfilePictureUrl { get; set; }
+        public string? Preferences { get; set; } // JSON string for settings
+        public bool EmailVerified { get; set; } = false;
 
         public Guid RoleId { get; private set; }
         public virtual Role UserRole { get; private set; } = null!;

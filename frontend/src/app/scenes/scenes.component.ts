@@ -44,24 +44,7 @@ interface RoomVM {
           {{ toastMsg }}
       </div>
 
-      <!-- NAV - STANDARD HOME STYLE -->
-      <nav class="cyber-nav">
-        <div class="nav-left">
-           <button class="nav-icon-btn back-home" routerLink="/home"><svg viewBox="0 0 24 24"><path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></svg></button>
-           <div class="nav-links-row">
-             <a class="nav-link" routerLink="/home">Home</a>
-             <a class="nav-link" routerLink="/tour">Tour</a>
-             <a class="nav-link" *ngIf="(currentUser$ | async)?.role === 'Admin'" routerLink="/security">Security</a>
-             <a class="nav-link" routerLink="/profile">Profile</a>
-           </div>
-           <a class="nav-link active">Scenes</a>
-        </div>
-        <div class="nav-right">
-           <div class="user-avatars">
-              <img [src]="'/assets/avatar-placeholder.png'" class="avatar">
-           </div>
-        </div>
-      </nav>
+
 
       <div class="dashboard-grid">
          

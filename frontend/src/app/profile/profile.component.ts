@@ -11,33 +11,15 @@ import { ThemeService } from '../services/theme.service';
   standalone: true,
   imports: [CommonModule, RouterLink, FormsModule],
   template: `
-    <div class="cyber-shell" [attr.data-theme]="themeService.theme$ | async">
-      <!-- NAV MATCHING HOME -->
-      <nav class="cyber-nav">
-        <div class="nav-left">
-           <button class="nav-icon-btn back-home" routerLink="/home"><svg viewBox="0 0 24 24"><path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></svg></button>
-           <div class="nav-links-row">
-             <a class="nav-link" routerLink="/home">Home</a>
-             <a class="nav-link" routerLink="/tour">Tour</a>
-             <a class="nav-link" *ngIf="user?.role === 'Admin'" routerLink="/security">Security</a>
-             <a class="nav-link active">Profile</a>
-           </div>
-        </div>
-        <div class="nav-right">
-           <div class="user-avatars">
-               <!-- Small avatar in nav loops back to profile (current page) -->
-               <img [src]="resolveUrl(user?.profilePictureUrl) || 'https://i.pravatar.cc/150?u=1'" class="avatar">
-           </div>
-        </div>
-      </nav>
-
+    <div class="cyber-shell" [attr.data-theme]="themeService.theme$ | async" [class.child-theme]="isChildUser">
       <div class="page-content center-l">
         <div class="profile-card-layout">
           
           <!-- LEFT: USER PROFILE -->
           <div class="profile-card">
              <div class="avatar-container">
-               <img [src]="resolveUrl(user?.profilePictureUrl) || 'https://i.pravatar.cc/150?u=1'" class="avatar-lg" [class.editing]="isEditing">
+               <div *ngIf="isChildUser" class="fun-avatar-badge">🎈</div> 
+               <img [src]="resolveUrl(user?.profilePictureUrl) || defaultAvatar" class="avatar-lg" [class.editing]="isEditing">
                <div *ngIf="isEditing" class="avatar-overlay" (click)="fileInput.click()">
                   <span>📷 Upload</span>
                </div>
@@ -47,9 +29,9 @@ import { ThemeService } from '../services/theme.service';
              <ng-container *ngIf="!isEditing; else editForm">
                <h2>{{ user?.userName }}</h2>
                <p>{{ user?.role }}</p>
-               <p class="email">{{ user?.email }}</p>
+               <p class="email" *ngIf="!isChildUser">{{ user?.email }}</p>
                <div class="btn-group">
-                  <button class="btn" (click)="enableEdit()">Edit Profile</button>
+                  <button class="btn" (click)="enableEdit()">{{ isChildUser ? 'Update My Info' : 'Edit Profile' }}</button>
                   <button class="btn logout" (click)="logout()">Logout</button>
                </div>
              </ng-container>
@@ -57,70 +39,58 @@ import { ThemeService } from '../services/theme.service';
              <ng-template #editForm>
                 <div class="edit-inputs">
                    <div class="form-group">
-                      <label>Username</label>
-                      <input [(ngModel)]="editData.userName" placeholder="Username" [disabled]="user?.role !== 'Admin'" [class.disabled]="user?.role !== 'Admin'">
-                      <small *ngIf="user?.role !== 'Admin'" style="color: var(--mut); font-size: 0.8rem;">Only Admin can change username</small>
+                      <label>Name</label>
+                      <input [(ngModel)]="editData.userName" placeholder="Username" [disabled]="user?.role !== 'Admin' && !isChildUser">
                    </div>
-                   <div class="form-group">
+                   <!-- Hide Email/Phone/Address for Child to simplify -->
+                   <div class="form-group" *ngIf="!isChildUser">
                       <label>Email</label>
                       <input [(ngModel)]="editData.email" placeholder="Email" disabled> 
                    </div>
-                   <div class="form-group">
-                      <label>Gender (Motion Video)</label>
-                      <select [(ngModel)]="editData.gender" style="width:100%; padding:10px; background:rgba(0,0,0,0.3); border:1px solid var(--bord); border-radius:6px; color:var(--txt);">
-                          <option value="male">Male</option>
-                          <option value="female">Female</option>
-                      </select>
-                   </div>
-                   <div class="form-group">
+                   <div class="form-group" *ngIf="!isChildUser">
                       <label>Phone Number</label>
-                      <input [(ngModel)]="editData.phone" placeholder="+1 234 567 8900">
+                      <input [(ngModel)]="editData.phone">
                    </div>
                    <div class="form-group">
-                      <label>Date of Birth</label>
-                      <input type="date" [(ngModel)]="editData.birthDate">
-                   </div>
-                   <div class="form-group">
-                      <label>Address</label>
-                      <input [(ngModel)]="editData.address" placeholder="123 Smart St, City">
-                   </div>
-                   <div class="form-group">
-                      <label>Bio</label>
-                      <textarea [(ngModel)]="editData.bio" rows="3" placeholder="Short bio..." style="width:100%; padding:10px; background:rgba(0,0,0,0.3); border:1px solid var(--bord); border-radius:6px; color:var(--txt); resize:vertical; font-family:inherit;"></textarea>
+                      <label>My Bio</label>
+                      <textarea [(ngModel)]="editData.bio" rows="3" placeholder="Tell us about yourself!"></textarea>
                    </div>
                 </div>
                 <div class="btn-group">
-                   <button class="btn save" (click)="saveProfile()">Save</button>
+                   <button class="btn save" (click)="saveProfile()" [disabled]="isUploading">
+                     {{ isUploading ? 'Uploading...' : 'Save' }}
+                   </button>
                    <button class="btn cancel" (click)="cancelEdit()">Cancel</button>
                 </div>
              </ng-template>
           </div>
 
-          <!-- RIGHT: USER PREFERENCES (Merged Settings) -->
+          <!-- RIGHT: USER PREFERENCES -->
           <div class="settings-card">
-              <h3>User Preferences</h3>
+              <h3>{{ isChildUser ? 'My Fun Settings' : 'User Preferences' }}</h3>
               
               <div class="setting-row">
-                 <span>Dark Mode</span>
+                 <span>{{ isChildUser ? 'Dark/Light Theme' : 'Dark Mode' }}</span>
                  <div class="toggle" [class.on]="settings.darkMode" (click)="toggle('darkMode')"></div>
               </div>
               <div class="setting-row">
-                 <span>Voice Commands</span>
+                 <span>{{ isChildUser ? 'Sound Effects' : 'Voice Commands' }}</span>
                  <div class="toggle" [class.on]="settings.voiceCommands" (click)="toggle('voiceCommands')"></div>
               </div>
               <div class="setting-row">
-                 <span>Notifications</span>
+                 <span>{{ isChildUser ? 'Pop-up Alerts' : 'Notifications' }}</span>
                  <div class="toggle" [class.on]="settings.notifications" (click)="toggle('notifications')"></div>
               </div>
-              <div class="setting-row">
+              <!-- Hide complex settings for child -->
+              <div class="setting-row" *ngIf="!isChildUser">
                  <span>Reduced Motion</span>
                  <div class="toggle" [class.on]="!settings.animations" (click)="toggle('animations')"></div>
               </div>
-              <div class="setting-row">
+              <div class="setting-row" *ngIf="!isChildUser">
                  <span>Temperature Unit</span>
                  <div class="value-toggle" (click)="toggleUnit()">{{ settings.tempUnit === 'C' ? 'Celsius (°C)' : 'Fahrenheit (°F)' }}</div>
               </div>
-              <div class="setting-row" style="border-bottom:none">
+              <div class="setting-row" style="border-bottom:none" *ngIf="!isChildUser">
                  <span>Firmware Version</span>
                  <span class="val">v2.4.1</span>
               </div>
@@ -134,6 +104,25 @@ import { ThemeService } from '../services/theme.service';
     /* MATCHING HOME THEME */
     :host { display: block; font-family: 'Outfit', sans-serif; min-height: 100vh; }
     .cyber-shell { min-height: 100vh; color: var(--txt); display: flex; flex-direction: column; overflow: hidden; }
+    
+    /* CHILD OVERRIDES */
+    .child-theme .profile-card, .child-theme .settings-card {
+        border-radius: 25px;
+        border: 4px solid #fff;
+        background: #fdf2f8; /* Pinkish-white */
+        color: #333;
+        box-shadow: 0 10px 0 #fbcfe8;
+    }
+    .child-theme h2, .child-theme h3 { color: #db2777; font-family: 'Fredoka', sans-serif; }
+    .child-theme .btn { border-radius: 99px; box-shadow: 0 4px 0 rgba(0,0,0,0.2); text-transform:uppercase; letter-spacing:1px; }
+    .child-theme .btn:active { transform: translateY(4px); box-shadow:none; }
+    .child-theme .btn.cancel { background: #e2e8f0; color: #64748b; border: 2px solid #cbd5e1; } /* Visible cancel for child */
+    .child-theme .nav-links-row { background: #fff; border: 2px solid #fbcfe8; }
+    .child-theme .nav-link { color: #db2777; }
+    .child-theme .nav-link.active::after { background: #db2777; height: 4px; border-radius: 99px; }
+    
+    .fun-avatar-badge { position: absolute; top: -10px; right: -10px; font-size: 2rem; animation: bounce 2s infinite; }
+    @keyframes bounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
     
     /* NAV */
     .cyber-nav { display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px; padding: 20px 40px; }
@@ -180,8 +169,9 @@ import { ThemeService } from '../services/theme.service';
     .btn { background: var(--pri); border: none; padding: 10px 20px; border-radius: 6px; font-weight: bold; cursor: pointer; transition: .2s; color: #000; }
     .btn:hover { transform: translateY(-2px); box-shadow: 0 5px 15px rgba(255, 213, 79, 0.3); }
     .btn.logout { background: var(--warn); color: #fff; }
-    .btn.save { background: var(--pri); }
-    .btn.cancel { background: rgba(255,255,255,0.1); color: #fff; }
+    .btn.save { background: var(--pri); color: #000; }
+    .btn.cancel { background: #64748b; color: #fff; } /* More visible gray */
+    .btn.cancel:hover { background: #475569; }
     
     .edit-inputs { text-align: left; }
     .form-group { margin-bottom: 15px; }
@@ -213,6 +203,11 @@ import { ThemeService } from '../services/theme.service';
 export class ProfileComponent {
   user: User | null = null;
   isEditing = false;
+  defaultAvatar = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0iI2RiZTdlNyI+PHBhdGggZD0iTTEyIDJDNi40OCAyIDIgNi40OCAyIDEyczQuNDggMTAgMTAgMTAgMTAtNC40OCAxMC0xMFMxNy41MiAyIDEyIDJ6bTAgM2MzLjMxIDAgNiAyLjY5IDYgNnMtMi42OSA2LTYgNi02LTIuNjktNi02IDIuNjktNiA2LTZ6bTAgMTQuMmMtMi41IDAtNC43MS0xLjI4LTYtMy4yMi4wMy0xLjk5IDQtMy4wOCA2LTMuMDhzNS45NyAxLjA5IDYgMy4wOGMtMS4yOSAxLjk0LTMuNSAzLjIyLTYgMy4yMnoiLz48L3N2Zz4=';
+
+  get isChildUser(): boolean {
+    return this.user?.role === 'Child';
+  }
 
   // Settings State
   settings = {
@@ -306,49 +301,6 @@ export class ProfileComponent {
     this.authService.logout();
   }
 
-  onFileSelected(event: any) {
-    const file = event.target.files[0];
-    if (file) {
-      this.authService.uploadPhoto(file).subscribe({
-        next: (res) => {
-          this.editData.profilePictureUrl = res.url;
-          // Optimistic update for preview
-          if (this.user) this.user = { ...this.user, profilePictureUrl: res.url };
-        },
-        error: (err) => alert('Upload failed')
-      });
-    }
-  }
-
-  saveProfile() {
-    // 1. Update settings locally
-    this.settings.gender = this.editData.gender || 'male';
-    this.saveSettings();
-
-    // 2. Prepare preferences JSON for backend
-    const prefsToSave = {
-      ...this.settings, // Include all existing settings
-      phone: this.editData.phone,
-      bio: this.editData.bio,
-      birthDate: this.editData.birthDate,
-      address: this.editData.address,
-      gender: this.editData.gender // Ensure gender is saved
-    };
-
-    // 3. Send update
-    this.authService.updateProfile({
-      userName: this.editData.userName,
-      profilePictureUrl: this.editData.profilePictureUrl,
-      preferences: JSON.stringify(prefsToSave)
-    }).subscribe({
-      next: () => {
-        this.isEditing = false;
-        // User update triggers subscription to refresh UI
-      },
-      error: (err) => alert('Update failed: ' + err.message)
-    });
-  }
-
   /* --- SETTINGS LOGIC --- */
   loadSettings() {
     this.authService.getPreferences().subscribe({
@@ -360,6 +312,10 @@ export class ProfileComponent {
       }
     });
   }
+
+  /* --- UTILS --- */
+  cacheBuster = Date.now();
+  isUploading = false;
 
   toggle(key: keyof typeof this.settings) {
     if (typeof this.settings[key] === 'boolean') {
@@ -386,10 +342,68 @@ export class ProfileComponent {
     this.authService.updatePreferences(this.settings).subscribe();
   }
 
-  /* --- UTILS --- */
+  onFileSelected(event: any) {
+    const file = event.target.files[0];
+    if (file) {
+      this.isUploading = true;
+      this.authService.uploadPhoto(file).subscribe({
+        next: (res) => {
+          this.editData.profilePictureUrl = res.url;
+          this.cacheBuster = Date.now(); // Force refresh for this new image
+          // Optimistic update for preview
+          if (this.user) {
+            this.user = { ...this.user, profilePictureUrl: res.url };
+          }
+          this.isUploading = false;
+        },
+        error: (err) => {
+          alert('Upload failed');
+          this.isUploading = false;
+        }
+      });
+    }
+  }
+
+  saveProfile() {
+    if (this.isUploading) return;
+
+    // Debug info for user
+    // alert('Saving profile... Image URL: ' + (this.editData.profilePictureUrl || 'None'));
+
+    // 1. Update settings locally
+    this.settings.gender = this.editData.gender || 'male';
+    // Removed redundant this.saveSettings() call to avoid race conditions with updateProfile
+
+    // 2. Prepare preferences JSON for backend
+    const prefsToSave = {
+      ...this.settings, // Include all existing settings
+      phone: this.editData.phone,
+      bio: this.editData.bio,
+      birthDate: this.editData.birthDate,
+      address: this.editData.address,
+      gender: this.editData.gender // Ensure gender is saved
+    };
+
+    // 3. Send update
+    this.authService.updateProfile({
+      userName: this.editData.userName,
+      profilePictureUrl: this.editData.profilePictureUrl,
+      preferences: JSON.stringify(prefsToSave)
+    }).subscribe({
+      next: () => {
+        this.cacheBuster = Date.now(); // Ensure we see the latest
+        this.isEditing = false;
+        // User update triggers subscription to refresh UI
+      },
+      error: (err) => alert('Update failed: ' + err.message)
+    });
+  }
+
   resolveUrl(url?: string): string | undefined {
     if (!url) return undefined;
     if (url.startsWith('http')) return url;
-    return `http://localhost:5083${url}`;
+    // Use stable cache buster to prevent flickering
+    return `http://localhost:5083${url}?v=${this.cacheBuster}`;
   }
 }
+

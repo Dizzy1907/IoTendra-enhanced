@@ -218,6 +218,7 @@ namespace IoTendra.Api.Controllers
                     email = user.Email,
                     role = user.UserRole?.Name ?? "Unknown",
                     profilePictureUrl = user.ProfilePictureUrl,
+                    preferences = user.Preferences,
                     token = userToken
                 });
             }
