@@ -1,6 +1,6 @@
 import { Component } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { RouterOutlet, RouterLink, RouterLinkActive, Router } from '@angular/router';
+import { RouterOutlet, Router } from '@angular/router';
 import { AuthService } from '../../services/auth.service';
 import { ThemeService } from '../../services/theme.service';
 import { NavbarComponent } from '../../shared/components/navbar/navbar.component';
@@ -8,7 +8,7 @@ import { NavbarComponent } from '../../shared/components/navbar/navbar.component
 @Component({
   selector: 'app-role-layout',
   standalone: true,
-  imports: [CommonModule, RouterOutlet, RouterLink, RouterLinkActive, NavbarComponent],
+  imports: [CommonModule, RouterOutlet, NavbarComponent],
   template: `
     <div class="cyberbell" [attr.data-theme]="theme$ | async" [class.child-theme]="isChildUser">
       <!-- GLOBAL NAVIGATION BAR -->

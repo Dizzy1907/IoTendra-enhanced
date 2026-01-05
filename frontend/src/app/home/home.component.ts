@@ -2530,6 +2530,8 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
   // Settings Flags
   soundEnabled = true;
   alertsEnabled = true;
+  userGender: string = '';
+
 
   playClickSound() {
     if (!this.soundEnabled) return;

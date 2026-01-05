@@ -52,10 +52,7 @@ import { ThemeService } from '../services/theme.service';
                       <label>Phone Number</label>
                       <input [(ngModel)]="editData.phone">
                    </div>
-                   <div class="form-group">
-                      <label>My Bio</label>
-                      <textarea [(ngModel)]="editData.bio" rows="3" placeholder="Tell us about yourself!"></textarea>
-                   </div>
+
                 </div>
                 <div class="btn-group">
                    <button class="btn save" (click)="saveProfile()" [disabled]="isUploading">
@@ -226,7 +223,7 @@ export class ProfileComponent {
     email: string;
     profilePictureUrl?: string;
     phone?: string;
-    bio?: string;
+
     birthDate?: string;
     address?: string;
     gender?: string;
@@ -257,7 +254,6 @@ export class ProfileComponent {
           email: u.email,
           profilePictureUrl: u.profilePictureUrl,
           phone: u.phoneNumber || '',
-          bio: prefs.bio || '',
           gender: prefs.gender || 'male'
         };
       }
@@ -280,7 +276,6 @@ export class ProfileComponent {
         email: this.user.email,
         profilePictureUrl: this.user.profilePictureUrl,
         phone: this.user.phoneNumber || '',
-        bio: prefs.bio || '',
         gender: prefs.gender || 'male'
       };
     }
@@ -326,7 +321,7 @@ export class ProfileComponent {
     const prefsToSave = {
       ...this.settings, // Include all existing settings
       phone: this.editData.phone,
-      bio: this.editData.bio,
+
       birthDate: this.editData.birthDate,
       address: this.editData.address,
       gender: this.editData.gender // Ensure gender is saved
