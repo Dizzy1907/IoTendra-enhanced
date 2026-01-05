@@ -183,6 +183,13 @@ using (var scope = app.Services.CreateScope())
         // Simple database creation
         await context.Database.EnsureCreatedAsync();
         
+        // Seed system roles if none exist
+        var roleService = services.GetRequiredService<IRoleService>();
+        await roleService.InitializeSystemRolesAsync();
+        
+        // Seed system tenant and admin user
+        await DatabaseSeeder.SeedAdminUserAsync(context);
+        
         Console.WriteLine("Database initialized successfully");
     }
     catch (Exception ex)

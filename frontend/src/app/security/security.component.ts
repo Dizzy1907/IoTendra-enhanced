@@ -30,7 +30,10 @@ import { RoleService } from '../services/role.service';
         <section *ngIf="activeTab === 'logs'" class="panel">
            <div class="panel-header">
              <h2>Login/Logout Activity</h2>
-             <button class="refresh-btn" (click)="loadLogs()">Refresh</button>
+             <button class="refresh-btn" (click)="loadLogs()">
+               <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 4v6h-6"></path><path d="M1 20v-6h6"></path><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
+               Refresh
+             </button>
            </div>
 
            <div class="table-wrapper">
@@ -72,6 +75,7 @@ import { RoleService } from '../services/role.service';
                   <input type="text" placeholder="New Username" [(ngModel)]="newUsername" />
                   <input type="email" placeholder="New Email" [(ngModel)]="newEmail" />
                   <select [(ngModel)]="newRole">
+                      <option value="" disabled>-- Select Role --</option>
                       <option *ngFor="let r of availableRoles" [value]="r.id">{{ r.name }}</option>
                   </select>
                   <button class="create-btn" (click)="createUser()">Create User</button>
@@ -104,8 +108,9 @@ import { RoleService } from '../services/role.service';
                       </td>
                       <td>{{ u.lastLoginAt ? (u.lastLoginAt | date:'short') : 'Never' }}</td>
                       <td class="actions-cell">
-                        <button *ngIf="u.role !== 'Admin'" (click)="toggleStatus(u)">
-                            {{ u.isActive ? 'Disable' : 'Enable' }}
+
+                        <button *ngIf="!u.role?.includes('Admin')" class="delete-btn" (click)="deleteUser(u)">
+                            Delete
                         </button>
                       </td>
                     </tr>
@@ -115,7 +120,7 @@ import { RoleService } from '../services/role.service';
            </div>
            
            <!-- RIGHT: ROLE MANAGEMENT EMBEDDED -->
-           <div class="panel roles-col">
+           <div class="roles-col">
                <app-role-management [embedded]="true"></app-role-management>
            </div>
         </section>
@@ -144,7 +149,7 @@ import { RoleService } from '../services/role.service';
     .avatar { width: 36px; height: 36px; border-radius: 50%; border: 2px solid var(--bg); }
 
     /* LAYOUT */
-    .page-content { padding: 40px; max-width: 1400px; margin: 0 auto; width: 100%; }
+    .page-content { padding: 20px; max-width: 98%; margin: 0 auto; width: 100%; box-sizing: border-box; }
     
     .page-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px; border-bottom: 1px solid var(--bord); padding-bottom: 20px; }
     h1 { color: var(--txt); margin: 0; font-weight: 300; font-size: 2rem; }
@@ -155,7 +160,11 @@ import { RoleService } from '../services/role.service';
     }
     .tabs button.active { background: var(--pri); color: #000; font-weight: bold; border-color: var(--pri); }
     
-    .security-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; align-items: start; }
+    .security-grid { display: grid; grid-template-columns: 65fr 35fr; gap: 20px; align-items: start; }
+    
+    /* Make roles list a grid inside the right panel */
+    .roles-list { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .role-card { margin-bottom: 0 !important; }
     @media(max-width: 1200px) { .security-grid { grid-template-columns: 1fr; } }
     
     .panel { background: var(--bg-card); border-radius: 12px; padding: 20px; box-shadow: 0 4px 15px rgba(0,0,0,0.3); border: 1px solid var(--bord); backdrop-filter: blur(12px); }
@@ -181,9 +190,21 @@ import { RoleService } from '../services/role.service';
     .role-badge { font-size: 0.8rem; padding: 2px 6px; border: 1px solid var(--mut); border-radius: 4px; color: var(--mut); }
     .role-badge.admin { border-color: var(--sec); color: var(--sec); }
     
-    .actions-cell button { background: rgba(255,255,255,0.1); color: var(--txt); border: none; padding: 4px 10px; border-radius: 4px; cursor: pointer; }
+    .actions-cell button { background: rgba(255,255,255,0.1); color: var(--txt); border: none; padding: 4px 10px; border-radius: 4px; cursor: pointer; margin-right: 5px; }
     .actions-cell button:hover { background: rgba(255,255,255,0.2); }
+    .actions-cell .delete-btn { background: rgba(239, 68, 68, 0.2); color: #f87171; }
+    .actions-cell .delete-btn:hover { background: rgba(239, 68, 68, 0.4); }
+    .actions-cell .delete-btn:hover { background: rgba(239, 68, 68, 0.4); }
 
+    .refresh-btn { 
+      display: flex; align-items: center; gap: 8px; 
+      background: transparent; color: var(--mut); 
+      border: 1px solid var(--bord); padding: 6px 14px; 
+      border-radius: 8px; cursor: pointer; transition: .2s; font-size: 0.9rem; font-weight: 500;
+    }
+    .refresh-btn:hover { color: var(--pri); border-color: var(--pri); background: rgba(59, 130, 246, 0.05); }
+    .refresh-btn svg { transition: .4s; }
+    .refresh-btn:hover svg { transform: rotate(180deg); }
   `]
 })
 export class SecurityComponent implements OnInit {
@@ -228,11 +249,22 @@ export class SecurityComponent implements OnInit {
   }
 
   createUser() {
-    if (!this.newUsername || !this.newEmail || !this.newRole) return;
+    if (!this.newUsername) {
+      alert('Please enter a username');
+      return;
+    }
+    if (!this.newEmail) {
+      alert('Please enter an email');
+      return;
+    }
+    if (!this.newRole) {
+      alert('Please select a role');
+      return;
+    }
     this.http.post(`${this.apiUrl}/user`, {
       userName: this.newUsername,
       email: this.newEmail,
-      role: this.newRole // Sending GUID
+      roleId: this.newRole // Changed from 'role' to 'roleId' to match backend
     }).subscribe({
       next: () => {
         alert('User Created!');
@@ -242,7 +274,7 @@ export class SecurityComponent implements OnInit {
       },
       error: (err) => {
         console.error(err);
-        alert('Failed to create user: ' + (err?.error?.title || err.message));
+        alert('Failed to create user: ' + (err?.error?.message || err.message));
       }
     });
   }
@@ -252,6 +284,21 @@ export class SecurityComponent implements OnInit {
 
     this.http.post(`${this.apiUrl}/user/${user.id}/status`, { isActive: !user.isActive }).subscribe(() => {
       this.loadUsers();
+    });
+  }
+
+  deleteUser(user: any) {
+    if (!confirm(`Are you sure you want to permanently delete user "${user.userName}"? This action cannot be undone.`)) return;
+
+    this.http.delete(`${this.apiUrl}/user/${user.id}`).subscribe({
+      next: () => {
+        alert('User deleted successfully.');
+        this.loadUsers();
+      },
+      error: (err) => {
+        console.error(err);
+        alert('Failed to delete user: ' + (err?.error?.message || err.message));
+      }
     });
   }
 }

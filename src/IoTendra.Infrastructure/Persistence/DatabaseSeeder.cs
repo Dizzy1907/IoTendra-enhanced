@@ -70,20 +70,13 @@ namespace IoTendra.Infrastructure.Persistence
                 await context.SaveChangesAsync(); // Save to get Id
             }
 
-            // 2. Ensure System Roles Exist
-            var systemAdminRole = await context.Roles.FirstOrDefaultAsync(r => r.Name == "SystemAdmin");
+            // 2. Ensure System Admin Role Exists (look for role created by InitializeSystemRolesAsync)
+            var systemAdminRole = await context.Roles.FirstOrDefaultAsync(r => r.Type == RoleType.SystemAdmin);
             if (systemAdminRole == null)
             {
-                systemAdminRole = new Role("SystemAdmin", RoleType.SystemAdmin, "admin", "Full system access", true);
+                // If InitializeSystemRolesAsync hasn't run yet, create it here
+                systemAdminRole = new Role("System Admin", RoleType.SystemAdmin, "admin", "Full system access", true);
                 context.Roles.Add(systemAdminRole);
-                
-                // Create other default roles
-                context.Roles.Add(new Role("TenantAdmin", RoleType.TenantAdmin, "manager", "Tenant administration", true));
-                context.Roles.Add(new Role("Manager", RoleType.Manager, "manager", "Limited management", true));
-                context.Roles.Add(new Role("Operator", RoleType.Operator, "operator", "Device control", true));
-                context.Roles.Add(new Role("Viewer", RoleType.Viewer, "viewer", "View only", true));
-                context.Roles.Add(new Role("Child", RoleType.Child, "child", "Child-safe access", true));
-                
                 await context.SaveChangesAsync();
             }
 

@@ -22,64 +22,64 @@ import { AuthService, LoginRequest, User } from './services/auth.service';
         
         <!-- TABS -->
         <div class="tabs">
-            <button [class.active]="mode === 'login'" (click)="switchMode('login')">Giriş Yap</button>
-            <button [class.active]="mode === 'activate'" (click)="switchMode('activate')">Hesabı Etkinleştir</button>
+            <button [class.active]="mode === 'login'" (click)="switchMode('login')">Sign In</button>
+            <button [class.active]="mode === 'activate'" (click)="switchMode('activate')">Activate Account</button>
         </div>
 
-        <h2 *ngIf="mode === 'login'">Hoş Geldiniz</h2>
-        <h2 *ngIf="mode === 'activate'">Hesap Aktivasyonu</h2>
-        <h2 *ngIf="mode === 'setPassword'">Şifre Belirle</h2>
+        <h2 *ngIf="mode === 'login'">Welcome Back</h2>
+        <h2 *ngIf="mode === 'activate'">Account Activation</h2>
+        <h2 *ngIf="mode === 'setPassword'">Set Password</h2>
 
         <div *ngIf="mode === 'login'" class="hint-box">
            <span class="icon">ℹ️</span>
-           <p>Lütfen e-posta adresiniz ve şifreniz ile giriş yapın.</p>
-           <p><strong>Test Girişi:</strong> admin&#64;iotendra.com / 123456</p>
+           <p>Please sign in with your email and password.</p>
+           <p><strong>Test Login:</strong> admin&#64;iotendra.com / 123456</p>
         </div>
 
         <div *ngIf="mode === 'activate'" class="hint-box">
            <span class="icon">✨</span>
-           <p>Yöneticinizden aldığınız <strong>Aktivasyon Kodu</strong> ile hesabınızı etkinleştirin ve şifrenizi belirleyin.</p>
+           <p>Use your <strong>Activation Code</strong> from the admin to activate your account and set your password.</p>
         </div>
 
         <form [formGroup]="form" (ngSubmit)="onSubmit()">
 
-          <!-- Common Username Field -->
-          <div class="form-group">
-            <label for="usernameInput">{{ mode === 'activate' ? 'Kullanıcı Adı' : 'E-posta veya Kullanıcı Adı' }}</label>
-            <input id="usernameInput" type="text" formControlName="userName" [placeholder]="mode === 'activate' ? 'Yönetici tarafından verilen kullanıcı adı' : 'user@domain.com'" />
+          <!-- Login: Email/Username field -->
+          <div class="form-group" *ngIf="mode === 'login'">
+            <label for="usernameInput">Email or Username</label>
+            <input id="usernameInput" type="text" formControlName="userName" placeholder="user@domain.com" />
           </div>
 
-          <!-- Activate Step 1: Email -->
+          <!-- Activate Step 1: Email Only -->
           <div class="form-group" *ngIf="mode === 'activate' && activationStep === 'request-code'">
-            <label for="emailInput">E-posta Adresi</label>
-            <input id="emailInput" type="email" formControlName="email" placeholder="Kayıtlı e-posta adresiniz" />
+            <label for="emailInput">Email Address</label>
+            <input id="emailInput" type="email" formControlName="email" placeholder="Your registered email address" />
           </div>
 
           <!-- Login Specific -->
           <div class="form-group" *ngIf="mode === 'login'">
-            <label for="password">Şifre</label>
+            <label for="password">Password</label>
             <input id="password" type="password" formControlName="password" />
           </div>
 
           <!-- Activate Step 2: Code & Password -->
           <div class="form-group" *ngIf="mode === 'activate' && activationStep === 'verify-code'">
-            <label for="token">Aktivasyon Kodu</label>
-            <input id="token" type="text" formControlName="token" placeholder="Örn: 123456" />
+            <label for="token">Activation Code</label>
+            <input id="token" type="text" formControlName="token" placeholder="e.g. 123456" />
           </div>
 
           <div class="form-group" *ngIf="(mode === 'activate' && activationStep === 'verify-code') || mode === 'setPassword'">
-             <label for="newPassword">Yeni Şifre</label>
-             <input id="newPassword" type="password" formControlName="password" placeholder="Güçlü bir şifre belirleyin" />
+             <label for="newPassword">New Password</label>
+             <input id="newPassword" type="password" formControlName="password" placeholder="Choose a strong password" />
           </div>
 
           <div class="form-group" *ngIf="(mode === 'activate' && activationStep === 'verify-code') || mode === 'setPassword'">
-             <label for="confirmPass">Şifre Tekrar</label>
+             <label for="confirmPass">Confirm Password</label>
              <input id="confirmPass" type="password" formControlName="confirmPassword" />
           </div>
 
           <button type="submit" [disabled]="form.invalid || loading">
             <span *ngIf="loading" class="spinner"></span>
-            {{ mode === 'login' ? 'Giriş Yap' : (mode === 'activate' ? (activationStep === 'request-code' ? 'Aktivasyon Kodu Gönder' : 'Hesabı Etkinleştir') : 'Şifreyi Kaydet') }}
+            {{ mode === 'login' ? 'Sign In' : (mode === 'activate' ? (activationStep === 'request-code' ? 'Send Activation Code' : 'Activate Account') : 'Save Password') }}
           </button>
         </form>
 
@@ -139,20 +139,19 @@ import { AuthService, LoginRequest, User } from './services/auth.service';
 })
 export class AuthComponent {
   mode: 'login' | 'activate' | 'setPassword' = 'login';
-  activationStep: 'request-code' | 'verify-code' = 'request-code'; // New state
+  activationStep: 'request-code' | 'verify-code' = 'request-code';
 
   form: FormGroup;
   loading = false;
   message = '';
   isError = false;
 
-  tempUsernameForSetPass = '';
-  tempEmailForActivation = ''; // Store email for step 2
+  tempEmailForActivation = '';
 
   constructor(private fb: FormBuilder, private authService: AuthService, private router: Router) {
     this.form = this.fb.group({
-      userName: ['', Validators.required],
-      email: [''], // Added Email field
+      userName: [''],
+      email: [''],
       password: [''],
       token: [''],
       confirmPassword: ['']
@@ -163,30 +162,11 @@ export class AuthComponent {
     this.mode = mode;
     this.message = '';
     this.isError = false;
-    this.activationStep = 'request-code'; // Reset step
+    this.activationStep = 'request-code';
     this.form.reset();
   }
 
   onSubmit(): void {
-    if (this.form.invalid) {
-      // If email is missing in activate mode step 1, show error
-      if (this.mode === 'activate' && this.activationStep === 'request-code' && !this.form.value.email) {
-        this.handleError({ error: { message: 'Lütfen kullanıcı adı ve e-posta giriniz.' } });
-        return;
-      }
-      // For other cases where form is invalid (e.g., missing username in login, or passwords don't match in step 2)
-      // The form.invalid check at the top is sufficient, but we can add more specific messages if needed.
-      if (this.mode === 'activate' && this.activationStep === 'verify-code' && (!this.form.value.password || !this.form.value.confirmPassword || !this.form.value.token)) {
-        this.handleError({ error: { message: 'Lütfen tüm alanları doldurun.' } });
-        return;
-      }
-      if (this.mode === 'login' && (!this.form.value.userName || !this.form.value.password)) {
-        this.handleError({ error: { message: 'Lütfen kullanıcı adı ve şifre giriniz.' } });
-        return;
-      }
-      return; // Prevent submission if form is invalid and not handled by specific checks above
-    }
-
     this.loading = true;
     this.message = '';
     this.isError = false;
@@ -195,39 +175,44 @@ export class AuthComponent {
 
     if (this.mode === 'activate') {
       if (this.activationStep === 'request-code') {
-        // STEP 1: Request Code
-        if (!email) { this.loading = false; return; }
+        // STEP 1: Request Code - Only email needed
+        if (!email) {
+          this.handleError({ error: { message: 'Please enter your email address.' } });
+          return;
+        }
 
-        this.authService.initiateActivation({ username: userName, email: email }).subscribe({
+        this.authService.initiateActivation({ username: '', email: email }).subscribe({
           next: (res) => {
             this.loading = false;
-            this.message = 'Aktivasyon kodu e-posta adresinize gönderildi. (Konsolu Kontrol Edin)';
-            this.activationStep = 'verify-code'; // Move to step 2
+            this.message = 'Activation code sent to your email. Check your inbox!';
+            this.activationStep = 'verify-code';
             this.tempEmailForActivation = email;
-            // Keep username filled
           },
           error: (err) => this.handleError(err)
         });
       }
       else {
         // STEP 2: Verify Code & Set Password
+        if (!password || !confirmPassword || !token) {
+          this.handleError({ error: { message: 'Please fill in all fields.' } });
+          return;
+        }
         if (password !== confirmPassword) {
-          this.handleError({ error: { message: 'Şifreler eşleşmiyor.' } });
+          this.handleError({ error: { message: 'Passwords do not match.' } });
           return;
         }
 
         this.authService.completeActivation({
-          username: userName,
+          username: '',
           email: this.tempEmailForActivation,
           code: token,
           newPassword: password
         }).subscribe({
           next: (res) => {
             this.loading = false;
-            this.message = 'Hesap başarıyla etkinleştirildi! Giriş yapabilirsiniz.';
+            this.message = 'Account activated successfully! You can now sign in.';
             setTimeout(() => {
               this.switchMode('login');
-              this.form.patchValue({ userName: userName });
             }, 2000);
           },
           error: (err) => this.handleError(err)
@@ -235,13 +220,17 @@ export class AuthComponent {
       }
     }
     else if (this.mode === 'login') {
+      if (!userName || !password) {
+        this.handleError({ error: { message: 'Please enter email and password.' } });
+        return;
+      }
+
       const payload: LoginRequest = { username: userName, password: password || '' };
       this.authService.login(payload).subscribe({
         next: (res: any) => {
           this.loading = false;
-          this.message = 'Giriş başarılı. Yönlendiriliyorsunuz...';
+          this.message = 'Login successful. Redirecting...';
 
-          // Get user role and capitalize first letter for URL
           const user = this.authService.currentUser;
           const role = user?.role || 'User';
           const formattedRole = role.charAt(0).toUpperCase() + role.slice(1).toLowerCase();
@@ -256,7 +245,7 @@ export class AuthComponent {
   handleError(err: any) {
     this.loading = false;
     this.isError = true;
-    this.message = err?.error?.message ?? 'Bir hata oluştu.';
+    this.message = err?.error?.message ?? 'An error occurred.';
     console.error(err);
   }
 }

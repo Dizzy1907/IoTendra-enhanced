@@ -291,7 +291,7 @@ namespace IoTendra.Api.Controllers
             {
                 Console.WriteLine($"[COMPLETE_ACTIVATION] Request for Username: {request.Username}, Email: {request.Email}, Code: {request.Code}");
                 
-                var user = await _context.Users.FirstOrDefaultAsync(u => u.UserName == request.Username && u.Email == request.Email);
+                var user = await _context.Users.FirstOrDefaultAsync(u => u.Email == request.Email);
                 
                 if (user == null)
                 {

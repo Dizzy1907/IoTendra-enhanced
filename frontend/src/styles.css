@@ -1,6 +1,5 @@
-html,
 body {
-  height: 100%;
+  min-height: 100vh;
 }
 
 @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;700&display=swap');
@@ -55,6 +54,7 @@ body {
   margin: 0;
   font-family: 'Outfit', system-ui, -apple-system, sans-serif;
   background: var(--bg);
+  background-attachment: fixed;
   color: var(--txt);
   transition: background 0.3s ease, color 0.3s ease;
 }

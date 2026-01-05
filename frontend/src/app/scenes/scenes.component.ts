@@ -456,10 +456,11 @@ export class ScenesComponent implements OnInit {
          this.scenes = s.map(scene => ({
             id: scene.id,
             name: scene.name,
-            gradient: scene.color === '#f6ad55' ? 'linear-gradient(135deg, #f6ad55 0%, #ed8936 100%)' :
-               scene.color === '#9f7aea' ? 'linear-gradient(135deg, #9f7aea 0%, #805ad5 100%)' :
-                  'linear-gradient(135deg, #63b3ed 0%, #4299e1 100%)',
-            glow: scene.color
+            gradient: scene.color === '#f6ad55' ? 'linear-gradient(135deg, #dd6b20 0%, #c05621 100%)' :
+               scene.color === '#9f7aea' ? 'linear-gradient(135deg, #805ad5 0%, #6b46c1 100%)' :
+                  'linear-gradient(135deg, #3182ce 0%, #2b6cb0 100%)',
+            glow: scene.color === '#f6ad55' ? '#dd6b20' :
+               scene.color === '#9f7aea' ? '#805ad5' : '#3182ce'
          }));
       });
 

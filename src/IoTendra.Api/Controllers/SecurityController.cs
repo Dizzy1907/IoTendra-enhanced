@@ -10,10 +10,12 @@ namespace IoTendra.Api.Controllers
     public class SecurityController : ControllerBase
     {
         private readonly IApplicationDbContext _context;
+        private readonly IEmailService _emailService;
 
-        public SecurityController(IApplicationDbContext context)
+        public SecurityController(IApplicationDbContext context, IEmailService emailService)
         {
             _context = context;
+            _emailService = emailService;
         }
 
         [HttpGet("emails")]
@@ -99,15 +101,31 @@ namespace IoTendra.Api.Controllers
 
                 Console.WriteLine($"[CREATE_USER] Creating user with Tenant: {tenant.Id}, Role: {role.Id}");
                 
+                // Generate activation code
+                var activationCode = new Random().Next(100000, 999999).ToString();
+                
                 // Create new user
                 var newUser = new User(request.UserName, request.Email, tenant.Id, role.Id);
+                newUser.SetActivationCode(activationCode, DateTime.UtcNow.AddHours(24));
                 _context.Users.Add(newUser);
                 await _context.SaveChangesAsync(HttpContext.RequestAborted);
 
                 Console.WriteLine($"[CREATE_USER] User created successfully: {newUser.Id}");
                 
+                // Send activation email
+                try
+                {
+                    await _emailService.SendActivationCodeAsync(request.Email, request.UserName, activationCode);
+                    Console.WriteLine($"[CREATE_USER] Activation email sent to: {request.Email}");
+                }
+                catch (Exception emailEx)
+                {
+                    Console.WriteLine($"[CREATE_USER] Email sending failed: {emailEx.Message}");
+                    // Don't fail the user creation if email fails - user is already created
+                }
+                
                 return Ok(new { 
-                    message = "User created successfully.",
+                    message = "User created successfully. Activation email has been sent.",
                     user = new {
                         id = newUser.Id,
                         userName = newUser.UserName,
@@ -134,8 +152,9 @@ namespace IoTendra.Api.Controllers
                     userName = u.UserName,
                     email = u.Email,
                     role = u.UserRole!.Name,
-                    state = u.State.ToString(),
-                    createdAt = DateTime.UtcNow // Mock creation date
+                    isActive = u.State == UserState.Active,
+                    lastLoginAt = u.LastLoginAt,
+                    state = u.State.ToString()
                 })
                 .ToListAsync();
 
@@ -168,6 +187,40 @@ namespace IoTendra.Api.Controllers
             };
 
             return Ok(logs);
+        }
+
+        [HttpDelete("user/{id}")]
+        public async Task<IActionResult> DeleteUser(Guid id)
+        {
+            try
+            {
+                var user = await _context.Users
+                    .Include(u => u.UserRole)
+                    .FirstOrDefaultAsync(u => u.Id == id);
+
+                if (user == null)
+                {
+                    return NotFound(new { message = "User not found." });
+                }
+
+                // Prevent deleting admin users
+                if (user.UserRole?.Name?.Contains("Admin") == true)
+                {
+                    return BadRequest(new { message = "Cannot delete admin users." });
+                }
+
+                _context.Users.Remove(user);
+                await _context.SaveChangesAsync(HttpContext.RequestAborted);
+
+                Console.WriteLine($"[DELETE_USER] User deleted: {user.UserName} ({user.Email})");
+                
+                return Ok(new { message = "User deleted successfully." });
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[DELETE_USER] Error: {ex.Message}");
+                return StatusCode(500, new { message = "Failed to delete user.", error = ex.Message });
+            }
         }
 
         public class AddSecurityEmailRequest
