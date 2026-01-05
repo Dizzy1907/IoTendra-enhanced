@@ -7,6 +7,7 @@ import { AuthService } from '../services/auth.service';
 
 import { RoleManagementComponent } from '../role-management/role-management.component';
 import { RoleService } from '../services/role.service';
+import { DashboardApiService } from '../services/dashboard-api.service';
 
 @Component({
   selector: 'app-security',
@@ -14,9 +15,7 @@ import { RoleService } from '../services/role.service';
   imports: [CommonModule, FormsModule, RoleManagementComponent],
   template: `
     <div class="cyber-shell" [attr.data-theme]="themeService.theme$ | async">
-      <!-- SHARED NAVBAR -->
       <!-- SHARED NAVBAR REMOVED -->
-
       <div class="page-content">
         <header class="page-header">
           <h1>Security Dashboard</h1>
@@ -78,6 +77,12 @@ import { RoleService } from '../services/role.service';
                       <option value="" disabled>-- Select Role --</option>
                       <option *ngFor="let r of availableRoles" [value]="r.id">{{ r.name }}</option>
                   </select>
+                  
+                  <div *ngIf="isChildRole" class="room-multiselect" title="Hold Ctrl to select multiple">
+                    <select multiple [(ngModel)]="newAllowedRooms">
+                      <option *ngFor="let room of rooms" [value]="room.id">{{ room.name }}</option>
+                    </select>
+                  </div>
                   <button class="create-btn" (click)="createUser()">Create User</button>
                 </div>
               </div>
@@ -96,22 +101,18 @@ import { RoleService } from '../services/role.service';
                   </thead>
                   <tbody>
                     <tr *ngFor="let u of users">
-                      <td>{{ u.userName }}</td>
+                      <td class="high">{{ u.userName }}</td>
                       <td>{{ u.email }}</td>
                       <td>
-                        <span class="role-badge" [class.admin]="u.role === 'Admin'">{{ u.role }}</span>
+                        <span class="user-role-badge" [ngClass]="u.role.toLowerCase()">{{u.role}}</span>
+                        <button *ngIf="u.role === 'Child'" class="action-btn small" (click)="viewChildStats(u)" title="View Child Stats">📊</button>
                       </td>
                       <td>
-                        <span [style.color]="u.isActive ? '#4ade80' : '#f43f5e'">
-                            {{ u.isActive ? 'Active' : 'Disabled' }}
-                        </span>
+                         <span class="badge" [class.success]="u.isActive" [class.error]="!u.isActive">{{ u.state }}</span>
                       </td>
-                      <td>{{ u.lastLoginAt ? (u.lastLoginAt | date:'short') : 'Never' }}</td>
-                      <td class="actions-cell">
-
-                        <button *ngIf="!u.role?.includes('Admin')" class="delete-btn" (click)="deleteUser(u)">
-                            Delete
-                        </button>
+                      <td class="dim">{{ u.lastLoginAt | date:'short' }}</td>
+                      <td>
+                        <button class="delete-btn" (click)="deleteUser(u.id)">Delete</button>
                       </td>
                     </tr>
                   </tbody>
@@ -124,6 +125,56 @@ import { RoleService } from '../services/role.service';
                <app-role-management [embedded]="true"></app-role-management>
            </div>
         </section>
+        <!-- CHILD STATS MODAL -->
+        <div class="modal-backdrop" *ngIf="viewingChildStats">
+            <div class="modal-content" style="max-width: 500px;">
+                <div class="modal-header">
+                    <h2>📊 {{ viewingChildStats.user.userName }}'s Progress</h2>
+                    <button class="close-btn" (click)="closeStats()">×</button>
+                </div>
+                <!-- Stats Grid -->
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:15px; margin-bottom:20px;">
+                     <div style="background:#fef3c7; color:#d97706; padding:15px; border-radius:12px; text-align:center;">
+                        <div style="font-size:2rem;">🌟 {{ viewingChildStats.stats.stars }}</div>
+                        <div style="font-weight:bold;">Total Stars</div>
+                        <button (click)="giveStar()" style="margin-top:10px; background:#f59e0b; color:white; border:none; padding:5px 12px; border-radius:99px; cursor:pointer; font-weight:bold;">+ Give Star</button>
+                     </div>
+                     <div style="background:#e0e7ff; color:#4f46e5; padding:15px; border-radius:12px; text-align:center;">
+                        <div style="font-size:2rem;">📚 {{ viewingChildStats.stats.studyTime }}m</div>
+                        <div style="font-weight:bold;">Study Time</div>
+                     </div>
+                </div>
+                
+                <h3 style="margin-bottom:10px; color:var(--pri);">Missions & Approvals</h3>
+                <div style="background:rgba(0,0,0,0.03); border-radius:12px; padding:10px; max-height:200px; overflow-y:auto;">
+                   <div *ngFor="let t of viewingChildStats.stats.tasks" style="padding:10px; border-bottom:1px solid rgba(0,0,0,0.05); display:flex; align-items:center; justify-content:space-between; gap:10px;">
+                      <div style="display:flex; flex-direction:column;">
+                          <span [style.opacity]="t.status==='approved' ? 0.5 : 1" 
+                                [style.text-decoration]="t.status==='approved' ? 'line-through' : 'none'" 
+                                style="color:var(--txt); font-weight:500;">
+                                {{ t.text }} <small style="color:#94a3b8">({{t.duration}}m)</small>
+                          </span>
+                          <span style="font-size:0.8rem;" 
+                                [style.color]="t.status==='pending' ? '#d97706' : (t.status==='approved' ? '#10b981' : '#94a3b8')">
+                                {{ t.status | uppercase }}
+                          </span>
+                      </div>
+                      
+                      <!-- ACTIONS -->
+                      <div *ngIf="t.status === 'pending'" style="display:flex; gap:5px;">
+                          <button (click)="approveTask(t)" style="background:#10b981; color:white; border:none; border-radius:4px; padding:5px 10px; cursor:pointer;" title="Approve & Give Star">✅</button>
+                          <button (click)="rejectTask(t)" style="background:#ef4444; color:white; border:none; border-radius:4px; padding:5px 10px; cursor:pointer;" title="Reject">❌</button>
+                      </div>
+                      <div *ngIf="t.status === 'approved'" style="color:#10b981;">⭐️ Awarded</div>
+                   </div>
+                   <div *ngIf="!viewingChildStats.stats.tasks?.length" style="color:#94a3b8; text-align:center; padding:10px;">No missions recorded.</div>
+                </div>
+                
+                <div class="modal-footer" style="margin-top:20px; display:flex; justify-content:flex-end;">
+                    <button class="btn-cancel" (click)="closeStats()" style="padding:8px 20px; background:#f1f5f9; border:none; border-radius:8px; cursor:pointer;">Close</button>
+                </div>
+            </div>
+        </div>
       </div>
     </div>
   `,
@@ -183,8 +234,9 @@ import { RoleService } from '../services/role.service';
     .high { color: var(--pri); font-weight: bold; }
     .details { font-family: monospace; font-size: 0.9rem; color: var(--mut); }
     
-    .actions { display: flex; gap: 10px; }
+    .actions { display: flex; gap: 10px; align-items: flex-start; flex-wrap: wrap; }
     input, select { padding: 8px; background: rgba(0,0,0,0.3); border: 1px solid var(--bord); color: var(--txt); border-radius: 4px; }
+    .room-multiselect select { height: 80px; min-width: 120px; vertical-align: middle; }
     .create-btn { background: var(--pri); color: #000; padding: 8px 16px; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; }
     
     .role-badge { font-size: 0.8rem; padding: 2px 6px; border: 1px solid var(--mut); border-radius: 4px; color: var(--mut); }
@@ -207,16 +259,20 @@ import { RoleService } from '../services/role.service';
     .refresh-btn:hover svg { transform: rotate(180deg); }
   `]
 })
+
+
 export class SecurityComponent implements OnInit {
   activeTab: 'logs' | 'users' = 'logs';
   logs: any[] = [];
   users: any[] = [];
   availableRoles: any[] = []; // Dynamic roles
+  rooms: any[] = []; // For room selection
 
   // Create User Form
   newUsername = '';
   newEmail = '';
   newRole = ''; // Stores Role ID (Guid)
+  newAllowedRooms: string[] = []; // Selected room IDs
 
   private apiUrl = 'http://localhost:5083/api/Security';
 
@@ -224,60 +280,164 @@ export class SecurityComponent implements OnInit {
     private http: HttpClient,
     public themeService: ThemeService,
     public authService: AuthService,
-    private roleService: RoleService
+    private roleService: RoleService,
+    private dashboardApi: DashboardApiService
   ) { }
 
   ngOnInit() {
     this.loadLogs();
     this.loadUsers();
     this.loadRoles();
+    this.loadRooms();
   }
 
-  loadRoles() {
-    this.roleService.getRoles().subscribe(roles => {
-      this.availableRoles = roles;
-      if (roles.length > 0) this.newRole = roles[0].id; // Default select ID
+  loadRooms() {
+    this.dashboardApi.getRoomStatuses().subscribe(rooms => {
+      this.rooms = rooms;
     });
   }
 
+  get isChildRole(): boolean {
+    const role = this.availableRoles.find(r => r.id === this.newRole);
+    return role?.name === 'Child'; // Ensure backend role name matches exactly
+  }
+
+  // ... existing methods ...
+
   loadLogs() {
-    this.http.get<any[]>(`${this.apiUrl}/logs`).subscribe(data => this.logs = data);
+    this.http.get<any[]>(`${this.apiUrl}/logs`).subscribe({
+      next: (data) => this.logs = data,
+      error: (err) => console.error('Failed to load logs', err)
+    });
   }
 
   loadUsers() {
-    this.http.get<any[]>(`${this.apiUrl}/users`).subscribe(data => this.users = data);
+    this.http.get<any[]>(`${this.apiUrl}/users`).subscribe({
+      next: (data) => this.users = data,
+      error: (err) => console.error('Failed to load users', err)
+    });
+  }
+
+  loadRoles() {
+    this.http.get<any[]>(`${this.apiUrl}/roles`).subscribe({
+      next: (data) => {
+        this.availableRoles = data;
+        // Default to first role if none selected
+        if (this.availableRoles.length > 0 && !this.newRole) {
+          this.newRole = this.availableRoles[0].id;
+        }
+      },
+      error: (err) => console.error('Failed to load roles', err)
+    });
+  }
+
+  // Child Stats Viewing
+  viewingChildStats: any = null;
+
+  viewChildStats(user: any) {
+    if (!user.preferences) {
+      alert('No stats available for this child yet.');
+      return;
+    }
+    try {
+      const prefs = JSON.parse(user.preferences);
+      this.viewingChildStats = {
+        user: user,
+        stats: prefs.childStats || { stars: 0, studyTime: 0, tasks: [] }
+      };
+    } catch (e) {
+      console.error('Error parsing child stats', e);
+    }
+  }
+
+  closeStats() {
+    this.viewingChildStats = null;
+  }
+
+  giveStar() {
+    if (!this.viewingChildStats) return;
+    this.viewingChildStats.stats.stars = (this.viewingChildStats.stats.stars || 0) + 1;
+
+    // Save back to backend
+    let prefs: any = {};
+    try {
+      prefs = JSON.parse(this.viewingChildStats.user.preferences || '{}');
+    } catch { }
+
+    prefs.childStats = this.viewingChildStats.stats;
+    this.viewingChildStats.user.preferences = JSON.stringify(prefs); // update local model
+
+    this.http.put(`http://localhost:5083/api/Security/user/${this.viewingChildStats.user.id}/preferences`, {
+      preferences: JSON.stringify(prefs)
+    }).subscribe({
+      next: () => alert('Star given! 🌟'),
+      error: (err) => console.error('Failed to give star', err)
+    });
+  }
+
+  saveStats() {
+    let prefs: any = {};
+    try { prefs = JSON.parse(this.viewingChildStats.user.preferences || '{}'); } catch { }
+    prefs.childStats = this.viewingChildStats.stats;
+    this.viewingChildStats.user.preferences = JSON.stringify(prefs);
+
+    this.http.put(`http://localhost:5083/api/Security/user/${this.viewingChildStats.user.id}/preferences`, {
+      preferences: JSON.stringify(prefs)
+    }).subscribe({
+      next: () => console.log('Stats updated'),
+      error: (err) => console.error('Failed to save stats', err)
+    });
+  }
+
+  approveTask(task: any) {
+    if (task.status === 'approved') return;
+    task.status = 'approved';
+    this.viewingChildStats.stats.stars = (this.viewingChildStats.stats.stars || 0) + 1;
+    this.saveStats();
+  }
+
+  rejectTask(task: any) {
+    if (confirm('Reject this task? Status will be reset to TODO.')) {
+      task.status = 'todo';
+      this.saveStats();
+    }
+  }
+
+  formatTime(min: number) {
+    return min + 'm';
   }
 
   createUser() {
-    if (!this.newUsername) {
-      alert('Please enter a username');
-      return;
-    }
-    if (!this.newEmail) {
-      alert('Please enter an email');
-      return;
-    }
-    if (!this.newRole) {
-      alert('Please select a role');
-      return;
-    }
-    this.http.post(`${this.apiUrl}/user`, {
+    if (!this.newUsername || !this.newEmail || !this.newRole) return;
+
+    const payload: any = {
       userName: this.newUsername,
       email: this.newEmail,
-      roleId: this.newRole // Changed from 'role' to 'roleId' to match backend
-    }).subscribe({
+      roleId: this.newRole
+    };
+
+    if (this.isChildRole) {
+      const prefs = {
+        allowedRoomIds: this.newAllowedRooms,
+        theme: 'child'
+      };
+      payload.preferences = JSON.stringify(prefs);
+    }
+
+    this.http.post(`${this.apiUrl}/user`, payload).subscribe({
       next: () => {
-        alert('User Created!');
-        this.loadUsers();
+        // Reset form
         this.newUsername = '';
         this.newEmail = '';
+        this.newRole = this.availableRoles.length > 0 ? this.availableRoles[0].id : '';
+        this.newAllowedRooms = [];
+        this.loadUsers();
       },
-      error: (err) => {
-        console.error(err);
-        alert('Failed to create user: ' + (err?.error?.message || err.message));
-      }
+      error: (err) => console.error('Failed to create user', err)
     });
   }
+
+
 
   toggleStatus(user: any) {
     if (!confirm(`Are you sure you want to ${user.isActive ? 'disable' : 'enable'} ${user.userName}?`)) return;

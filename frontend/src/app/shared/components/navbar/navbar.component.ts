@@ -1,4 +1,4 @@
-import { Component, Input, EventEmitter, Output } from '@angular/core';
+import { Component, Input, EventEmitter, Output, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterLink, RouterLinkActive, Router } from '@angular/router';
 import { AuthService, User } from '../../../services/auth.service';
@@ -27,7 +27,7 @@ import { ThemeService } from '../../../services/theme.service';
       </div>
       <div class="nav-right">
          <div class="user-avatars" [routerLink]="['/' + userRole + '/profile']" style="cursor:pointer">
-            <img [src]="resolveUrl(currentUser?.profilePictureUrl)" (error)="handleImageError($event)" class="avatar">
+            <img [src]="profilePicUrl" (error)="handleImageError($event)" class="avatar">
          </div>
          <button class="nav-icon-btn small logout" title="Logout" (click)="logout()">
             <svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
@@ -44,135 +44,160 @@ import { ThemeService } from '../../../services/theme.service';
     </nav>
   `,
   styles: [`
-    /* STICKY NAVBAR - Fixed at top */
+    /* --- NEW ELEGANT NAVBAR --- */
     .cyber-nav {
       position: fixed;
-      top: 0;
-      left: 0;
-      right: 0;
+      top: 20px; /* Floating from top */
+      left: 50%;
+      transform: translateX(-50%);
+      width: 95%;
+      max-width: 1400px;
       z-index: 1000;
       display: flex;
       justify-content: space-between;
       align-items: center;
-      padding: 20px 40px;
-      background: rgba(10, 14, 23, 0.95);
-      backdrop-filter: blur(20px);
-      border-bottom: 1px solid rgba(59, 130, 246, 0.1);
-      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+      padding: 12px 30px;
+      border-radius: 24px;
+      /* Glassmorphism Base */
+      background: rgba(15, 23, 42, 0.6);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15);
       transition: all 0.3s ease;
     }
-    
-    .nav-left { display: flex; align-items: center; gap: 20px; }
+
+    /* Child Theme Override - Light & Playful */
+    :host-context(.child-theme) .cyber-nav {
+      background: rgba(255, 255, 255, 0.7);
+      border: 1px solid rgba(255, 255, 255, 0.6);
+      box-shadow: 0 10px 30px rgba(100, 116, 139, 0.1);
+    }
+    :host-context(.child-theme[data-theme='dark']) .cyber-nav {
+      background: rgba(30, 41, 59, 0.6);
+      border: 1px solid rgba(255, 255, 255, 0.05);
+    }
+
+    /* NAV LINKS ROW - The "Pill" Container */
     .nav-links-row { 
       display: flex; 
       align-items: center; 
-      gap: 20px; 
-      background: rgba(0,0,0,0.2); 
-      padding: 10px 20px; 
+      gap: 10px; 
+      background: rgba(255, 255, 255, 0.12); /* More visible container */
+      padding: 6px; 
       border-radius: 99px; 
-      border: 1px solid var(--bord); 
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      box-shadow: inset 0 2px 4px rgba(0,0,0,0.1); /* Inset depth */
     }
+    :host-context(.child-theme) .nav-links-row {
+      background: #ffffff;
+      border: 1px solid rgba(0,0,0,0.15);
+      box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+    }
+    :host-context(.child-theme[data-theme='dark']) .nav-links-row {
+      background: rgba(0,0,0,0.4);
+      border: 1px solid rgba(255,255,255,0.1);
+    }
+
+    /* LINKS - Standard & Dark Mode Defaults */
+    .nav-link { 
+      color: #ffffff; /* Pure White for max contrast on dark */
+      text-decoration: none; 
+      font-weight: 700; /* Bolder */
+      font-size: 0.95rem;
+      padding: 10px 24px;
+      border-radius: 99px;
+      transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+      position: relative;
+      letter-spacing: 0.5px;
+      opacity: 0.9;
+    }
+    
+    /* Child Theme Light Mode Text */
+    :host-context(.child-theme) .nav-link {
+       color: #334155; /* Dark Slate for Light Mode - High Contrast */
+       opacity: 1;
+    }
+    /* Child Theme Dark Mode Text */
+    :host-context(.child-theme[data-theme='dark']) .nav-link {
+       color: #e2e8f0; /* Light Grey for Dark Mode */
+    }
+
+    /* ACTIVE STATE - High Visibility */
+    .nav-link.active { 
+      color: #fff; 
+      background: var(--pri); 
+      box-shadow: 0 4px 12px rgba(59, 130, 246, 0.5);
+      opacity: 1;
+      transform: translateY(-1px);
+    }
+    
+    /* Child Theme Active */
+    :host-context(.child-theme) .nav-link.active {
+       background: linear-gradient(135deg, #FF3CAC, #784BA0);
+       box-shadow: 0 4px 15px rgba(255, 60, 172, 0.5);
+       color: #fff;
+    }
+
+    /* HOVER STATES - Distinct Buttons */
+    .nav-link:hover:not(.active) { 
+      color: #fff; 
+      background: rgba(255,255,255,0.2); /* Clearer hover bg */
+      opacity: 1;
+    }
+    :host-context(.child-theme) .nav-link:hover:not(.active) { 
+      color: #0f172a; 
+      background: rgba(0,0,0,0.08); /* Darker hover for light mode */
+    }
+    :host-context(.child-theme[data-theme='dark']) .nav-link:hover:not(.active) {
+       background: rgba(255,255,255,0.15);
+       color: #fff;
+    }
+
+    /* No underline */
+    .nav-link::after { display: none; }
+
+
+    /* ICONS & BUTTONS */
+    .nav-left, .nav-right { display: flex; align-items: center; gap: 20px; }
     
     .nav-icon-btn { 
-      background: none; 
-      border: none; 
-      color: var(--pri); 
+      background: rgba(255,255,255,0.1); 
+      width: 40px; height: 40px;
+      border-radius: 12px;
+      border: 1px solid rgba(255,255,255,0.1); 
+      color: #fff; 
       cursor: pointer; 
-      display: grid; 
-      place-items: center;
+      display: grid; place-items: center;
       transition: all 0.2s;
     }
-    .nav-icon-btn:hover {
-      color: #fff;
-      transform: scale(1.1);
-    }
-    .nav-icon-btn svg { width: 24px; height: 24px; stroke: currentColor; fill: none; stroke-width: 2; }
-    .nav-icon-btn.small svg { width: 20px; height: 20px; }
+    .nav-icon-btn:hover { background: rgba(255,255,255,0.25); color: #fff; transform: translateY(-2px); border-color: rgba(255,255,255,0.3); box-shadow: 0 0 15px rgba(255,255,255,0.1); }
     
-    .nav-link { 
-      color: var(--mut); 
-      text-decoration: none; 
-      font-weight: 500; 
-      cursor: pointer; 
-      transition: .2s; 
-      position: relative; 
-      white-space: nowrap; 
-    }
-    .nav-link:hover, .nav-link.active { color: #fff; }
-    .nav-link.active::after { 
-      content: ''; 
-      position: absolute; 
-      bottom: -6px; 
-      left: 0; 
-      right: 0; 
-      height: 2px; 
-      background: var(--pri); 
-      box-shadow: 0 0 10px var(--pri); 
-    }
+    :host-context(.child-theme) .nav-icon-btn { background: rgba(255,255,255,0.8); color: #334155; border: 2px solid #fbcfe8; }
+    :host-context(.child-theme) .nav-icon-btn:hover { background: #fff; color: #db2777; border-color: #db2777; }
 
-    .nav-right { display: flex; align-items: center; gap: 20px; }
-    .user-avatars { display: flex; }
-    .avatar { 
-      width: 36px; 
-      height: 36px; 
-      border-radius: 50%; 
-      border: 2px solid var(--bg);
-      object-fit: cover;
-      transition: all 0.2s;
-    }
-    .user-avatars:hover .avatar {
-      transform: scale(1.1);
-      border-color: var(--pri);
-    }
+    .nav-icon-btn svg { width: 22px; height: 22px; stroke-width: 2.5; stroke: currentColor; fill:none; }
 
-    /* Logout button styling */
-    .logout {
-      color: #ef4444;
-    }
-    .logout:hover {
-      color: #dc2626;
-    }
-
-    /* High Visibility Theme Toggle */
     .theme-switch {
-      width: 44px;
-      height: 44px;
-      background: var(--bg-card);
-      border: 2px solid var(--bord);
-      border-radius: 50%;
-      color: var(--pri);
-      transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
-      display: grid;
-      place-items: center;
-      position: relative;
-      overflow: hidden;
+      /* Inherit standard btn styles for visibility */
     }
-    .theme-switch::before {
-      content: '';
-      position: absolute;
-      inset: 0;
-      background: var(--pri);
-      opacity: 0;
-      transition: opacity .3s;
+
+    /* AVATAR */
+    .user-avatars { display: flex; align-items: center; padding: 4px; border-radius: 50%; border: 2px solid transparent; transition: .3s; }
+    .user-avatars:hover { border-color: var(--pri); }
+    .avatar { 
+      width: 42px; height: 42px; 
+      border-radius: 50%; 
+      object-fit: cover;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.2);
     }
-    .theme-switch:hover {
-      transform: scale(1.1);
-      box-shadow: 0 0 25px var(--pri);
-      border-color: var(--pri);
-    }
-    .theme-switch:hover svg {
-      animation: sun-spin 4s linear infinite;
-    }
-    @keyframes sun-spin {
-      from { transform: rotate(0deg); }
-      to { transform: rotate(180deg); }
-    }
-    .theme-switch svg { width: 24px; height: 24px; stroke-width: 2; position: relative; z-index: 2; }
-  `]
+    
+    /* Hide scrollbar if needed */
+    ::-webkit-scrollbar { display:none; }  `]
 })
-export class NavbarComponent {
+export class NavbarComponent implements OnInit {
   @Input() activeLink: string = '';
+  profilePicUrl: string = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0iI2RiZTdlNyI+PHBhdGggZD0iTTEyIDJDNi40OCAyIDIgNi40OCAyIDEyczQuNDggMTAgMTAgMTAgMTAtNC40OCAxMC0xMFMxNy41MiAyIDEyIDJ6bTAgM2MzLjMxIDAgNiAyLjY5IDYgNnMtMi42OSA2LTYgNi02LTIuNjktNi02IDIuNjktNiA2LTZ6bTAgMTQuMmMtMi41IDAtNC43MS0xLjI4LTYtMy4yMi4wMy0xLjk5IDQtMy4wOCA2LTMuMDhzNS45NyAxLjA5IDYgMy4wOGMtMS4yOSAxLjk0LTMuNSAzLjIyLTYgMy4yMnoiLz48L3N2Zz4=';
 
   currentUser: User | null = null;
   readonly fallbackAvatar = 'data:image/svg+xml;charset=utf-8,%3Csvg xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22 viewBox%3D%220 0 24 24%22 fill%3D%22none%22 stroke%3D%22%2394a3b8%22 stroke-width%3D%222%22 stroke-linecap%3D%22round%22 stroke-linejoin%3D%22round%22%3E%3Cpath d%3D%22M20 21v-2a4 4 0 0 0-4-4H4a4 4 0 0 0-4 4v2%22%2F%3E%3Ccircle cx%3D%2212%22 cy%3D%227%22 r%3D%224%22%2F%3E%3C%2Fsvg%3E';
@@ -187,6 +212,25 @@ export class NavbarComponent {
     });
   }
 
+  ngOnInit(): void {
+    this.authService.currentUser$.subscribe(user => {
+      if (user?.profilePictureUrl) {
+        this.profilePicUrl = this.resolveUrl(user.profilePictureUrl);
+      } else {
+        this.profilePicUrl = this.fallbackAvatar;
+      }
+    });
+  }
+
+  resolveUrl(url: string): string {
+    if (!url) return '';
+    if (url.startsWith('http')) return url;
+
+    // Backend path - append timestamp to beat cache
+    const baseUrl = `http://localhost:5083${url}`;
+    return `${baseUrl}?v=${new Date().getTime()}`;
+  }
+
   get userRole(): string {
     const role = this.currentUser?.role || 'User';
     return role.charAt(0).toUpperCase() + role.slice(1).toLowerCase();
@@ -194,15 +238,6 @@ export class NavbarComponent {
 
   get isAdmin(): boolean {
     return this.currentUser?.role === 'Admin';
-  }
-
-  resolveUrl(url?: string): string {
-    if (!url) return this.fallbackAvatar;
-    if (url.startsWith('http')) return url;
-
-    // Ensure slash
-    const cleanUrl = url.startsWith('/') ? url : `/${url}`;
-    return `http://localhost:5083${cleanUrl}`;
   }
 
   handleImageError(event: any) {

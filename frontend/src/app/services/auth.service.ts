@@ -13,6 +13,7 @@ export interface User {
   profilePictureUrl?: string;
   phoneNumber?: string;
   preferences?: string; // JSON string
+  allowedRoomIds?: string[];
 }
 
 export interface RegisterRequest {
@@ -149,13 +150,47 @@ export class AuthService {
   }
 
   getPreferences(): Observable<any> {
-    const url = this.authRoot.replace('/auth', '/profile/preferences');
-    return this.http.get<any>(url);
+    // Return local state as observable if available, otherwise fetch user details
+    const user = this.currentUserSubject.value;
+    if (user?.preferences) {
+      try {
+        return new BehaviorSubject(JSON.parse(user.preferences));
+      } catch { }
+    }
+    // Fallback: If we needed to fetch fresh, we would call an endpoint. 
+    // For now, we rely on the user object being up to date.
+    return new BehaviorSubject({});
   }
 
   updatePreferences(settings: any): Observable<any> {
-    const url = this.authRoot.replace('/auth', '/profile/preferences');
-    return this.http.put(url, settings);
+    const userId = this.currentUserSubject.value?.id;
+    if (!userId) return new Observable(obs => obs.error('No user logged in'));
+
+    // Update local state immediately
+    const user = this.currentUserSubject.value;
+    if (user) {
+      user.preferences = JSON.stringify(settings);
+      localStorage.setItem(this.STORAGE_USER, JSON.stringify(user));
+      this.currentUserSubject.next(user);
+    }
+
+    return this.http.put(`${this.authRoot.replace('/auth', '/Security')}/user/${userId}/preferences`, {
+      preferences: JSON.stringify(settings)
+    });
+  }
+
+  updateUserPreferences(userId: string, prefs: any): Observable<any> {
+    return this.http.put(`${this.authRoot.replace('/auth', '/Security')}/user/${userId}/preferences`, {
+      preferences: JSON.stringify(prefs)
+    }).pipe(tap(() => {
+      // If updating self, sync local state
+      if (this.currentUserSubject.value?.id === userId) {
+        const user = this.currentUserSubject.value;
+        user.preferences = JSON.stringify(prefs);
+        localStorage.setItem(this.STORAGE_USER, JSON.stringify(user));
+        this.currentUserSubject.next(user);
+      }
+    }));
   }
 
   logout(): void {
@@ -179,17 +214,33 @@ export class AuthService {
 
   // ---- helpers ----
 
+  // helper logic continues
+
   private persistAuth(res: AuthResponse): void {
     // user alanlarını kaydet
     if (!res.id || !res.userName || !res.email) return;
+
+    let allowedRoomIds: string[] = [];
+    if (res.preferences) {
+      try {
+        const prefs = JSON.parse(res.preferences);
+        if (prefs.allowedRoomIds && Array.isArray(prefs.allowedRoomIds)) {
+          allowedRoomIds = prefs.allowedRoomIds;
+        }
+      } catch (e) {
+        console.error('Failed to parse user preferences', e);
+      }
+    }
 
     const user: User = {
       id: res.id,
       userName: res.userName,
       email: res.email,
       role: res.role || 'User',
-      profilePictureUrl: (res as any).profilePictureUrl, // Optional field from backend
-      phoneNumber: (res as any).phoneNumber
+      profilePictureUrl: (res as any).profilePictureUrl,
+      phoneNumber: (res as any).phoneNumber,
+      preferences: res.preferences,
+      allowedRoomIds: allowedRoomIds
     };
 
     localStorage.setItem(this.STORAGE_USER, JSON.stringify(user));

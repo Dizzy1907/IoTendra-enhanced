@@ -49,12 +49,58 @@ export interface RoomVM {
   imports: [CommonModule, FormsModule, HttpClientModule],
   providers: [DatePipe],
   template: `
-    <div class="cyber-shell" [attr.data-theme]="theme$ | async">
+    <div class="cyber-shell" [attr.data-theme]="theme$ | async" [class.child-theme]="isChildUser">
       
       <!-- SHARED NAVBAR REMOVED -->
-
       <!-- MAIN LAYOUT-FULL WIDTH -->
       <div class="main-dashboard">
+      
+          <!-- CHILD HERO SECTION -->
+          <div *ngIf="isChildUser" class="child-header">
+             <div class="gamification-card">
+               <svg class="star-icon" viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+               <span>{{ childStats.stars }} Stars Today!</span>
+             </div>
+             
+             <!-- TIMER WIDGET -->
+             <div class="gamification-card study-timer" [class.active]="isStudyMode">
+               <div class="timer-display" *ngIf="isStudyMode">
+                  <div class="timer-kpi">{{ formatTime(timeLeft) }}</div>
+                  <div class="timer-label">Focusing on: {{ activeTask?.text }}</div>
+                  <button class="stop-btn" (click)="stopTimer()">⏸ Pause / Stop</button>
+               </div>
+               <div class="timer-placeholder" *ngIf="!isStudyMode">
+                  <span>👈 Select a mission from the list to start timer.</span>
+               </div>
+             </div>
+
+             <!-- NEW TASKS WIDGET -->
+             <div class="gamification-card tasks-card">
+                <h3>📝 My Missions</h3>
+                <div class="task-list">
+                  <div *ngFor="let t of childStats.tasks" class="task-item" [class.approved]="t.status==='approved'">
+                    <!-- Checkbox for manual quick complete or status indicator -->
+                    <div class="status-indicator">
+                        <span *ngIf="t.status==='todo'" (click)="startTaskTimer(t)" title="Start Timer">▶️</span>
+                        <span *ngIf="t.status==='in_progress'">⏳</span>
+                        <span *ngIf="t.status==='pending'" title="Waiting for Parent">🕒</span>
+                        <span *ngIf="t.status==='approved'" title="Approved!">✅</span>
+                    </div>
+                    
+                    <div class="task-info">
+                        <span class="t-text" [class.done]="t.status==='approved' || t.status==='pending'">{{ t.text }}</span>
+                        <span class="t-dur">{{ t.duration }}m</span>
+                    </div>
+                  </div>
+                  
+                  <div class="add-task">
+                    <input #newTask type="text" placeholder="Mission Name..." style="flex:2">
+                    <input #newDur type="number" placeholder="Min" style="width:60px" value="20">
+                    <button (click)="addTask(newTask.value, newDur.value); newTask.value=''" class="add-btn">+</button>
+                  </div>
+                </div>
+             </div>
+          </div>
           
           <!-- TOP ROW:Quick Actions + Smart Recs + Energy Chart + Notifications -->
           <div class="top-widgets-row">
@@ -80,11 +126,11 @@ export interface RoomVM {
                           </div>
                       </div>
                       <div class="qa-buttons">
-                          <button class="act-btn security" [class.active]="securityArmed" (click)="securityArmed = !securityArmed">
+                          <button class="act-btn security" [class.active]="securityArmed" (click)="securityArmed = !securityArmed; playClickSound()">
                               <div class="icon-circle"><svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></div>
                               <span>{{securityArmed ? 'Armed' : 'Arm Security'}}</span>
                           </button>
-                          <button class="act-btn" [class.active]="moodLighting" (click)="triggerScene('Mood')">
+                          <button class="act-btn" [class.active]="moodLighting" (click)="triggerScene('Mood'); playClickSound()">
                               <div class="icon-circle"><svg viewBox="0 0 24 24"><path d="M12 2v8"/><path d="m4.93 4.93 1.41 1.41"/><path d="M2 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="M12 18v4"/><path d="m17.66 17.66 1.41 1.41"/><path d="M20 12h2"/><path d="m19.07 4.93-1.41 1.41"/></svg></div>
                               <span>{{moodLighting ? 'Mood Active' : 'Set Mood Lighting'}}</span>
                           </button>
@@ -350,7 +396,7 @@ export interface RoomVM {
 
   <div class="detail-content">
   <!--SENSORS STACK-->
-<div class="sensor-stack">
+<div class="sensor-stack" [class.disabled-control]="selectedRoom && !canControlRoom(selectedRoom.id)">
 
 <!--Light Control-Realistic Image Bulb-->
 <div class="sensor-card glass-panel interactive">
@@ -1590,9 +1636,20 @@ input:checked + .slider:before { transform:translateX(20px); }
   color:var(--txt);
 }
     .detail-head { display:flex; justify-content:space-between; align-items:center; margin-bottom: 30px; border-bottom: 1px solid var(--bord); padding-bottom: 20px; }
-    .back-btn { background:none; border: 1px solid var(--mut); color:var(--mut); padding: 8px 16px; border-radius: 8px; cursor:pointer; display:flex; align-items:center; gap: 8px; transition: .2s; }
-    .back-btn:hover { border-color:var(--pri); color:var(--pri); }
-    .back-btn svg { width: 18px; height: 18px; stroke:currentColor; fill:none; }
+    .back-btn { 
+      background:rgba(255, 255, 255, 0.1); /* Visible bg */
+      border: 1px solid var(--pri); /* Visible border */
+      color:var(--txt); 
+      padding: 10px 20px; 
+      border-radius: 12px; 
+      cursor:pointer; 
+      display:flex; align-items:center; gap: 8px; 
+      transition: .2s; 
+      font-weight: 600;
+      opacity: 1 !important; /* Force visible */
+    }
+    .back-btn:hover { background:var(--pri); color:#000; box-shadow: 0 0 15px var(--pri); }
+    .back-btn svg { width: 20px; height: 20px; stroke:currentColor; fill:none; stroke-width: 2.5; }
 
     /* PRESERVED ANIMATION STYLES (from previous task) */
     .sensor-stack { display:grid; grid-template-columns:repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; }
@@ -2068,11 +2125,72 @@ input:checked + .slider:before { transform:translateX(20px); }
   color: #3b82f6;
 }
 
+    /* --- TOP WIDGETS UNIFIED (Oval & Colorful) --- */
+    .top-widgets-row {
+       display: flex; gap: 20px; overflow-x: auto; padding-bottom: 20px;
+    }
+    .top-widgets-row .widget-card {
+       flex: 1; min-width: 300px;
+       border-radius: 35px; /* OVAL SHAPE */
+       border: 3px solid transparent; /* Space for gradient border */
+       background: 
+           linear-gradient(var(--bg-card), var(--bg-card)) padding-box, /* Inner bg */
+           linear-gradient(135deg, rgba(59, 130, 246, 0.5), rgba(139, 92, 246, 0.5)) border-box; /* Border gradient */
+       box-shadow: 0 15px 40px rgba(0, 0, 0, 0.2);
+       transition: transform 0.3s, box-shadow 0.3s;
+    }
+    .top-widgets-row .widget-card:hover {
+       transform: translateY(-5px);
+       box-shadow: 0 20px 50px rgba(59, 130, 246, 0.2);
+       background: 
+           linear-gradient(var(--bg-card), var(--bg-card)) padding-box,
+           linear-gradient(135deg, #3b82f6, #8b5cf6) border-box; /* Brighter on hover */
+    }
+
+    /* Distinct Gradients for each widget for "Unique & Elegant" feel */
+    .recs-widget {
+        background: 
+           linear-gradient(var(--bg-card), var(--bg-card)) padding-box,
+           linear-gradient(135deg, #10b981, #3b82f6) border-box !important;
+    }
+    .energy-widget {
+        background: 
+           linear-gradient(var(--bg-card), var(--bg-card)) padding-box,
+           linear-gradient(135deg, #f59e0b, #ef4444) border-box !important;
+    }
+    .notif-widget {
+        background: 
+           linear-gradient(var(--bg-card), var(--bg-card)) padding-box,
+           linear-gradient(135deg, #ec4899, #8b5cf6) border-box !important;
+    }
+
+    /* CHILD THEME OVERRIDES */
+    :host-context(.child-theme) .top-widgets-row .widget-card {
+       border-width: 4px;
+       border-radius: 40px;
+       background: 
+           linear-gradient(#fff, #fff) padding-box,
+           linear-gradient(to right, #ff9a9e, #fecfef, #feada6) border-box !important;
+       box-shadow: 0 10px 25px rgba(255, 154, 158, 0.3);
+    }
+    :host-context(.child-theme) .top-widgets-row .widget-card:hover {
+       transform: scale(1.02);
+       box-shadow: 0 15px 35px rgba(255, 154, 158, 0.5);
+    }
+    
+    /* Adjust Widget Headers for Oval Shape */
+    .widget-header { padding: 20px 25px 0; }
+    .widget-header h3, .widget-header h4 { font-size: 1.1rem; opacity: 0.9; }
+
     /* Weather Widget */
     .cyber-shell[data-theme='light'] .qa-weather {
-  background: linear-gradient(135deg, rgba(249,115,22,0.1), rgba(59,130,246,0.08));
-  border-color: rgba(249,115,22,0.3);
-}
+      background: linear-gradient(135deg, rgba(249,115,22,0.1), rgba(59,130,246,0.08));
+      border-color: rgba(249,115,22,0.3);
+      color: #0f172a; /* Strong darkness */
+    }
+    .cyber-shell[data-theme='light'] .wr-d { color: #64748b; font-weight: 600; }
+    .cyber-shell[data-theme='light'] .wr-i { filter: drop-shadow(0 2px 2px rgba(0,0,0,0.1)); }
+    .cyber-shell[data-theme='light'] .wr-t { color: #0f172a; font-weight: 700; }
 
     /* Filter Buttons */
     .cyber-shell[data-theme='light'] .filter-btn {
@@ -2174,6 +2292,7 @@ input:checked + .slider:before { transform:translateX(20px); }
 `]
 })
 export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
+  isStudyMode = false;
   theme$ = this.themeService.theme$;
   loading = false;
   currentDate = new Date();
@@ -2216,28 +2335,189 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
     private route: ActivatedRoute,
     private ngZone: NgZone,
     private router: Router,
-    private authService: AuthService,
+    public authService: AuthService,
     private http: HttpClient
   ) { }
+
+  get isChildUser(): boolean {
+    return this.authService.currentUser?.role === 'Child';
+  }
+
+  canControlRoom(roomId: string | undefined): boolean {
+    if (!roomId) return false;
+    if (!this.isChildUser) return true;
+    const allowed = this.authService.currentUser?.allowedRoomIds;
+    return allowed?.includes(roomId) ?? false;
+  }
+
+  // Child Stats Persistence
+  childStats = {
+    stars: 0,
+    studyTime: 0, // total minutes approved
+    tasks: [] as any[], // { id, text, duration(min), status: 'todo'|'in_progress'|'pending'|'approved' }
+    mood: 'happy'
+  };
+
+  // Study Timer
+  activeTask: any = null;
+  timerInterval: any;
+  timeLeft: number = 0; // seconds
+
+  loadChildStats() {
+    if (!this.authService.currentUser?.preferences) return;
+    try {
+      const prefs = JSON.parse(this.authService.currentUser.preferences);
+      if (prefs.childStats) {
+        this.childStats = prefs.childStats;
+        if (!this.childStats.tasks) this.childStats.tasks = [];
+      }
+    } catch (e) {
+      console.error('Failed to parse child stats', e);
+    }
+  }
+
+  saveChildStats() {
+    if (!this.authService.currentUser) return;
+    let prefs: any = {};
+    try {
+      if (this.authService.currentUser.preferences) {
+        prefs = JSON.parse(this.authService.currentUser.preferences);
+      }
+    } catch { }
+    prefs.childStats = this.childStats;
+    this.authService.updateUserPreferences(this.authService.currentUser.id, prefs).subscribe();
+  }
+
+  // Start timer for a specific task
+  startTaskTimer(task: any) {
+    if (this.activeTask && this.activeTask.id !== task.id) {
+      if (!confirm('Switch tasks? Current timer will stop.')) return;
+      this.stopTimer();
+    }
+
+    if (task.status === 'approved' || task.status === 'pending') return;
+
+    this.activeTask = task;
+    this.isStudyMode = true;
+
+    // Set duration (convert mins to seconds)
+    if (task.remainingTime && task.remainingTime > 0) {
+      this.timeLeft = task.remainingTime;
+    } else {
+      this.timeLeft = task.duration * 60;
+    }
+
+    task.status = 'in_progress';
+    this.saveChildStats();
+
+    clearInterval(this.timerInterval);
+    this.timerInterval = setInterval(() => {
+      this.timeLeft--;
+      // Save progress every minute to avoid total loss if crash
+      if (this.timeLeft % 60 === 0) {
+        task.remainingTime = this.timeLeft;
+        this.saveChildStats();
+      }
+
+      if (this.timeLeft <= 0) {
+        this.completeTask(task);
+      }
+    }, 1000);
+  }
+
+  stopTimer() {
+    clearInterval(this.timerInterval);
+    this.isStudyMode = false;
+    if (this.activeTask) {
+      // Save remaining time to resume later
+      this.activeTask.remainingTime = this.timeLeft;
+      this.activeTask.status = 'todo'; // Or 'paused' if we want distinct status
+      // We keep 'todo' so start button shows again, but logic handles resume.
+      // But user might want to see it is "Paused". Let's stick to 'todo' for simplicity in UI toggle, 
+      // but the data (remainingTime) preserves state.
+      this.activeTask = null;
+    }
+    this.saveChildStats();
+  }
+
+  completeTask(task: any) {
+    clearInterval(this.timerInterval);
+    this.isStudyMode = false;
+    this.activeTask = null;
+
+    task.status = 'pending'; // Pending Parent Approval
+    this.saveChildStats();
+
+    alert(`Time's up! ' ${task.text}' is marked as DONE. \nAsk your parent to approve it for STARS! 🌟`);
+
+    // Play sound?
+    // const audio = new Audio('assets/ding.mp3');
+    // audio.play();
+  }
+
+  toggleTask(task: any) {
+    // Checkbox behavior changed: only for manual simple completion if needed
+    // But user wants timer based. Let's keep toggle for "quick tasks" without timer?
+    // Or disable direct toggle if duration > 0.
+    // For now, let's make toggle set to pending immediately (manual complete)
+    if (task.status === 'approved') return;
+    task.status = task.status === 'pending' ? 'todo' : 'pending';
+    this.saveChildStats();
+  }
+
+  addTask(text: string, durationStr: string) {
+    if (!text) return;
+    const duration = parseInt(durationStr) || 10; // Default 10 mins
+    this.childStats.tasks.push({
+      id: Date.now(),
+      text: text,
+      duration: duration,
+      status: 'todo'
+    });
+    this.saveChildStats();
+  }
+
+  formatTime(seconds: number): string {
+    const mins = Math.floor(seconds / 60);
+    const secs = seconds % 60;
+    return `${mins}:${secs < 10 ? '0' : ''}${secs}`;
+  }
 
   ngOnInit() {
     this.selectedRoom = null;
     this.reloadAll();
+    this.loadRecommendations();
+
+    if (this.isChildUser) {
+      this.loadChildStats();
+    }
+    // ... existing ...
     this.loadRecommendations();
     // this.generateNotifications(); // Initial check-DISABLED IN FAVOR OF BACKEND DATA
 
     // Load Prefs
     this.subs.add(this.authService.getPreferences().subscribe(prefs => {
       if (prefs?.tempUnit) this.tempUnit = prefs.tempUnit;
+      if (prefs?.gender) this.userGender = prefs.gender;
 
+      // Fun Settings Logic
+      // 'voiceCommands' map to Sound Effects for Child
+      if (prefs?.voiceCommands !== undefined) this.soundEnabled = prefs.voiceCommands;
+      // 'notifications' map to Pop-up Alerts
+      if (prefs?.notifications !== undefined) this.alertsEnabled = prefs.notifications;
     }));
 
     // Load Dashboard Data
-    // Load Dashboard Data
     this.getWeatherData(); // Fetch live weather
     this.subs.add(this.api.getNotifications().subscribe(n => {
-      // Backend'den gelen gerÃ§ek verileri kullan
       this.notifications = n;
+      // Show alert if new notification arrives and alerts enabled (simplified check)
+      if (this.alertsEnabled && n.length > 0) {
+        // Just toast the latest one if it's new, or generic. 
+        // For now, let's just log or show generic to avoid spam on load.
+        // real implementation would track 'seen' IDs. 
+        // We'll skip auto-toast on load to prevent spam.
+      }
     }));
     this.subs.add(this.api.getEnergyStats().subscribe(e => {
       this.energyStats = e;
@@ -2245,6 +2525,32 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
     }));
 
     this.initAnalytics();
+  }
+
+  // Settings Flags
+  soundEnabled = true;
+  alertsEnabled = true;
+
+  playClickSound() {
+    if (!this.soundEnabled) return;
+    try {
+      const audio = new Audio('assets/ding.mp3');
+      audio.volume = 0.5;
+      audio.play().catch(e => console.warn('Audio play failed', e));
+    } catch (e) {
+      console.warn('Audio error', e);
+    }
+  }
+
+  toastMsg: string | null = null;
+  toastType: 'info' | 'error' | 'success' = 'info';
+
+  toast(msg: string, type: 'info' | 'error' | 'success' = 'info') {
+    if (!this.alertsEnabled) return;
+    this.toastMsg = msg;
+    this.toastType = type;
+    this.playClickSound(); // Sound on alert
+    setTimeout(() => this.toastMsg = null, 4000);
   }
 
   ngAfterViewInit() {
@@ -2267,10 +2573,14 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
     // Optimistic Update
     rec.isActive = newState;
 
+    // Play sound on toggle
+    if (newState) this.playClickSound();
+
     this.api.toggleRecommendation(rec.id, newState).subscribe({
       error: () => {
         // Revert on error
         rec.isActive = !newState;
+        this.toast('Failed to update recommendation', 'error');
       }
     });
 
@@ -2337,7 +2647,7 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
   }
 
   rooms: RoomVM[] = [{
-    id: '1', name: 'Garage', subtitle: 'Vehicle & Door Control', imageUrl: 'https://images.unsplash.com/photo-1582533285189-20dbb2d2db7e?auto=format&fit=crop&w=600&q=80',
+    id: '1', name: 'Garage', subtitle: 'Vehicle & Door Control', imageUrl: 'assets/foto/garage-new.jpg',
     temp: 18, humidity: 40, motion: false, smoke: false, leak: false, lights: true, curtainOpen: false, doorLocked: true
   },
   {
@@ -2587,23 +2897,32 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
 
     if (this.energyChart) this.energyChart.destroy();
 
+    const gradient = ctx.createLinearGradient(0, 0, 0, 200);
+    gradient.addColorStop(0, '#3b82f6');
+    gradient.addColorStop(1, '#8b5cf6');
+
     this.energyChart = new Chart(ctx, {
       type: 'doughnut',
       data: {
         labels: ['Used', 'Remaining'],
         datasets: [{
           data: [45, 55],
-          backgroundColor: ['#3b82f6', 'rgba(255,255,255,0.05)'],
+          backgroundColor: [gradient, 'rgba(203, 213, 225, 0.3)'], // Visible gray for track
           borderWidth: 0,
-          borderRadius: 20
+          borderRadius: 20,
+          hoverOffset: 4
         }]
       },
       options: {
         responsive: true,
         maintainAspectRatio: false,
-        cutout: '85%',
-        plugins: { legend: { display: false }, tooltip: { enabled: false } },
-        animation: { animateScale: true, animateRotate: true }
+        cutout: '80%',
+        plugins: {
+          legend: { display: false },
+          tooltip: { enabled: false }
+        },
+        animation: { animateScale: true, animateRotate: true },
+        layout: { padding: 10 }
       }
     });
 

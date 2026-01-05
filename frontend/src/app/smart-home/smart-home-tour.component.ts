@@ -21,6 +21,7 @@ type ViewMode = '3d-house' | 'birds-eye' | 'modern-apartment';
    template: `
     <div class="cyber-shell" [attr.data-theme]="theme$ | async">
       
+
       <!-- MAIN CONTENT -->
       <div class="tour-container">
           
