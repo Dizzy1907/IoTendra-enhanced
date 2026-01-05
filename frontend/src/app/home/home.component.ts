@@ -24,7 +24,7 @@ import {
 } from '../services/dashboard-api.service';
 import { ThemeService } from '../services/theme.service';
 import { AuthService } from '../services/auth.service';
-import { NavbarComponent } from '../shared/components/navbar/navbar.component';
+
 
 Chart.register(...registerables);
 
@@ -46,13 +46,12 @@ export interface RoomVM {
 @Component({
   selector: 'app-home',
   standalone: true,
-  imports: [CommonModule, RouterLink, FormsModule, HttpClientModule, NavbarComponent],
+  imports: [CommonModule, FormsModule, HttpClientModule],
   providers: [DatePipe],
   template: `
     <div class="cyber-shell" [attr.data-theme]="theme$ | async">
       
-      <!-- SHARED NAVBAR COMPONENT -->
-      <app-navbar></app-navbar>
+      <!-- SHARED NAVBAR REMOVED -->
 
       <!-- MAIN LAYOUT-FULL WIDTH -->
       <div class="main-dashboard">
@@ -579,7 +578,7 @@ style="width: 100%; height: 100%; object-fit:cover; border-radius: 8px;">
 }
     .cyber-shell { 
       padding: 20px 30px; 
-      padding-top: 100px; /* Space for fixed navbar */
+      /* padding-top: 100px;  REMOVED - Handled by Layout */
       max-width: 1920px; 
       margin: 0 auto; 
     }
@@ -2230,7 +2229,7 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
     // Load Prefs
     this.subs.add(this.authService.getPreferences().subscribe(prefs => {
       if (prefs?.tempUnit) this.tempUnit = prefs.tempUnit;
-      if (prefs?.gender) this.userGender = prefs.gender;
+
     }));
 
     // Load Dashboard Data
@@ -2395,8 +2394,7 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
   smokeMuted = false;
   motionMuted = false;
 
-  // User gender for motion sensor video selection
-  userGender: 'male' | 'female' = 'male';
+
 
   // Light sensor value
   lightSensorLux = 500;
@@ -2816,11 +2814,8 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
   toggleSmokeMute() { this.smokeMuted = !this.smokeMuted; }
   toggleMotionMute() { this.motionMuted = !this.motionMuted; }
 
-  // Get motion video source based on user gender
   getMotionVideoSource(): string {
-    return this.userGender === 'male'
-      ? 'assets/motion-male.mp4'
-      : 'assets/motion-female.mp4';
+    return 'assets/motion-male.mp4';
   }
 
   // Save brightness to backend with debounce

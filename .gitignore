@@ -101,3 +101,8 @@ packages-microsoft-prod.deb
 .env
 .env.local
 .env.production
+
+# Uploads
+src/IoTendra.Api/wwwroot/uploads/
+# User config
+src/IoTendra.Api/.config/

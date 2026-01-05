@@ -29,7 +29,7 @@ interface RoomVM {
 @Component({
    selector: 'app-scenes',
    standalone: true,
-   imports: [RouterLink, FormsModule, CommonModule],
+   imports: [FormsModule, CommonModule],
    template: `
     <div class="cyber-shell">
       
@@ -43,25 +43,6 @@ interface RoomVM {
       <div class="toast-overlay" *ngIf="toastMsg" [class.error]="toastType === 'error'">
           {{ toastMsg }}
       </div>
-
-      <!-- NAV - STANDARD HOME STYLE -->
-      <nav class="cyber-nav">
-        <div class="nav-left">
-           <button class="nav-icon-btn back-home" routerLink="/home"><svg viewBox="0 0 24 24"><path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></svg></button>
-           <div class="nav-links-row">
-             <a class="nav-link" routerLink="/home">Home</a>
-             <a class="nav-link" routerLink="/tour">Tour</a>
-             <a class="nav-link" *ngIf="(currentUser$ | async)?.role === 'Admin'" routerLink="/security">Security</a>
-             <a class="nav-link" routerLink="/profile">Profile</a>
-           </div>
-           <a class="nav-link active">Scenes</a>
-        </div>
-        <div class="nav-right">
-           <div class="user-avatars">
-              <img [src]="'/assets/avatar-placeholder.png'" class="avatar">
-           </div>
-        </div>
-      </nav>
 
       <div class="dashboard-grid">
          
@@ -217,23 +198,8 @@ interface RoomVM {
       position: relative; min-height: 100vh;
       /* removed hardcoded background to let global theme show through */
       color: var(--txt);
+      padding-top: 20px;
     }
-
-    /* NAV MATCHING HOME */
-    .cyber-nav { display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px; padding: 20px 40px;}
-    .nav-left { display: flex; align-items: center; gap: 20px; }
-    .nav-links-row { display: flex; align-items: center; gap: 20px; background: rgba(0,0,0,0.2); padding: 10px 20px; border-radius: 99px; border: 1px solid var(--bord); }
-    
-    .nav-icon-btn { background: none; border: none; color: var(--pri); cursor: pointer; display:grid; place-items:center; }
-    .nav-icon-btn svg { width: 24px; height: 24px; stroke: currentColor; fill:none; stroke-width: 2; }
-    
-    .nav-link { color: var(--mut); text-decoration: none; font-weight: 500; cursor: pointer; transition: .2s; position: relative; }
-    .nav-link:hover, .nav-link.active { color: #fff; }
-    .nav-link.active::after { content:''; position: absolute; bottom: -6px; left: 0; right: 0; height: 2px; background: var(--pri); box-shadow: 0 0 10px var(--pri); }
-
-    .nav-right { display: flex; align-items: center; gap: 20px; }
-    .user-avatars { display: flex; }
-    .avatar { width: 36px; height: 36px; border-radius: 50%; border: 2px solid var(--bg); background: #333; }
 
     /* LAYOUT */
     .dashboard-grid { 

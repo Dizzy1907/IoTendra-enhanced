@@ -11,6 +11,7 @@ export interface User {
   email: string;
   role: string;
   profilePictureUrl?: string;
+  phoneNumber?: string;
   preferences?: string; // JSON string
 }
 
@@ -32,9 +33,9 @@ export interface LoginRequest {
 
 export interface UpdateProfileRequest {
   userName: string;
-  email?: string;
   profilePictureUrl?: string;
-  preferences?: string;
+  phoneNumber?: string;
+  preferences: string;
 }
 
 export interface InitiateActivationRequest {
@@ -134,7 +135,17 @@ export class AuthService {
     const url = this.authRoot.replace('/auth', '/profile/upload');
     const formData = new FormData();
     formData.append('file', file);
-    return this.http.post<{ url: string }>(url, formData);
+    return this.http.post<{ url: string }>(url, formData).pipe(
+      tap((res) => {
+        // Update currentUser with new profile picture URL so navbar updates immediately
+        const currentUser = this.currentUserSubject.value;
+        if (currentUser) {
+          const updated = { ...currentUser, profilePictureUrl: res.url };
+          localStorage.setItem(this.STORAGE_USER, JSON.stringify(updated));
+          this.currentUserSubject.next(updated);
+        }
+      })
+    );
   }
 
   getPreferences(): Observable<any> {
@@ -177,7 +188,8 @@ export class AuthService {
       userName: res.userName,
       email: res.email,
       role: res.role || 'User',
-      profilePictureUrl: (res as any).profilePictureUrl // Optional field from backend
+      profilePictureUrl: (res as any).profilePictureUrl, // Optional field from backend
+      phoneNumber: (res as any).phoneNumber
     };
 
     localStorage.setItem(this.STORAGE_USER, JSON.stringify(user));

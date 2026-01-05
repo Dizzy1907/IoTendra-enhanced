@@ -17,42 +17,58 @@ namespace IoTendra.Api.Controllers
         public string UserName { get; set; } = string.Empty;
         public string? Email { get; set; }
         public string? ProfilePictureUrl { get; set; }
+        public string? PhoneNumber { get; set; }
         public string? Preferences { get; set; } // JSON blob for extended profile data
     }
 
     [ApiController]
     [Route("api/[controller]")]
-    // [Authorize] // Temporarily disable for debugging if needed, but Bypass provides token so it should be fine
+    // [Authorize]
     public class ProfileController : ControllerBase
     {
-        // private readonly IApplicationDbContext _context;
+        private readonly IApplicationDbContext _context;
         private readonly IWebHostEnvironment _env;
 
-        public ProfileController(/*IApplicationDbContext context,*/ IWebHostEnvironment env)
+        public ProfileController(IApplicationDbContext context, IWebHostEnvironment env)
         {
-            // _context = context;
+            _context = context;
             _env = env;
         }
 
         [HttpGet]
         public async Task<IActionResult> GetProfile()
         {
-            // MOCK DATA
+            // For now, assuming single user or admin for simplicity if Auth not fully hooked up
+            // Or use: var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            
+            // Temporary: Get ALL users mock or first user
+            var user = _context.Users.FirstOrDefault();
+            
+            if (user == null) return NotFound("No user found");
+
             return Ok(new
             {
-                UserName = "admin",
-                Email = "admin@iotendra.com",
-                Role = "Admin",
-                ProfilePictureUrl = "",
-                Preferences = "{}" 
+                user.UserName,
+                user.Email,
+                Role = user.LegacyRole.ToString(), // Map enum to string
+                user.ProfilePictureUrl,
+                user.PhoneNumber,
+                user.Preferences
             });
         }
 
         [HttpPut]
         public async Task<IActionResult> UpdateProfile([FromBody] UpdateProfileRequest request)
         {
-            // MOCK SUCCESS
-            return Ok(new { message = "Profile updated (MOCK)" });
+            var user = _context.Users.FirstOrDefault(); // Simplified for single-user dev
+            if (user == null) return NotFound();
+
+            user.UpdateProfile(request.UserName, request.ProfilePictureUrl, request.PhoneNumber);
+            if (request.Preferences != null) user.UpdatePreferences(request.Preferences);
+
+            await _context.SaveChangesAsync(default);
+
+            return Ok(new { message = "Profile updated successfully" });
         }
 
         [HttpPost("upload")]
@@ -74,30 +90,52 @@ namespace IoTendra.Api.Controllers
                 await file.CopyToAsync(stream);
             }
 
-            var url = $"/uploads/{uniqueFileName}";
+            var baseUrl = $"{Request.Scheme}://{Request.Host}{Request.PathBase}";
+            var url = $"{baseUrl}/uploads/{uniqueFileName}";
             return Ok(new { url });
         }
 
         [HttpGet("preferences")]
         public async Task<IActionResult> GetPreferences()
         {
-            var preferences = new
+            var user = _context.Users.FirstOrDefault(); // Simplified for single-user dev
+            if (user == null) return NotFound();
+
+            if (string.IsNullOrEmpty(user.Preferences))
             {
-                theme = "dark",
-                language = "tr",
-                notifications = true,
-                autoRefresh = true,
-                refreshInterval = 30
-            };
+                // Default preferences
+                return Ok(new
+                {
+                    theme = "dark",
+                    tempUnit = "C",
+                    notifications = true
+                });
+            }
             
-            return Ok(preferences);
+            // Return stored JSON
+            try 
+            {
+                var prefs = System.Text.Json.JsonSerializer.Deserialize<object>(user.Preferences);
+                return Ok(prefs);
+            }
+            catch
+            {
+                // Fallback if JSON is corrupt
+                 return Ok(new { theme = "dark", tempUnit = "C" });
+            }
         }
 
         [HttpPut("preferences")]
         public async Task<IActionResult> UpdatePreferences([FromBody] object preferences)
         {
-            // MOCK SUCCESS
-            return Ok(new { message = "Preferences updated (MOCK)" });
+            var user = _context.Users.FirstOrDefault();
+            if (user == null) return NotFound();
+
+            var json = System.Text.Json.JsonSerializer.Serialize(preferences);
+            user.UpdatePreferences(json);
+            await _context.SaveChangesAsync(default);
+
+            return Ok(new { message = "Preferences updated successfully" });
         }
     }
 }

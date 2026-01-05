@@ -129,24 +129,35 @@ namespace IoTendra.Api.Controllers
                     request.Password == "123456")
                 {
                     Console.WriteLine("[LOGIN] Emergency admin bypass activated");
-                    var fakeTenantId = Guid.NewGuid();
-                    var fakeUserId = Guid.NewGuid();
+                    
+                    // Try to find the real admin user to get their actual profile data
+                    var realAdmin = await _context.Users
+                        .Include(u => u.UserRole)
+                        .Include(u => u.Tenant)
+                        .FirstOrDefaultAsync(u => u.Email == "admin@iotendra.com");
+
+                    var userId = realAdmin?.Id ?? Guid.NewGuid();
+                    var tenantId = realAdmin?.TenantId ?? Guid.NewGuid();
+                    var userName = realAdmin?.UserName ?? "admin";
+                    var profilePictureUrl = realAdmin?.ProfilePictureUrl ?? ""; // Use real picture if exists
+
                     var token = _jwtService.GenerateToken(
-                        fakeUserId.ToString(), 
+                        userId.ToString(), 
                         "admin@iotendra.com", 
-                        "admin", 
+                        userName, 
                         "Admin", 
-                        fakeTenantId.ToString()
+                        tenantId.ToString()
                     );
 
                     return Ok(new
                     {
                         status = "SUCCESS",
-                        id = fakeUserId,
-                        userName = "admin",
+                        id = userId,
+                        userName = userName,
                         email = "admin@iotendra.com",
                         role = "Admin",
-                        profilePictureUrl = "",
+                        profilePictureUrl = profilePictureUrl,
+                        phoneNumber = realAdmin?.PhoneNumber,
                         token = token
                     });
                 }
@@ -218,6 +229,7 @@ namespace IoTendra.Api.Controllers
                     email = user.Email,
                     role = user.UserRole?.Name ?? "Unknown",
                     profilePictureUrl = user.ProfilePictureUrl,
+                    phoneNumber = user.PhoneNumber,
                     token = userToken
                 });
             }

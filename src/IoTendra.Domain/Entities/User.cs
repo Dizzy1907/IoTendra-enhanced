@@ -43,6 +43,9 @@ namespace IoTendra.Domain.Entities
         [MaxLength(200)]
         public string Email { get; private set; }
 
+        [MaxLength(20)]
+        public string? PhoneNumber { get; private set; }
+
         public string? PasswordHash { get; private set; }
         public string? ProfilePictureUrl { get; private set; }
         public string? Preferences { get; private set; } // JSON string for settings
@@ -126,10 +129,11 @@ namespace IoTendra.Domain.Entities
             PasswordHash = newPasswordHash;
         }
 
-        public void UpdateProfile(string userName, string? profilePictureUrl)
+        public void UpdateProfile(string userName, string? profilePictureUrl, string? phoneNumber)
         {
             if (!string.IsNullOrEmpty(userName)) UserName = userName;
             if (profilePictureUrl != null) ProfilePictureUrl = profilePictureUrl;
+            if (phoneNumber != null) PhoneNumber = phoneNumber;
         }
 
         public void UpdatePreferences(string preferences)

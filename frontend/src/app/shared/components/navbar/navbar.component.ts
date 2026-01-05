@@ -1,7 +1,7 @@
 import { Component, Input, EventEmitter, Output } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterLink, RouterLinkActive, Router } from '@angular/router';
-import { AuthService } from '../../../services/auth.service';
+import { AuthService, User } from '../../../services/auth.service';
 import { ThemeService } from '../../../services/theme.service';
 
 @Component({
@@ -27,7 +27,7 @@ import { ThemeService } from '../../../services/theme.service';
       </div>
       <div class="nav-right">
          <div class="user-avatars" [routerLink]="['/' + userRole + '/profile']" style="cursor:pointer">
-            <img [src]="(authService.currentUser$ | async)?.profilePictureUrl || 'https://i.pravatar.cc/150?u=1'" class="avatar">
+            <img [src]="resolveUrl(currentUser?.profilePictureUrl)" (error)="handleImageError($event)" class="avatar">
          </div>
          <button class="nav-icon-btn small logout" title="Logout" (click)="logout()">
             <svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
@@ -117,6 +117,7 @@ import { ThemeService } from '../../../services/theme.service';
       height: 36px; 
       border-radius: 50%; 
       border: 2px solid var(--bg);
+      object-fit: cover;
       transition: all 0.2s;
     }
     .user-avatars:hover .avatar {
@@ -173,19 +174,40 @@ import { ThemeService } from '../../../services/theme.service';
 export class NavbarComponent {
   @Input() activeLink: string = '';
 
+  currentUser: User | null = null;
+  readonly fallbackAvatar = 'data:image/svg+xml;charset=utf-8,%3Csvg xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22 viewBox%3D%220 0 24 24%22 fill%3D%22none%22 stroke%3D%22%2394a3b8%22 stroke-width%3D%222%22 stroke-linecap%3D%22round%22 stroke-linejoin%3D%22round%22%3E%3Cpath d%3D%22M20 21v-2a4 4 0 0 0-4-4H4a4 4 0 0 0-4 4v2%22%2F%3E%3Ccircle cx%3D%2212%22 cy%3D%227%22 r%3D%224%22%2F%3E%3C%2Fsvg%3E';
+
   constructor(
     public authService: AuthService,
     public themeService: ThemeService,
     private router: Router
-  ) { }
+  ) {
+    this.authService.currentUser$.subscribe(u => {
+      this.currentUser = u;
+    });
+  }
 
   get userRole(): string {
-    const role = this.authService.currentUser?.role || 'User';
+    const role = this.currentUser?.role || 'User';
     return role.charAt(0).toUpperCase() + role.slice(1).toLowerCase();
   }
 
   get isAdmin(): boolean {
-    return this.authService.currentUser?.role === 'Admin';
+    return this.currentUser?.role === 'Admin';
+  }
+
+  resolveUrl(url?: string): string {
+    if (!url) return this.fallbackAvatar;
+    if (url.startsWith('http')) return url;
+
+    // Ensure slash
+    const cleanUrl = url.startsWith('/') ? url : `/${url}`;
+    return `http://localhost:5083${cleanUrl}`;
+  }
+
+  handleImageError(event: any) {
+    console.warn('Profile image failed to load, switching to fallback.');
+    event.target.src = this.fallbackAvatar;
   }
 
   logout(): void {

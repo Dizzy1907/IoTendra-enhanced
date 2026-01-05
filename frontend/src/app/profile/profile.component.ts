@@ -9,27 +9,10 @@ import { ThemeService } from '../services/theme.service';
 @Component({
   selector: 'app-profile',
   standalone: true,
-  imports: [CommonModule, RouterLink, FormsModule],
+  imports: [CommonModule, FormsModule],
   template: `
     <div class="cyber-shell" [attr.data-theme]="themeService.theme$ | async">
-      <!-- NAV MATCHING HOME -->
-      <nav class="cyber-nav">
-        <div class="nav-left">
-           <button class="nav-icon-btn back-home" routerLink="/home"><svg viewBox="0 0 24 24"><path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></svg></button>
-           <div class="nav-links-row">
-             <a class="nav-link" routerLink="/home">Home</a>
-             <a class="nav-link" routerLink="/tour">Tour</a>
-             <a class="nav-link" *ngIf="user?.role === 'Admin'" routerLink="/security">Security</a>
-             <a class="nav-link active">Profile</a>
-           </div>
-        </div>
-        <div class="nav-right">
-           <div class="user-avatars">
-               <!-- Small avatar in nav loops back to profile (current page) -->
-               <img [src]="resolveUrl(user?.profilePictureUrl) || 'https://i.pravatar.cc/150?u=1'" class="avatar">
-           </div>
-        </div>
-      </nav>
+      <!-- REDUNDANT NAV REMOVED -->
 
       <div class="page-content center-l">
         <div class="profile-card-layout">
@@ -37,7 +20,7 @@ import { ThemeService } from '../services/theme.service';
           <!-- LEFT: USER PROFILE -->
           <div class="profile-card">
              <div class="avatar-container">
-               <img [src]="resolveUrl(user?.profilePictureUrl) || 'https://i.pravatar.cc/150?u=1'" class="avatar-lg" [class.editing]="isEditing">
+               <img [src]="resolveUrl(user?.profilePictureUrl)" class="avatar-lg" [class.editing]="isEditing">
                <div *ngIf="isEditing" class="avatar-overlay" (click)="fileInput.click()">
                   <span>📷 Upload</span>
                </div>
@@ -65,28 +48,10 @@ import { ThemeService } from '../services/theme.service';
                       <label>Email</label>
                       <input [(ngModel)]="editData.email" placeholder="Email" disabled> 
                    </div>
-                   <div class="form-group">
-                      <label>Gender (Motion Video)</label>
-                      <select [(ngModel)]="editData.gender" style="width:100%; padding:10px; background:rgba(0,0,0,0.3); border:1px solid var(--bord); border-radius:6px; color:var(--txt);">
-                          <option value="male">Male</option>
-                          <option value="female">Female</option>
-                      </select>
-                   </div>
+
                    <div class="form-group">
                       <label>Phone Number</label>
                       <input [(ngModel)]="editData.phone" placeholder="+1 234 567 8900">
-                   </div>
-                   <div class="form-group">
-                      <label>Date of Birth</label>
-                      <input type="date" [(ngModel)]="editData.birthDate">
-                   </div>
-                   <div class="form-group">
-                      <label>Address</label>
-                      <input [(ngModel)]="editData.address" placeholder="123 Smart St, City">
-                   </div>
-                   <div class="form-group">
-                      <label>Bio</label>
-                      <textarea [(ngModel)]="editData.bio" rows="3" placeholder="Short bio..." style="width:100%; padding:10px; background:rgba(0,0,0,0.3); border:1px solid var(--bord); border-radius:6px; color:var(--txt); resize:vertical; font-family:inherit;"></textarea>
                    </div>
                 </div>
                 <div class="btn-group">
@@ -135,21 +100,7 @@ import { ThemeService } from '../services/theme.service';
     :host { display: block; font-family: 'Outfit', sans-serif; min-height: 100vh; }
     .cyber-shell { min-height: 100vh; color: var(--txt); display: flex; flex-direction: column; overflow: hidden; }
     
-    /* NAV */
-    .cyber-nav { display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px; padding: 20px 40px; }
-    .nav-left { display: flex; align-items: center; gap: 20px; }
-    .nav-links-row { display: flex; align-items: center; gap: 20px; background: rgba(0,0,0,0.2); padding: 10px 20px; border-radius: 99px; border: 1px solid var(--bord); }
-    
-    .nav-icon-btn { background: none; border: none; color: var(--pri); cursor: pointer; display:grid; place-items:center; }
-    .nav-icon-btn svg { width: 24px; height: 24px; stroke: currentColor; fill:none; stroke-width: 2; }
-    
-    .nav-link { color: var(--mut); text-decoration: none; font-weight: 500; cursor: pointer; transition: .2s; position: relative; }
-    .nav-link:hover, .nav-link.active { color: #fff; }
-    .nav-link.active::after { content:''; position: absolute; bottom: -6px; left: 0; right: 0; height: 2px; background: var(--pri); box-shadow: 0 0 10px var(--pri); }
-
-    .nav-right { display: flex; align-items: center; gap: 20px; }
-    .user-avatars { display: flex; }
-    .avatar { width: 36px; height: 36px; border-radius: 50%; border: 2px solid var(--bg); }
+    /* NAV REMOVED */
 
     .page-content { padding: 40px; flex: 1; overflow-y: auto; }
     .center-l { display: flex; justify-content: center; align-items: flex-start; }
@@ -220,8 +171,7 @@ export class ProfileComponent {
     voiceCommands: true,
     notifications: true,
     animations: true,
-    tempUnit: 'C',
-    gender: 'male' as 'male' | 'female'
+    tempUnit: 'C'
   };
 
   // Extended Edit Data
@@ -230,10 +180,6 @@ export class ProfileComponent {
     email: string;
     profilePictureUrl?: string;
     phone?: string;
-    bio?: string;
-    birthDate?: string;
-    address?: string;
-    gender?: 'male' | 'female';
   } = { userName: '', email: '' };
 
   constructor(
@@ -260,11 +206,7 @@ export class ProfileComponent {
           userName: u.userName,
           email: u.email,
           profilePictureUrl: u.profilePictureUrl,
-          phone: prefs.phone || '',
-          bio: prefs.bio || '',
-          birthDate: prefs.birthDate || '',
-          address: prefs.address || '',
-          gender: prefs.gender || 'male'
+          phone: u.phoneNumber || ''
         };
       }
     });
@@ -286,11 +228,7 @@ export class ProfileComponent {
         userName: this.user.userName,
         email: this.user.email,
         profilePictureUrl: this.user.profilePictureUrl,
-        phone: prefs.phone || '',
-        bio: prefs.bio || '',
-        birthDate: prefs.birthDate || '',
-        address: prefs.address || '',
-        gender: this.settings.gender
+        phone: this.user.phoneNumber || ''
       };
     }
   }
@@ -311,9 +249,9 @@ export class ProfileComponent {
     if (file) {
       this.authService.uploadPhoto(file).subscribe({
         next: (res) => {
+          // AuthService now updates currentUser automatically
+          // Just update editData for the form
           this.editData.profilePictureUrl = res.url;
-          // Optimistic update for preview
-          if (this.user) this.user = { ...this.user, profilePictureUrl: res.url };
         },
         error: (err) => alert('Upload failed')
       });
@@ -321,24 +259,15 @@ export class ProfileComponent {
   }
 
   saveProfile() {
-    // 1. Update settings locally
-    this.settings.gender = this.editData.gender || 'male';
-    this.saveSettings();
-
-    // 2. Prepare preferences JSON for backend
     const prefsToSave = {
-      ...this.settings, // Include all existing settings
-      phone: this.editData.phone,
-      bio: this.editData.bio,
-      birthDate: this.editData.birthDate,
-      address: this.editData.address,
-      gender: this.editData.gender // Ensure gender is saved
+      ...this.settings
     };
 
     // 3. Send update
     this.authService.updateProfile({
       userName: this.editData.userName,
       profilePictureUrl: this.editData.profilePictureUrl,
+      phoneNumber: this.editData.phone,
       preferences: JSON.stringify(prefsToSave)
     }).subscribe({
       next: () => {
@@ -377,19 +306,19 @@ export class ProfileComponent {
     this.saveSettings();
   }
 
-  toggleGender() {
-    this.settings.gender = this.settings.gender === 'male' ? 'female' : 'male';
-    this.saveSettings();
-  }
+
 
   saveSettings() {
     this.authService.updatePreferences(this.settings).subscribe();
   }
 
   /* --- UTILS --- */
-  resolveUrl(url?: string): string | undefined {
-    if (!url) return undefined;
+  resolveUrl(url?: string): string {
+    if (!url) {
+      return 'data:image/svg+xml;charset=utf-8,%3Csvg xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22 viewBox%3D%220 0 24 24%22 fill%3D%22none%22 stroke%3D%22%2394a3b8%22 stroke-width%3D%222%22 stroke-linecap%3D%22round%22 stroke-linejoin%3D%22round%22%3E%3Cpath d%3D%22M20 21v-2a4 4 0 0 0-4-4H4a4 4 0 0 0-4 4v2%22%2F%3E%3Ccircle cx%3D%2212%22 cy%3D%227%22 r%3D%224%22%2F%3E%3C%2Fsvg%3E';
+    }
     if (url.startsWith('http')) return url;
-    return `http://localhost:5083${url}`;
+    const cleanUrl = url.startsWith('/') ? url : `/${url}`;
+    return `http://localhost:5083${cleanUrl}`;
   }
 }

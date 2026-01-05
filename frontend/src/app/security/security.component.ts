@@ -4,18 +4,18 @@ import { HttpClient } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { ThemeService } from '../services/theme.service';
 import { AuthService } from '../services/auth.service';
-import { NavbarComponent } from '../shared/components/navbar/navbar.component';
+
 import { RoleManagementComponent } from '../role-management/role-management.component';
 import { RoleService } from '../services/role.service';
 
 @Component({
   selector: 'app-security',
   standalone: true,
-  imports: [CommonModule, FormsModule, NavbarComponent, RoleManagementComponent],
+  imports: [CommonModule, FormsModule, RoleManagementComponent],
   template: `
     <div class="cyber-shell" [attr.data-theme]="themeService.theme$ | async">
       <!-- SHARED NAVBAR -->
-      <app-navbar activeLink="Security"></app-navbar>
+      <!-- SHARED NAVBAR REMOVED -->
 
       <div class="page-content">
         <header class="page-header">

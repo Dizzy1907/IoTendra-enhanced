@@ -3,7 +3,6 @@ import { CommonModule } from '@angular/common';
 import { SmartHomeSceneComponent } from './smart-home-scene.component';
 import { PhotoPlanViewComponent } from './photo-plan-view.component';
 import { ModernApartmentViewerComponent } from './modern-apartment-viewer.component';
-import { RouterLink } from '@angular/router';
 import { ThemeService } from '../services/theme.service';
 import { AuthService } from '../services/auth.service';
 import { DeviceService } from '../services/device.service';
@@ -17,42 +16,11 @@ type ViewMode = '3d-house' | 'birds-eye' | 'modern-apartment';
       SmartHomeSceneComponent,
       PhotoPlanViewComponent,
       ModernApartmentViewerComponent,
-      RouterLink
+      ModernApartmentViewerComponent
    ],
    template: `
     <div class="cyber-shell" [attr.data-theme]="theme$ | async">
       
-      <!-- TOP NAVIGATION BAR (Matched to Home) -->
-      <nav class="cyber-nav">
-        <div class="nav-left">
-           <button class="nav-icon-btn"><svg viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></button>
-           <div class="nav-links-group">
-            <a class="nav-link" routerLink="/home">Home</a>
-            <a class="nav-link active">Tour</a>
-            <a class="nav-link" *ngIf="(currentUser$ | async)?.role === 'Admin'" routerLink="/security">Security</a>
-            <a class="nav-link" routerLink="/profile">Profile</a>
-           </div>
-        </div>
-        <div class="nav-right">
-           <div class="user-avatars" routerLink="/profile" style="cursor: pointer">
-              <img [src]="resolveUrl((currentUser$ | async)?.profilePictureUrl) || 'https://i.pravatar.cc/150?u=1'" class="avatar">
-           </div>
-           <button class="nav-icon-btn small logout" title="Logout" (click)="logout()">
-              <svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
-           </button>
-           <button class="nav-icon-btn theme-switch" (click)="toggleTheme()">
-              <ng-container *ngIf="(theme$ | async) === 'dark'; else moonIcon">
-                 <!-- Sun Icon -->
-                 <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><path d="M12 1v2m0 18v2M4.22 4.22l1.42 1.42m12.72 12.72l1.42 1.42M1 12h2m18 0h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
-              </ng-container>
-              <ng-template #moonIcon>
-                 <!-- Moon Icon -->
-                 <svg viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
-              </ng-template>
-           </button>
-        </div>
-      </nav>
-
       <!-- MAIN CONTENT -->
       <div class="tour-container">
           
@@ -116,26 +84,10 @@ type ViewMode = '3d-house' | 'birds-eye' | 'modern-apartment';
     @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap');
 
     :host { 
-       display: block; font-family: 'Outfit', sans-serif; min-height: 100vh;
+       display: block; font-family: 'Outfit', sans-serif; 
     }
-    .cyber-shell { padding: 20px 40px; max-width: 1600px; margin: 0 auto; min-height: 100vh; display: flex; flex-direction: column; }
+    .cyber-shell { padding: 40px; max-width: 1600px; margin: 0 auto; min-height: 100vh; display: flex; flex-direction: column; }
 
-    /* TOP NAV (Copied from Home) */
-    .cyber-nav { display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px; }
-    .nav-left { display: flex; align-items: center; gap: 30px; background: rgba(0,0,0,0.2); padding: 10px 20px; border-radius: 99px; border: 1px solid var(--bord); }
-    .nav-links-group { display: flex; gap: 20px; } 
-    .nav-icon-btn { background: none; border: none; color: var(--pri); cursor: pointer; display:grid; place-items:center; }
-    .nav-icon-btn svg { width: 24px; height: 24px; stroke: currentColor; fill:none; stroke-width: 2; }
-    .nav-icon-btn.small svg { width: 20px; height: 20px; color: var(--mut); }
-    
-    .nav-link { color: var(--mut); text-decoration: none; font-weight: 500; cursor: pointer; transition: .2s; position: relative; }
-    .nav-link:hover, .nav-link.active { color: #fff; }
-    .nav-link.active::after { content:''; position: absolute; bottom: -6px; left: 0; right: 0; height: 2px; background: var(--pri); box-shadow: 0 0 10px var(--pri); }
-    
-    .nav-right { display: flex; align-items: center; gap: 20px; }
-    .user-avatars { display: flex; }
-    .avatar { width: 36px; height: 36px; border-radius: 50%; border: 2px solid var(--bg); margin-left: -10px; }
-    
     /* THEME SWITCH */
     .theme-switch {
         width: 44px; height: 44px;
@@ -225,18 +177,6 @@ export class SmartHomeTourComponent implements OnInit {
    ngOnInit() {
       // Initial load
       this.simulateLoad();
-   }
-
-   toggleTheme() { this.themeService.toggleTheme(); }
-
-   logout() {
-      this.authService.logout();
-   }
-
-   resolveUrl(url: string | undefined): string {
-      if (!url) return '';
-      if (url.startsWith('http')) return url;
-      return `http://localhost:5083${url}`;
    }
 
    switchView(view: ViewMode): void {
