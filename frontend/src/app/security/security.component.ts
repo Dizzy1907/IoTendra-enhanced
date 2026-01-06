@@ -9,6 +9,7 @@ import { RoleManagementComponent } from '../role-management/role-management.comp
 import { RoleService } from '../services/role.service';
 import { DashboardApiService } from '../services/dashboard-api.service';
 
+
 @Component({
   selector: 'app-security',
   standalone: true,
@@ -78,10 +79,18 @@ import { DashboardApiService } from '../services/dashboard-api.service';
                       <option *ngFor="let r of availableRoles" [value]="r.id">{{ r.name }}</option>
                   </select>
                   
-                  <div *ngIf="isChildRole" class="room-multiselect" title="Hold Ctrl to select multiple">
-                    <select multiple [(ngModel)]="newAllowedRooms">
-                      <option *ngFor="let room of rooms" [value]="room.id">{{ room.name }}</option>
-                    </select>
+                  <div *ngIf="isChildRole" class="room-multiselect">
+                    <label class="section-label">Allowed Rooms (Restrict Access)</label>
+                    <div class="checkbox-grid">
+                      <div class="checkbox-item" *ngFor="let room of rooms" 
+                           [class.selected]="newAllowedRooms.includes(room.id)" 
+                           (click)="toggleRoomAccess(room.id)">
+                        <div class="cb-box">
+                           <svg *ngIf="newAllowedRooms.includes(room.id)" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
+                        </div>
+                        <span>{{ room.name }}</span>
+                      </div>
+                    </div>
                   </div>
                   <button class="create-btn" (click)="createUser()">Create User</button>
                 </div>
@@ -183,7 +192,7 @@ import { DashboardApiService } from '../services/dashboard-api.service';
   styles: [`
     /* MATCHING HOME THEME */
     :host { display: block; font-family: 'Outfit', sans-serif; height: 100vh; overflow: hidden; }
-    .cyber-shell { height: 100%; color: var(--txt); display: flex; flex-direction: column; overflow: hidden; }
+    .cyber-shell { height: 100%; color: var(--txt); display: flex; flex-direction: column; overflow-y: auto; overflow-x: hidden; }
     
     /* NAV */
     .cyber-nav { display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px; padding: 20px 40px; }
@@ -280,6 +289,41 @@ import { DashboardApiService } from '../services/dashboard-api.service';
     .refresh-btn:hover { color: var(--pri); border-color: var(--pri); background: rgba(59, 130, 246, 0.05); }
     .refresh-btn svg { transition: .4s; }
     .refresh-btn:hover svg { transform: rotate(180deg); }
+    
+    .section-label { display: block; font-size: 0.85rem; color: #94a3b8; margin: 8px 0 4px; }
+    .room-multiselect { width: 100%; margin-top: 4px; }
+    .checkbox-grid {
+      display: grid; 
+      grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); 
+      gap: 8px; 
+      max-height: 180px; 
+      overflow-y: auto;
+      background: rgba(0,0,0,0.2);
+      padding: 10px;
+      border-radius: 8px;
+      border: 1px solid var(--bord);
+    }
+    .checkbox-item {
+      display: flex; align-items: center; gap: 8px;
+      padding: 8px 12px;
+      background: rgba(255,255,255,0.05);
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.9rem;
+      transition: .2s;
+      user-select: none;
+    }
+    .checkbox-item:hover { background: rgba(255,255,255,0.1); }
+    .checkbox-item.selected { background: rgba(34, 211, 238, 0.15); border: 1px solid rgba(34, 211, 238, 0.3); color: #22d3ee; }
+    
+    .cb-box {
+      width: 18px; height: 18px;
+      border: 2px solid rgba(255,255,255,0.3);
+      border-radius: 4px;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .checkbox-item.selected .cb-box { border-color: #22d3ee; background: #22d3ee; }
+    .cb-box svg { width: 14px; height: 14px; stroke: #0f172a; stroke-width: 3; fill: none; }
   `]
 })
 
@@ -315,7 +359,7 @@ export class SecurityComponent implements OnInit {
   }
 
   loadRooms() {
-    this.dashboardApi.getRoomStatuses().subscribe(rooms => {
+    this.roleService.getAvailableRooms().subscribe(rooms => {
       this.rooms = rooms;
     });
   }
@@ -428,6 +472,14 @@ export class SecurityComponent implements OnInit {
 
   formatTime(min: number) {
     return min + 'm';
+  }
+
+  toggleRoomAccess(roomId: string) {
+    if (this.newAllowedRooms.includes(roomId)) {
+      this.newAllowedRooms = this.newAllowedRooms.filter(id => id !== roomId);
+    } else {
+      this.newAllowedRooms.push(roomId);
+    }
   }
 
   createUser() {

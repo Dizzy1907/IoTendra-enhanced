@@ -116,7 +116,8 @@ namespace IoTendra.Infrastructure.Services
 
                 if (existingRole == null)
                 {
-                    var role = new Role(roleData.Name, roleData.Type, roleData.UrlPrefix, roleData.Description, true);
+                    var isSystem = roleData.Type == RoleType.SystemAdmin;
+                    var role = new Role(roleData.Name, roleData.Type, roleData.UrlPrefix, roleData.Description, isSystem);
                     _context.Roles.Add(role);
                 }
             }

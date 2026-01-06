@@ -4,7 +4,7 @@
   display: block;
   font-family: 'Outfit', sans-serif;
   height: 100vh;
-  overflow: hidden;
+  overflow-y: auto;
   background: transparent;
   color: var(--txt);
 }
@@ -267,6 +267,11 @@ input[type="text"]:focus {
 }
 
 /* EMBEDDED MODE OVERRIDES */
+:host-context(.roles-col) {
+  height: auto !important;
+  overflow: visible !important;
+}
+
 :host-context(.roles-col) .management-shell,
 .management-shell.embedded {
   padding: 0;

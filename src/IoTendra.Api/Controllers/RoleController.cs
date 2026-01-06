@@ -80,8 +80,8 @@ namespace IoTendra.Api.Controllers
                 description = role.Description,
                 isActive = role.IsActive,
                 permissions = permissions,
-                allowedRooms = new string[] { }, // Henüz DB'de implemente edilmediyse boş
-                allowedDevices = new string[] { },
+                allowedRooms = role.GetAllowedRoomIds(),
+                allowedDevices = role.GetAllowedDeviceIds(),
                 isEditable = !role.IsSystemRole
             });
         }
@@ -89,18 +89,69 @@ namespace IoTendra.Api.Controllers
         [HttpPut("{id}")]
         public async Task<IActionResult> UpdateRole(Guid id, [FromBody] UpdateRoleRequest request)
         {
-            var role = await _context.Roles.FindAsync(id);
+            var role = await _context.Roles
+                .Include(r => r.Permissions)
+                .FirstOrDefaultAsync(r => r.Id == id);
+            
             if (role == null) return NotFound();
-
             if (role.IsSystemRole) return BadRequest("System roles cannot be modified.");
 
-            role.UpdateDetails(role.Name, request.Description);
+            // Update basic details
+            role.UpdateDetails(request.Name ?? role.Name, request.Description);
             
-            // Not: İzinleri güncelleme mantığı buraya eklenebilir.
-            // Şimdilik basitçe pass geçiyoruz, asıl amaç listelemeyi düzeltmek.
+            // Update permissions
+            var permissionMappings = new Dictionary<string, string>
+            {
+                { "canManageUsers", "User.Manage" },
+                { "canManageRoles", "Role.Manage" },
+                { "canManageDevices", "Device.Manage" },
+                { "canManageRooms", "Room.Manage" },
+                { "canViewReports", "Report.View" },
+                { "canManageSystem", "System.Manage" }
+            };
+
+            var requestedPerms = new Dictionary<string, bool>
+            {
+                { "User.Manage", request.Permissions?.CanManageUsers ?? false },
+                { "Role.Manage", request.Permissions?.CanManageRoles ?? false },
+                { "Device.Manage", request.Permissions?.CanManageDevices ?? false },
+                { "Room.Manage", request.Permissions?.CanManageRooms ?? false },
+                { "Report.View", request.Permissions?.CanViewReports ?? false },
+                { "System.Manage", request.Permissions?.CanManageSystem ?? false }
+            };
+
+            // Get all permissions from DB
+            var allPermissions = await _context.Permissions.ToListAsync();
+            
+            foreach (var (permName, shouldHave) in requestedPerms)
+            {
+                var permission = allPermissions.FirstOrDefault(p => p.Name == permName);
+                if (permission == null) continue;
+
+                var existingRolePerm = role.Permissions.FirstOrDefault(rp => rp.PermissionId == permission.Id);
+
+                if (shouldHave && existingRolePerm == null)
+                {
+                    // Add permission
+                    var newRolePerm = new Domain.Entities.RolePermission(role.Id, permission.Id, true);
+                    _context.RolePermissions.Add(newRolePerm);
+                }
+                else if (!shouldHave && existingRolePerm != null)
+                {
+                    // Remove permission
+                    _context.RolePermissions.Remove(existingRolePerm);
+                }
+                else if (shouldHave && existingRolePerm != null && !existingRolePerm.IsGranted)
+                {
+                    // Re-enable permission
+                    existingRolePerm.TogglePermission(true);
+                }
+            }
+            
+            // Update allowed rooms and devices
+            role.UpdateAccessLists(request.AllowedRooms, request.AllowedDevices);
             
             await _context.SaveChangesAsync(CancellationToken.None);
-
             return Ok(new { message = "Role updated successfully" });
         }
 

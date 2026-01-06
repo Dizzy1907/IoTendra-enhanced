@@ -44,7 +44,7 @@ export class RoleManagementComponent implements OnInit {
   loadRoles() {
     this.roleService.getRoles().subscribe({
       next: (roles) => {
-        this.roles = roles.map(role => ({ ...role, isEditable: true }));
+        this.roles = roles;
       },
       error: (err) => console.error('Failed to load roles', err)
     });

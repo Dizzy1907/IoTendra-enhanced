@@ -32,6 +32,10 @@ namespace IoTendra.Domain.Entities
         
         public bool IsActive { get; private set; } = true;
         
+        // Stored as JSON arrays
+        public string? AllowedRoomIds { get; private set; }
+        public string? AllowedDeviceIds { get; private set; }
+        
         // Navigation
         public virtual ICollection<RolePermission> Permissions { get; private set; } = new List<RolePermission>();
         public virtual ICollection<User> Users { get; private set; } = new List<User>();
@@ -52,6 +56,28 @@ namespace IoTendra.Domain.Entities
         {
             Name = name;
             Description = description;
+        }
+
+        public void UpdateAccessLists(string[]? allowedRooms, string[]? allowedDevices)
+        {
+            AllowedRoomIds = allowedRooms != null && allowedRooms.Length > 0 
+                ? System.Text.Json.JsonSerializer.Serialize(allowedRooms) 
+                : null;
+            AllowedDeviceIds = allowedDevices != null && allowedDevices.Length > 0 
+                ? System.Text.Json.JsonSerializer.Serialize(allowedDevices) 
+                : null;
+        }
+
+        public string[] GetAllowedRoomIds()
+        {
+            if (string.IsNullOrEmpty(AllowedRoomIds)) return Array.Empty<string>();
+            return System.Text.Json.JsonSerializer.Deserialize<string[]>(AllowedRoomIds) ?? Array.Empty<string>();
+        }
+
+        public string[] GetAllowedDeviceIds()
+        {
+            if (string.IsNullOrEmpty(AllowedDeviceIds)) return Array.Empty<string>();
+            return System.Text.Json.JsonSerializer.Deserialize<string[]>(AllowedDeviceIds) ?? Array.Empty<string>();
         }
 
         public void ToggleStatus(bool isActive)
