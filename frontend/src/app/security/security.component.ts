@@ -121,9 +121,14 @@ import { DashboardApiService } from '../services/dashboard-api.service';
                       </td>
                       <td class="dim">{{ u.lastLoginAt | date:'short' }}</td>
                       <td>
-                        <button class="delete-icon-btn" (click)="deleteUser(u)" title="Delete User">
-                          <svg viewBox="0 0 24 24"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
-                        </button>
+                        <div style="display: flex; gap: 6px;">
+                          <button class="edit-icon-btn" (click)="openEditUser(u)" title="Edit User">
+                            <svg viewBox="0 0 24 24"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                          </button>
+                          <button class="delete-icon-btn" (click)="deleteUser(u)" title="Delete User">
+                            <svg viewBox="0 0 24 24"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   </tbody>
@@ -183,6 +188,42 @@ import { DashboardApiService } from '../services/dashboard-api.service';
                 
                 <div class="modal-footer" style="margin-top:20px; display:flex; justify-content:flex-end;">
                     <button class="btn-cancel" (click)="closeStats()" style="padding:8px 20px; background:#f1f5f9; border:none; border-radius:8px; cursor:pointer;">Close</button>
+                </div>
+            </div>
+        </div>
+        <!-- EDIT USER MODAL -->
+        <div class="modal-backdrop" *ngIf="editingUser">
+            <div class="modal-content" style="max-width: 500px;">
+                <div class="modal-header">
+                    <h2>✏️ Edit {{ editingUser.userName }}</h2>
+                    <button class="close-btn" (click)="closeEditUser()">×</button>
+                </div>
+                <!-- Role Selection -->
+                <div style="margin-bottom: 20px;">
+                    <label class="section-label">User Role</label>
+                    <select [(ngModel)]="editUserForm.roleId" style="width:100%; padding:10px; background:rgba(0,0,0,0.3); border:1px solid var(--bord); color:var(--txt); border-radius:6px;">
+                        <option *ngFor="let r of availableRoles" [value]="r.id">{{ r.name }}</option>
+                    </select>
+                </div>
+                
+                <!-- Room Access (shown for Child role) -->
+                <div *ngIf="isEditUserChildRole" style="margin-bottom: 20px;">
+                    <label class="section-label">Allowed Rooms (Restrict Access)</label>
+                    <div class="checkbox-grid">
+                      <div class="checkbox-item" *ngFor="let room of rooms" 
+                           [class.selected]="editUserForm.allowedRoomIds.includes(room.id)" 
+                           (click)="toggleEditUserRoomAccess(room.id)">
+                        <div class="cb-box">
+                           <svg *ngIf="editUserForm.allowedRoomIds.includes(room.id)" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
+                        </div>
+                        <span>{{ room.name }}</span>
+                      </div>
+                    </div>
+                </div>
+                
+                <div class="modal-footer" style="margin-top:20px; display:flex; justify-content:flex-end; gap:10px;">
+                    <button class="btn-cancel" (click)="closeEditUser()" style="padding:8px 20px; background:#f1f5f9; border:none; border-radius:8px; cursor:pointer; color:#333;">Cancel</button>
+                    <button class="create-btn" (click)="saveEditUser()" style="padding:8px 20px;">Save Changes</button>
                 </div>
             </div>
         </div>
@@ -279,6 +320,27 @@ import { DashboardApiService } from '../services/dashboard-api.service';
     }
     .delete-icon-btn svg { width: 18px; height: 18px; stroke: currentColor; stroke-width: 2; fill: none; }
     .actions-cell .delete-btn:hover { background: rgba(239, 68, 68, 0.4); }
+    
+    .edit-icon-btn {
+      background: rgba(59, 130, 246, 0.1); 
+      color: #3b82f6; 
+      width: 34px; height: 34px; 
+      border-radius: 8px; 
+      border: 1px solid rgba(59, 130, 246, 0.2); 
+      cursor: pointer; 
+      display: grid; 
+      place-items: center; 
+      transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+      margin-right: 6px;
+    }
+    .edit-icon-btn:hover {
+      background: #3b82f6; 
+      color: white; 
+      transform: scale(1.1); 
+      box-shadow: 0 4px 12px rgba(59, 130, 246, 0.4);
+      border-color: #3b82f6;
+    }
+    .edit-icon-btn svg { width: 16px; height: 16px; stroke: currentColor; stroke-width: 2; fill: none; }
 
     .refresh-btn { 
       display: flex; align-items: center; gap: 8px; 
@@ -324,6 +386,26 @@ import { DashboardApiService } from '../services/dashboard-api.service';
     }
     .checkbox-item.selected .cb-box { border-color: #22d3ee; background: #22d3ee; }
     .cb-box svg { width: 14px; height: 14px; stroke: #0f172a; stroke-width: 3; fill: none; }
+    
+    /* Modals */
+    .modal-backdrop {
+      position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+      background: rgba(0, 0, 0, 0.7); backdrop-filter: blur(4px);
+      display: flex; align-items: center; justify-content: center;
+      z-index: 1000;
+    }
+    .modal-content {
+      background: linear-gradient(180deg, #1e293b, #0f172a);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 16px; padding: 24px;
+      width: 90%; max-width: 600px; max-height: 80vh; overflow-y: auto;
+      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+    }
+    .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+    .modal-header h2 { margin: 0; font-size: 1.3rem; color: var(--txt); }
+    .close-btn { background: transparent; border: none; color: var(--mut); font-size: 28px; cursor: pointer; }
+    .close-btn:hover { color: #ef4444; }
+    .section-label { display: block; color: var(--pri); font-size: 0.85rem; margin-bottom: 8px; font-weight: 500; }
   `]
 })
 
@@ -340,6 +422,13 @@ export class SecurityComponent implements OnInit {
   newEmail = '';
   newRole = ''; // Stores Role ID (Guid)
   newAllowedRooms: string[] = []; // Selected room IDs
+
+  // Edit User Form
+  editingUser: any = null;
+  editUserForm = {
+    roleId: '',
+    allowedRoomIds: [] as string[]
+  };
 
   private apiUrl = 'http://localhost:5083/api/Security';
 
@@ -533,6 +622,71 @@ export class SecurityComponent implements OnInit {
       error: (err) => {
         console.error(err);
         alert('Failed to delete user: ' + (err?.error?.message || err.message));
+      }
+    });
+  }
+
+  // Edit User Methods
+  openEditUser(user: any) {
+    this.editingUser = user;
+    // Fetch full user details including allowedRoomIds
+    this.http.get<any>(`${this.apiUrl}/user/${user.id}`).subscribe({
+      next: (data) => {
+        this.editUserForm = {
+          roleId: data.roleId,
+          allowedRoomIds: data.allowedRoomIds || []
+        };
+      },
+      error: () => {
+        // Fallback to basic data
+        const role = this.availableRoles.find(r => r.name === user.role);
+        this.editUserForm = {
+          roleId: role?.id || '',
+          allowedRoomIds: []
+        };
+      }
+    });
+  }
+
+  closeEditUser() {
+    this.editingUser = null;
+    this.editUserForm = { roleId: '', allowedRoomIds: [] };
+  }
+
+  get isEditUserChildRole(): boolean {
+    const role = this.availableRoles.find(r => r.id === this.editUserForm.roleId);
+    return role?.name === 'Child';
+  }
+
+  toggleEditUserRoomAccess(roomId: string) {
+    if (this.editUserForm.allowedRoomIds.includes(roomId)) {
+      this.editUserForm.allowedRoomIds = this.editUserForm.allowedRoomIds.filter(id => id !== roomId);
+    } else {
+      this.editUserForm.allowedRoomIds.push(roomId);
+    }
+  }
+
+  saveEditUser() {
+    if (!this.editingUser) return;
+
+    const payload: any = {
+      roleId: this.editUserForm.roleId
+    };
+
+    // Only send allowedRoomIds if Child role
+    if (this.isEditUserChildRole) {
+      payload.allowedRoomIds = this.editUserForm.allowedRoomIds;
+    }
+
+    this.http.put(`${this.apiUrl}/user/${this.editingUser.id}`, payload).subscribe({
+      next: () => {
+        alert('User updated successfully!');
+        this.closeEditUser();
+        this.loadUsers();
+      },
+      error: (err) => {
+        console.error('Failed to update user', err);
+        alert('Failed to update user: ' + (err?.error?.message || err.message));
       }
     });
   }

@@ -158,14 +158,17 @@ namespace IoTendra.Api.Controllers
         [HttpGet("rooms")]
         public async Task<IActionResult> GetRooms()
         {
-            // Mock room data for now
+            // Rooms matching frontend HomeComponent rooms array
             var rooms = new[]
             {
-                new { id = "living-room", name = "Living Room", icon = "🛋️" },
-                new { id = "bedroom", name = "Bedroom", icon = "🛏️" },
-                new { id = "kitchen", name = "Kitchen", icon = "🍳" },
-                new { id = "bathroom", name = "Bathroom", icon = "🚿" },
-                new { id = "garage", name = "Garage", icon = "🚗" }
+                new { id = "1", name = "Garage", icon = "🚗", deviceCount = 2 },
+                new { id = "2", name = "Sitting Room", icon = "🛋️", deviceCount = 3 },
+                new { id = "3", name = "Living Room", icon = "🛋️", deviceCount = 4 },
+                new { id = "4", name = "Bedroom", icon = "🛏️", deviceCount = 2 },
+                new { id = "5", name = "Kids Room", icon = "🧒", deviceCount = 3 },
+                new { id = "6", name = "Kitchen", icon = "🍳", deviceCount = 3 },
+                new { id = "7", name = "Bathroom", icon = "🚿", deviceCount = 2 },
+                new { id = "8", name = "Hallway", icon = "🚪", deviceCount = 1 }
             };
             
             return Ok(rooms);

@@ -269,5 +269,116 @@ namespace IoTendra.Api.Controllers
         {
             public string Preferences { get; set; } = string.Empty;
         }
+
+        [HttpPut("user/{id}")]
+        public async Task<IActionResult> UpdateUser(Guid id, [FromBody] UpdateUserRequest request)
+        {
+            try
+            {
+                var user = await _context.Users
+                    .Include(u => u.UserRole)
+                    .FirstOrDefaultAsync(u => u.Id == id);
+
+                if (user == null)
+                {
+                    return NotFound(new { message = "User not found" });
+                }
+
+                // Update role if specified
+                if (request.RoleId.HasValue && request.RoleId.Value != Guid.Empty)
+                {
+                    var newRole = await _context.Roles.FirstOrDefaultAsync(r => r.Id == request.RoleId.Value);
+                    if (newRole != null)
+                    {
+                        user.UpdateRole(newRole.Id);
+                    }
+                }
+
+                // Update preferences (allowedRoomIds for Child users)
+                if (request.AllowedRoomIds != null)
+                {
+                    // Parse existing or create new preferences
+                    var prefs = new Dictionary<string, object>();
+                    if (!string.IsNullOrEmpty(user.Preferences))
+                    {
+                        try
+                        {
+                            prefs = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, object>>(user.Preferences) 
+                                ?? new Dictionary<string, object>();
+                        }
+                        catch { }
+                    }
+                    
+                    prefs["allowedRoomIds"] = request.AllowedRoomIds;
+                    prefs["theme"] = "child"; // Ensure child theme is set
+                    
+                    user.UpdatePreferences(System.Text.Json.JsonSerializer.Serialize(prefs));
+                }
+
+                await _context.SaveChangesAsync(HttpContext.RequestAborted);
+
+                return Ok(new { 
+                    message = "User updated successfully",
+                    user = new {
+                        id = user.Id,
+                        userName = user.UserName,
+                        email = user.Email,
+                        role = user.UserRole?.Name ?? "Unknown"
+                    }
+                });
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[UPDATE_USER] Error: {ex.Message}");
+                return StatusCode(500, new { message = "Failed to update user", error = ex.Message });
+            }
+        }
+
+        [HttpGet("user/{id}")]
+        public async Task<IActionResult> GetUser(Guid id)
+        {
+            var user = await _context.Users
+                .Include(u => u.UserRole)
+                .FirstOrDefaultAsync(u => u.Id == id);
+
+            if (user == null)
+            {
+                return NotFound(new { message = "User not found" });
+            }
+
+            // Parse allowedRoomIds from preferences
+            string[] allowedRoomIds = Array.Empty<string>();
+            if (!string.IsNullOrEmpty(user.Preferences))
+            {
+                try
+                {
+                    using var doc = System.Text.Json.JsonDocument.Parse(user.Preferences);
+                    if (doc.RootElement.TryGetProperty("allowedRoomIds", out var roomsElement))
+                    {
+                        allowedRoomIds = roomsElement.EnumerateArray()
+                            .Select(e => e.GetString() ?? "")
+                            .Where(s => !string.IsNullOrEmpty(s))
+                            .ToArray();
+                    }
+                }
+                catch { }
+            }
+
+            return Ok(new {
+                id = user.Id,
+                userName = user.UserName,
+                email = user.Email,
+                roleId = user.RoleId,
+                role = user.UserRole?.Name ?? "Unknown",
+                allowedRoomIds = allowedRoomIds,
+                preferences = user.Preferences
+            });
+        }
+
+        public class UpdateUserRequest
+        {
+            public Guid? RoleId { get; set; }
+            public string[]? AllowedRoomIds { get; set; }
+        }
     }
 }
