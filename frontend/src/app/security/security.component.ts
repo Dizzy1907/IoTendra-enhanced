@@ -112,7 +112,9 @@ import { DashboardApiService } from '../services/dashboard-api.service';
                       </td>
                       <td class="dim">{{ u.lastLoginAt | date:'short' }}</td>
                       <td>
-                        <button class="delete-btn" (click)="deleteUser(u.id)">Delete</button>
+                        <button class="delete-icon-btn" (click)="deleteUser(u)" title="Delete User">
+                          <svg viewBox="0 0 24 24"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                        </button>
                       </td>
                     </tr>
                   </tbody>
@@ -180,8 +182,8 @@ import { DashboardApiService } from '../services/dashboard-api.service';
   `,
   styles: [`
     /* MATCHING HOME THEME */
-    :host { display: block; font-family: 'Outfit', sans-serif; min-height: 100vh; }
-    .cyber-shell { min-height: 100vh; color: var(--txt); display: flex; flex-direction: column; }
+    :host { display: block; font-family: 'Outfit', sans-serif; height: 100vh; overflow: hidden; }
+    .cyber-shell { height: 100%; color: var(--txt); display: flex; flex-direction: column; overflow: hidden; }
     
     /* NAV */
     .cyber-nav { display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px; padding: 20px 40px; }
@@ -246,6 +248,27 @@ import { DashboardApiService } from '../services/dashboard-api.service';
     .actions-cell button:hover { background: rgba(255,255,255,0.2); }
     .actions-cell .delete-btn { background: rgba(239, 68, 68, 0.2); color: #f87171; }
     .actions-cell .delete-btn:hover { background: rgba(239, 68, 68, 0.4); }
+
+    
+    .delete-icon-btn {
+      background: rgba(239, 68, 68, 0.1); 
+      color: #ef4444; 
+      width: 34px; height: 34px; 
+      border-radius: 8px; 
+      border: 1px solid rgba(239, 68, 68, 0.2); 
+      cursor: pointer; 
+      display: grid; 
+      place-items: center; 
+      transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .delete-icon-btn:hover {
+      background: #ef4444; 
+      color: white; 
+      transform: scale(1.1); 
+      box-shadow: 0 4px 12px rgba(239, 68, 68, 0.4);
+      border-color: #ef4444;
+    }
+    .delete-icon-btn svg { width: 18px; height: 18px; stroke: currentColor; stroke-width: 2; fill: none; }
     .actions-cell .delete-btn:hover { background: rgba(239, 68, 68, 0.4); }
 
     .refresh-btn { 

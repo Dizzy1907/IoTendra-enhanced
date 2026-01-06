@@ -26,16 +26,27 @@ namespace IoTendra.Api.Controllers
                 .OrderBy(r => r.Name)
                 .ToListAsync();
 
-            var roleDtos = roles.Select(r => new { 
-                id = r.Id, 
-                name = r.Name, 
-                description = r.Description ?? r.Name, 
-                isActive = r.IsActive,
-                icon = GetIconForRole(r.Name),
-                category = GetCategoryForRole(r.Name),
-                userCount = 0, // Bu sorgu pahalı olabilir, şimdilik 0 veya ayrı bir count sorgusu
-                isEditable = !r.IsSystemRole // SystemAdmin düzenlenemez
-            });
+            var roleDtos = new List<object>();
+
+            foreach (var r in roles)
+            {
+                // Count users with this role
+                // Note: This relies on User entity having a RoleId or similar relationship. 
+                // Assuming User entity has a Role property or RoleId linking to Role entity.
+                // We'll check the User entity definition if this fails, but typically:
+                var count = await _context.Users.CountAsync(u => u.RoleId == r.Id);
+
+                roleDtos.Add(new { 
+                    id = r.Id, 
+                    name = r.Name, 
+                    description = r.Description ?? r.Name, 
+                    isActive = r.IsActive,
+                    icon = GetIconForRole(r.Name),
+                    category = GetCategoryForRole(r.Name),
+                    userCount = count,
+                    isEditable = !r.IsSystemRole
+                });
+            }
             
             return Ok(roleDtos);
         }

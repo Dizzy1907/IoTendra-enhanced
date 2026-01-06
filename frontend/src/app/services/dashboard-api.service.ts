@@ -1,7 +1,7 @@
 import { Injectable, InjectionToken, Optional, Inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { Observable, of } from 'rxjs';
-import { delay } from 'rxjs/operators';
+import { Observable, of, BehaviorSubject } from 'rxjs';
+import { delay, tap } from 'rxjs/operators';
 
 /**
  * İstersen app.config.ts / app.module.ts tarafında override edebil:
@@ -98,17 +98,34 @@ export class DashboardApiService {
    */
   private readonly apiRoot: string;
 
+  // Shared Notification State
+  private _notifications = new BehaviorSubject<NotificationDto[]>([]);
+  public notifications$ = this._notifications.asObservable();
+
   constructor(
     private http: HttpClient,
     @Optional() @Inject(API_BASE_URL) baseUrl?: string
   ) {
     const normalizedBase = (baseUrl ?? 'http://localhost:5083').replace(/\/+$/, '');
     this.apiRoot = `${normalizedBase}/api`;
+
+    // Initialize with some mock backend data
+    this.refreshNotifications();
+  }
+
+  refreshNotifications() {
+    this.http.get<NotificationDto[]>(`${this.apiRoot}/Dashboard/notifications`).subscribe({
+      next: (data) => {
+        // Merge with existing client-side only ones if needed, or just replace
+        // For now, let's keep it simple: Replace, but maybe we want to keep alerts triggered by Home
+        const current = this._notifications.value.filter(n => n.id.startsWith('client-'));
+        this._notifications.next([...current, ...data]);
+      },
+      error: () => console.warn('Failed to fetch notifications')
+    });
   }
 
   getDevices(): Observable<DeviceDto[]> {
-    // In a real scenario, this would potentially be an HTTP call
-    // For now, extending the interface, but keeping the implementation safe
     return this.http.get<DeviceDto[]>(`${this.apiRoot}/Devices`);
   }
 
@@ -142,8 +159,31 @@ export class DashboardApiService {
     ]).pipe(delay(300));
   }
 
+  /**
+   * Returns the BehaviorSubject observable so all components stay in sync
+   */
   getNotifications(): Observable<NotificationDto[]> {
-    return this.http.get<NotificationDto[]>(`${this.apiRoot}/Dashboard/notifications`);
+    return this.notifications$;
+  }
+
+  /**
+   * Called by Simulated Sensors (Client-Side)
+   */
+  addClientNotification(n: NotificationDto) {
+    const current = this._notifications.value;
+    // Prevent duplicates by ID
+    if (!current.find(x => x.id === n.id)) {
+      // Prepend new
+      this._notifications.next([n, ...current]);
+    }
+  }
+
+  removeClientNotification(id: string) {
+    const current = this._notifications.value;
+    // Only remove if it exists
+    if (current.find(x => x.id === id)) {
+      this._notifications.next(current.filter(x => x.id !== id));
+    }
   }
 
   getEnergyStats(): Observable<EnergyStatsDto[]> {
@@ -169,7 +209,12 @@ export class DashboardApiService {
   }
 
   dismissNotification(id: string): Observable<void> {
-    return of<void>(undefined).pipe(delay(200));
+    // Remove from local state immediately
+    const current = this._notifications.value;
+    this._notifications.next(current.filter(n => n.id !== id));
+
+    // If it's a backend ID, ideally we'd tell the backend, but endpoints might not exist yet
+    return of<void>(undefined);
   }
 
   // --- SMART RECOMMENDATIONS API ---

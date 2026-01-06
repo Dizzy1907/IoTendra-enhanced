@@ -100,8 +100,8 @@ import { ThemeService } from '../services/theme.service';
   `,
   styles: [`
     /* MATCHING HOME THEME */
-    :host { display: block; font-family: 'Outfit', sans-serif; min-height: 100vh; }
-    .cyber-shell { min-height: 100vh; color: var(--txt); display: flex; flex-direction: column; overflow: hidden; }
+    :host { display: block; font-family: 'Outfit', sans-serif; height: 100vh; overflow: hidden; }
+    .cyber-shell { height: 100%; color: var(--txt); display: flex; flex-direction: column; overflow: hidden; }
     
     /* CHILD OVERRIDES */
     .child-theme .profile-card, .child-theme .settings-card {
@@ -138,7 +138,7 @@ import { ThemeService } from '../services/theme.service';
     .user-avatars { display: flex; }
     .avatar { width: 36px; height: 36px; border-radius: 50%; border: 2px solid var(--bg); }
 
-    .page-content { padding: 40px; flex: 1; overflow-y: auto; }
+    .page-content { padding: 40px; flex: 1; overflow: hidden; }
     .center-l { display: flex; justify-content: center; align-items: flex-start; }
     
     /* TWO COLUMN LAYOUT */

@@ -59,6 +59,13 @@ body {
   transition: background 0.3s ease, color 0.3s ease;
 }
 
+*,
+Wrapper,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
 /* Background for Dark Mode - Deep Tech Navy with Gradient Glows */
 :root:not([data-theme="light"]) body {
   background:

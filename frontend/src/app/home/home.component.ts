@@ -189,44 +189,44 @@ export interface RoomVM {
           <!-- Floating Alarm Toast Container -->
       <div class="alarm-toast-container">
         <!-- Smoke Alert Toast -->
-        <div class="alarm-toast fire" *ngIf="smokeAlert">
+        <div class="alarm-toast fire" *ngIf="anyRoomHasSmoke">
           <div class="toast-icon">
              <svg viewBox="0 0 24 24"><path d="M8.5 14.5A2.5 2.5 0 0011 12c0-1.38-2.5-4.5-2.5-4.5S6 10.62 6 12a2.5 2.5 0 002.5 2.5zM15.5 14.5A2.5 2.5 0 0018 12c0-1.38-2.5-4.5-2.5-4.5S13 10.62 13 12a2.5 2.5 0 002.5 2.5zM12 22c4.97 0 9-4.03 9-9 0-4.97-9-13-9-13S3 8.03 3 13c0 4.97 4.03 9 9 9z"/></svg>
           </div>
           <div class="toast-content">
              <div class="toast-title">FIRE ALARM</div>
-             <div class="toast-desc">Smoke detected in Living Room</div>
+             <div class="toast-desc">Smoke detected! Check rooms immediately.</div>
           </div>
           <div class="toast-actions">
-             <button class="toast-btn" (click)="toggleSmokeAlert()">DISMISS</button>
+             <button class="toast-btn" (click)="dismissAllSmoke()">DISMISS</button>
           </div>
         </div>
 
         <!-- Water Leak Toast -->
-        <div class="alarm-toast water" *ngIf="waterLeak">
+        <div class="alarm-toast water" *ngIf="anyRoomHasLeak">
           <div class="toast-icon">
              <svg viewBox="0 0 24 24"><path d="M12 2.69l5.74 5.88a6 6 0 0 1-5.74 9.17A6 6 0 0 1 6.26 8.57L12 2.69z"/></svg>
           </div>
           <div class="toast-content">
              <div class="toast-title">WATER LEAK</div>
-             <div class="toast-desc">Leak detected in Kitchen</div>
+             <div class="toast-desc">Leak detected! Action required.</div>
           </div>
           <div class="toast-actions">
-             <button class="toast-btn"(click)="toggleWaterLeak()">ACKNOWLEDGE</button>
+             <button class="toast-btn"(click)="dismissAllLeak()">ACKNOWLEDGE</button>
           </div>
         </div>
 
         <!-- Motion Alert Toast -->
-        <div class="alarm-toast security" *ngIf="motionAlert">
+        <div class="alarm-toast security" *ngIf="anyRoomHasMotion">
            <div class="toast-icon">
               <svg viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
            </div>
            <div class="toast-content">
               <div class="toast-title">INTRUSION</div>
-              <div class="toast-desc">Motion detected in Garden</div>
+              <div class="toast-desc">Motion detected in secure areas.</div>
            </div>
            <div class="toast-actions">
-              <button class="toast-btn" (click)="toggleMotionAlert()">SECURE</button>
+              <button class="toast-btn" (click)="dismissAllMotion()">SECURE</button>
            </div>
         </div>
       </div>
@@ -442,7 +442,7 @@ export interface RoomVM {
 <span> Temperature </span>
 </div>
 <div class="sc-body">
-<div class="video-sensor-wrapper" style="height: 220px; width: 100%; border-radius: 8px; overflow:hidden; position:relative;">
+<div class="video-sensor-wrapper" style="height: 160px; width: 100%; border-radius: 8px; overflow:hidden; position:relative;">
 <video 
                                #tempVideo
                                src="assets/temp-sensor.mp4"
@@ -456,43 +456,29 @@ export interface RoomVM {
   <div class="temp-control-advanced">
   <!--Min / Current / Max Labels-->
 <div class="temp-labels">
-<div class="temp-label-item">
-<div class="temp-label-title"> Min </div>
-<div class="temp-label-value" style="color: #3b82f6;"> 15°C </div>
-</div>
-<div class="temp-label-item current">
-<div class="temp-label-title"> Current </div>
-<div class="temp-label-value-large"> {{ formatTemp(tempTarget) }}</div>
-</div>
-<div class="temp-label-item">
-<div class="temp-label-title"> Max </div>
-<div class="temp-label-value" style="color: #ef4444;"> 30°C </div>
-</div>
-</div>
+                <div class="temp-label-item">
+                     <div class="temp-label-title"> Min </div>
+                     <div class="temp-label-value" style="color: #3b82f6;"> {{ formatTemp(minTempProxy) }} </div>
+                </div>
+                <div class="temp-label-item current">
+                     <div class="temp-label-title"> Current </div>
+                     <div class="temp-label-value-large"> {{ formatTemp(tempTarget) }}</div>
+                </div>
+                <div class="temp-label-item">
+                     <div class="temp-label-title"> Max </div>
+                     <div class="temp-label-value" style="color: #ef4444;"> {{ formatTemp(maxTempProxy) }} </div>
+                </div>
+           </div>
 
-<!--Advanced Slider-->
-<div class="temp-slider-advanced"(mousedown)="startTempDrag($event)"(touchstart)="startTempDrag($event)">
-<div class="temp-slider-track-advanced">
-<div class="temp-slider-fill-advanced" [style.width.%]="tempPercent"> </div>
-<div class="temp-slider-thumb-advanced" [style.left.%]="tempPercent"> </div>
-</div>
-</div>
+           <!--Advanced Slider-->
+           <div class="temp-slider-advanced" (mousedown)="startTempDrag($event)" (touchstart)="startTempDrag($event)" style="margin: 15px 0;">
+                <div class="temp-slider-track-advanced">
+                     <div class="temp-slider-fill-advanced" [style.width.%]="tempPercent"> </div>
+                     <div class="temp-slider-thumb-advanced" [style.left.%]="tempPercent"> </div>
+                </div>
+           </div>
 
-<!--Comfort Zone Indicators-->
-<div class="temp-zones">
-<div class="temp-zone">
-<span class="zone-icon">❄️</span>
-<span class="zone-label"> Cold </span>
-</div>
-<div class="temp-zone">
-<span class="zone-icon">✨</span>
-<span class="zone-label"> Comfort </span>
-</div>
-<div class="temp-zone">
-<span class="zone-icon">🔥</span>
-<span class="zone-label"> Warm </span>
-</div>
-</div>
+
 </div>
 </div>
 </div>
@@ -509,7 +495,7 @@ export interface RoomVM {
 
 <div class="sc-body-curtain" style="display:flex; flex-direction:column; gap: 15px;">
 <!--Video Wrapper-Fixed Height for Alignment-->
-  <div class="video-sensor-wrapper" style="height: 220px; position:relative; width: 100%; border-radius: 8px; overflow:hidden;">
+  <div class="video-sensor-wrapper" style="height: 160px; position:relative; width: 100%; border-radius: 8px; overflow:hidden;">
   <video 
                                   #curtainVideo
   [src]="curtainOpen ? 'assets/curtain-open.mp4' : 'assets/curtain-close.mp4'"
@@ -542,7 +528,7 @@ style="background:linear-gradient(135deg, rgba(59,130,246,0.8), rgba(37,99,235,0
                   {{ waterMuted ? '🔇' : '🔊' }}
 </button>
   </div>
-  <div class="viz-stage" style="padding: 0; height: 220px; position:relative;">
+  <div class="viz-stage" style="padding: 0; height: 160px; position:relative;">
     <video 
                             #waterVideo
     [src]="'assets/water-leak.mp4'"
@@ -569,7 +555,7 @@ style="width: 100%; height: 100%; object-fit:cover; border-radius: 8px;">
                   {{ smokeMuted ? '🔇' : '🔊' }}
 </button>
   </div>
-  <div class="viz-stage" style="padding: 0; height: 220px; position:relative;">
+  <div class="viz-stage" style="padding: 0; height: 160px; position:relative;">
     <video 
                             #smokeVideo
     [src]="'assets/smoke-co2.mp4'"
@@ -596,7 +582,7 @@ style="width: 100%; height: 100%; object-fit:cover; border-radius: 8px;">
                   {{ motionMuted ? '🔇' : '🔊' }}
 </button>
   </div>
-  <div class="viz-stage" style="padding: 0; height: 220px; position:relative;">
+  <div class="viz-stage" style="padding: 0; height: 160px; position:relative;">
     <video 
                             #motionVideo
     [src]="getMotionVideoSource()"
@@ -662,7 +648,7 @@ style="width: 100%; height: 100%; object-fit:cover; border-radius: 8px;">
     
     .detail-container {
       position: relative;
-      z-index: 10; /* Above the background */
+      z-index: 10;
       width: 100%;
       max-width: 1400px;
       max-height: 90vh;
@@ -670,10 +656,13 @@ style="width: 100%; height: 100%; object-fit:cover; border-radius: 8px;">
       background: transparent !important;
       border: none;
       box-shadow: none;
+      scrollbar-width: none; /* Firefox */
+      -ms-overflow-style: none; /* IE/Edge */
     }
+    .detail-container::-webkit-scrollbar { display: none; }
     
     .detail-head {
-      padding: 24px 30px;
+      padding: 16px 24px; /* Reduced padding */
       border-bottom: 1px solid rgba(59, 130, 246, 0.1);
       display: flex;
       align-items: center;
@@ -689,7 +678,7 @@ style="width: 100%; height: 100%; object-fit:cover; border-radius: 8px;">
       background: rgba(59, 130, 246, 0.1);
       border: 1px solid rgba(59, 130, 246, 0.3);
       color: var(--pri);
-      padding: 10px 20px;
+      padding: 8px 16px; /* Reduced padding */
       border-radius: 8px;
       cursor: pointer;
       transition: all 0.2s;
@@ -701,23 +690,23 @@ style="width: 100%; height: 100%; object-fit:cover; border-radius: 8px;">
       transform: translateX(-5px);
     }
     .back-btn svg {
-      width: 20px;
-      height: 20px;
+      width: 18px; /* Slightly smaller */
+      height: 18px;
       stroke: currentColor;
       fill: none;
       stroke-width: 2;
     }
     
     .detail-content {
-      padding: 30px;
+      padding: 20px; /* Reduced padding */
     }
 
     /* ========== SENSOR CARDS GLASSMORPHISM ========== */
     .detail-content .sensor-stack {
       display: grid;
-      grid-template-columns: repeat(3, 1fr); /* 3 columns fixed */
-      gap: 20px;
-      margin-top: 20px;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 15px; /* Reduced gap */
+      margin-top: 15px;
     }
     
     /* Responsive: 2 columns on tablets */
@@ -737,8 +726,8 @@ style="width: 100%; height: 100%; object-fit:cover; border-radius: 8px;">
     .detail-content .sensor-card,
     .detail-content .sensor-card.glass-panel {
       position: relative;
-      padding: 24px;
-      border-radius: 20px;
+      padding: 16px; /* Reduced padding */
+      border-radius: 16px; /* Slightly smaller radius */
       /* Glassmorphism Effect - FORCED */
       background: rgba(255, 255, 255, 0.05) !important;
       backdrop-filter: blur(20px) saturate(180%) !important;
@@ -994,15 +983,14 @@ style="width: 100%; height: 100%; object-fit:cover; border-radius: 8px;">
     /* ========== FLOATING ALARM TOASTS ========== */
     .alarm-toast-container {
        position: fixed;
-       top: 100px; /* Lowered to avoid Navbar overlap */
-       left: 50%;
-       transform: translateX(-50%);
+       top: 100px;
+       left: 20px;
        z-index: 11000;
        display: flex;
        flex-direction: column;
        gap: 15px;
        width: 90%;
-       max-width: 500px;
+       max-width: 400px;
        pointer-events: none;
     }
     .alarm-toast {
@@ -1682,34 +1670,34 @@ input:checked + .slider:before { transform:translateX(20px); }
     .circular-control { width: 120px; height: 120px; margin: 0 auto; position:relative; display:flex; align-items:center; justify-content:center; }
     .circular-control svg { width: 100%; height: 100%; transform:rotate(-90deg); }
 
-    /* Light Sensor-Larger circular control */
-    .circular-control-large { width: 180px; height: 180px; margin: 20px auto; position:relative; display:flex; align-items:center; justify-content:center; }
+    /* Light Sensor-Reduced circular control */
+    .circular-control-large { width: 140px; height: 140px; margin: 15px auto; position:relative; display:flex; align-items:center; justify-content:center; }
     .circular-control-large svg { width: 100%; height: 100%; transform:rotate(-90deg); }
 
     /* Bulb visualization in center */
     .bulb-center { position:absolute; display:flex; align-items:center; justify-content:center; }
     .bulb-center svg { color: #fbbf24; filter:drop-shadow(0 0 8px #fbbf24); }
-    .bulb-glow { position:absolute; width: 80px; height: 80px; background:radial-gradient(circle, rgba(251, 191, 36, 0.4) 0%, transparent 70%); border-radius: 50%; pointer-events:none; }
+    .bulb-glow { position:absolute; width: 60px; height: 60px; background:radial-gradient(circle, rgba(251, 191, 36, 0.4) 0%, transparent 70%); border-radius: 50%; pointer-events:none; }
     
     .bg-ring { fill:none; stroke:rgba(255, 255, 255, 0.1); stroke-width: 8; }
     .prog-ring { fill:none; stroke:var(--pri); stroke-width: 8; stroke-linecap:round; transition:stroke-dashoffset 0.1s; filter:drop-shadow(0 0 4px var(--pri)); }
     .light-ring { stroke:url(#lightGradient); }
-    .center-temp { font-size: 1.8rem; font-weight: 700; position:absolute; }
+    .center-temp { font-size: 1.5rem; font-weight: 700; position:absolute; }
 
     /* REALISTIC BULB IMAGE */
     .bulb-center-image {
-  position:absolute;
-  top: 50%; left: 50%;
-  transform:translate(-50%, -50%);
-  width: 140px;
-  pointer-events:none;
-  display:flex; justify-content:center;
-}
+      position:absolute;
+      top: 50%; left: 50%;
+      transform:translate(-50%, -50%);
+      width: 100px; /* Reduced from 140px */
+      pointer-events:none;
+      display:flex; justify-content:center;
+    }
     .bulb-center-image img {
-  width: 100%;
-  filter:drop-shadow(0 0 20px rgba(251, 191, 36, 0.4));
-  transition:filter 0.1s;
-}
+      width: 100%;
+      filter:drop-shadow(0 0 20px rgba(251, 191, 36, 0.4));
+      transition:filter 0.1s;
+    }
 
     /* TEMP SLIDER ADVANCED */
     .temp-control-panel { padding: 0 10px; margin-top: 10px; }
@@ -1722,34 +1710,34 @@ input:checked + .slider:before { transform:translateX(20px); }
 
     /* VIDEO OVERLAY CTRL */
     .video-overlay-ctrl {
-  position:absolute; bottom: 16px; left: 0; right: 0;
-  display:flex; justify-content:center;
-  z-index: 10;
-}
+      position:absolute; bottom: 16px; left: 0; right: 0;
+      display:flex; justify-content:center;
+      z-index: 10;
+    }
 
     /* GENDER TOGGLE */
     .gender-toggle {
-  position:absolute; top: 10px; right: 10px;
-  background:rgba(0, 0, 0, 0.6);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  border-radius: 8px;
-  padding: 4px 8px;
-  cursor:pointer;
-  backdrop-filter:blur(4px);
-  font-size: 1.2rem;
-}
+      position:absolute; top: 10px; right: 10px;
+      background:rgba(0, 0, 0, 0.6);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 8px;
+      padding: 4px 8px;
+      cursor:pointer;
+      backdrop-filter:blur(4px);
+      font-size: 1.2rem;
+    }
     .gender-toggle:hover { background:rgba(255, 255, 255, 0.1); }
 
     /* VIZ STAGES-Sensor Animations */
     .viz-stage {
-  height: 120px; width: 100%;
-  background:radial-gradient(circle at center, #1e293b 0%, #020617 100%);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  box-shadow:inset 0 0 20px rgba(0, 0, 0, 0.5);
-  border-radius: 12px; margin: 16px 0;
-  position:relative; overflow:hidden;
-  display:flex; align-items:center; justify-content:center;
-}
+      height: 120px; width: 100%;
+      background:radial-gradient(circle at center, #1e293b 0%, #020617 100%);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      box-shadow:inset 0 0 20px rgba(0, 0, 0, 0.5);
+      border-radius: 12px; margin: 16px 0;
+      position:relative; overflow:hidden;
+      display:flex; align-items:center; justify-content:center;
+    }
     /* Light Beam */
     .light-stage { flex-direction:column; justify-content:flex-start; }
     .lamp-socket { width: 32px; height: 14px; background: #334155; border-radius: 4px 4px 8px 8px; margin-top: 0; position:relative; z-index: 5; }
@@ -1808,7 +1796,7 @@ input:checked + .slider:before { transform:translateX(20px); }
     .radar-line-v { position:absolute; left: 50%; top: 0; bottom: 0; width: 1px; background:var(--pri); }
     .radar-line-h { position:absolute; top: 50%; left: 0; right: 0; height: 1px; background:var(--pri); }
     .radar-circle { position:absolute; top: 50%; left: 50%; transform:translate(-50%, -50%); border: 1px solid var(--pri); border-radius: 50%; } .c1 { width: 90px; height: 90px; }
-    .radar-sweep { position:absolute; width: 180px; height: 180px; background:conic-gradient(from 0deg, transparent 240deg, rgba(59, 130, 246, 0.1) 320deg, rgba(59, 130, 246, 0.6) 360deg); border-radius: 50%; animation:radar-spin 2.5s linear infinite; mix-blend-mode:screen; }
+    .radar-sweep { position:absolute; width: 180px; height: 180px; background:conic-gradient(from 0deg, transparent 240deg, rgba(34, 211, 238, 0.1) 320deg, rgba(34, 211, 238, 0.6) 360deg); border-radius: 50%; animation:radar-spin 2.5s linear infinite; mix-blend-mode:screen; }
     .target-dot { width: 10px; height: 10px; background: #f97316; border-radius: 50%; position:absolute; top: 35px; left: 75%; box-shadow: 0 0 15px #f97316; animation:pulse-target 1s infinite; }
 
 @keyframes drop-fall { 0% { top: 80px; opacity: 1; transform:scale(1) rotate(- 45deg); } 100% { top: 100%; opacity: 0; transform:scale(0.5) rotate(- 45deg); } }
@@ -1825,56 +1813,36 @@ input:checked + .slider:before { transform:translateX(20px); }
     /* Lux value display for Light Sensor */
     .lux-value { text-align:center; font-size: 1.2rem; font-weight: 600; color:var(--txt); margin-top: 10px; }
 
-    /* Bulb Circular Control */
-    .bulb-circular-control { width: 200px; height: 200px; margin: 20px auto; position:relative; display:flex; align-items:center; justify-content:center; cursor:pointer; }
+    /* Bulb Circular Control-Consolidated & Reduced */
+    .bulb-circular-control { width: 180px; height: 180px; margin: 20px auto; position:relative; display:flex; align-items:center; justify-content:center; cursor:pointer; }
     .bulb-circular-control svg { width: 100%; height: 100%; transform:rotate(-90deg); }
-    .bulb-ring { stroke:url(#bulbGradient); filter:drop-shadow(0 0 10px rgba(251, 191, 36, 0.7)); }
-
-    /* Inverted Realistic Bulb-Hanging Down */
-    /* Realistic Bulb Pure CSS-Modern, Centered & High Fidelity */
-    /* Container large for wide area */
-    .bulb-circular-control { width: 260px; height: 260px; margin: 30px auto; position:relative; display:flex; align-items:center; justify-content:center; cursor:pointer; }
-    .bulb-circular-control svg { width: 100%; height: 100%; transform:rotate(-90deg); }
-    .bulb-ring { stroke:url(#bulbGradient); stroke-width: 7; filter:drop-shadow(0 0 15px rgba(251, 191, 36, 0.7)); }
+    .bulb-ring { stroke:url(#bulbGradient); stroke-width: 6; filter:drop-shadow(0 0 10px rgba(251, 191, 36, 0.7)); }
 
     /* Center Container-Perfectly Centered */
-    .bulb-center-realistic { position:absolute; top: 50%; left: 50%; transform:translate(-50%, -45%); width: 100px; height: 160px; display:flex; flex-direction:column; align-items:center; pointer-events:none; z-index: 5; margin-top: 0; }
+    .bulb-center-realistic { position:absolute; top: 50%; left: 50%; transform:translate(-50%, -45%); width: 80px; height: 120px; display:flex; flex-direction:column; align-items:center; pointer-events:none; z-index: 5; margin-top: 0; }
 
-    /* Hanging Cord-Sleek Suspension */
-    .css-hanging-cord { width: 2px; height: 80px; background:linear-gradient(90deg, #444 0%, #666 50%, #333 100%); margin-bottom: 0; margin-top: -80px; position:absolute; top: 2px; z-index: 1; }
+    /* Hanging Cord */
+    .css-hanging-cord { width: 2px; height: 60px; background:linear-gradient(90deg, #444 0%, #666 50%, #333 100%); margin-bottom: 0; margin-top: -60px; position:absolute; top: 2px; z-index: 1; }
 
-    /* Metallic Base-Modern Brushed Look */
-    .css-bulb-base { width: 36px; height: 28px; background:linear-gradient(90deg, #5e5746 0%, #a89f85 20%, #c4bb9e 45%, #8f856d 70%, #5e5746 100%); border-radius: 4px 4px 0 0; position:relative; z-index: 5; box-shadow:inset 0 1px 2px rgba(255, 255, 255, 0.4), 0 4px 8px rgba(0, 0, 0, 0.6); margin-bottom: -2px; }
+    /* Metallic Base */
+    .css-bulb-base { width: 30px; height: 24px; background:linear-gradient(90deg, #5e5746 0%, #a89f85 20%, #c4bb9e 45%, #8f856d 70%, #5e5746 100%); border-radius: 4px 4px 0 0; position:relative; z-index: 5; box-shadow:inset 0 1px 2px rgba(255, 255, 255, 0.4), 0 4px 8px rgba(0, 0, 0, 0.6); margin-bottom: -2px; }
     .css-thread { width: 100%; height: 3px; background:linear-gradient(90deg, #423d33 0%, #756d5b 50%, #423d33 100%); margin-top: 5px; border-radius: 1px; box-shadow: 0 1px 0 rgba(255, 255, 255, 0.15); }
 
-    /* Glass Bulb Body-Crystal Clear Modern Look */
-    .css-bulb-glass { position:relative; width: 80px; height: 105px; background:radial-gradient(130% 130% at 30% 30%, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0.01) 35%, rgba(255, 248, 220, 0.0) 60%, rgba(255, 255, 255, 0.05) 100%); border-radius: 50% 50% 50% 50% / 65% 65% 35% 35%; box-shadow:inset 0 0 25px rgba(255,255,255,0.1), inset 10px 0 15px rgba(255,255,255,0.05), inset -10px 0 15px rgba(0,0,0,0.4); z-index: 4; overflow:hidden; transition:box-shadow 0.1s; border: 1px solid rgba(255,255,255,0.2); backdrop-filter:blur(0.5px); }
-
-    /* Inner Glow (Gas) - Smooth Gradient */
-    .css-bulb-inner { position:absolute; top: 10%; left: 10%; width: 80%; height: 80%; background:radial-gradient(circle, rgba(255, 180, 60, 0.6) 0%, rgba(255, 120, 0, 0.2) 50%, transparent 75%); mix-blend-mode:color-dodge; transition:opacity 0.1s; filter:blur(8px); }
-
-    /* Filament SVG-Sharp & Defined */
-    .css-bulb-filament { position:absolute; top: 25%; left: 25%; width: 50%; height: 50%; transition:opacity 0.1s, filter 0.1s; z-index: 6; }
-
-    /* Glass Reflections-High Gloss */
-    .css-bulb-reflection-left { position:absolute; top: 15%; left: 15%; width: 22px; height: 35px; background:linear-gradient(170deg, rgba(255, 255, 255, 0.8) 0%, rgba(255, 255, 255, 0) 100%); border-radius: 50%; transform:rotate(-20deg); filter:blur(1px); opacity: 0.8; }
-    .css-bulb-reflection-right { position:absolute; top: 20%; right: 15%; width: 8px; height: 20px; background:linear-gradient(200deg, rgba(255, 255, 255, 0.6) 0%, rgba(255, 255, 255, 0) 100%); border-radius: 50%; transform:rotate(20deg); filter:blur(0.5px); opacity: 0.6; }
-
-    /* Light Beam Effect-Subtle Ambiance */
-    .bulb-beam { position:absolute; bottom: -40px; left: 50%; transform:translateX(-50%); width: 140px; height: 100px; background:radial-gradient(ellipse at top, rgba(255, 200, 80, 0.15) 0%, transparent 70%); filter:blur(15px); pointer-events:none; transition:opacity 0.1s; mix-blend-mode:screen; z-index: 1; }
+    /* Glass Bulb Body-Scaled Down */
+    .css-bulb-glass { position:relative; width: 70px; height: 95px; background:radial-gradient(130% 130% at 30% 30%, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0.01) 35%, rgba(255, 248, 220, 0.0) 60%, rgba(255, 255, 255, 0.05) 100%); border-radius: 50% 50% 50% 50% / 65% 65% 35% 35%; box-shadow:inset 0 0 25px rgba(255,255,255,0.1), inset 10px 0 15px rgba(255,255,255,0.05), inset -10px 0 15px rgba(0,0,0,0.4); z-index: 4; overflow:hidden; transition:box-shadow 0.1s; border: 1px solid rgba(255,255,255,0.2); backdrop-filter:blur(0.5px); }
 
     /* Inner Glow (Gas) */
-    .css-bulb-inner { position:absolute; top: 0; left: 0; width: 100%; height: 100%; background:radial-gradient(circle at 50% 60%, rgba(255, 180, 60, 0.45) 0%, rgba(255, 140, 0, 0.15) 55%, transparent 85%); mix-blend-mode:screen; transition:opacity 0.1s; }
+    .css-bulb-inner { position:absolute; top: 10%; left: 10%; width: 80%; height: 80%; background:radial-gradient(circle, rgba(255, 180, 60, 0.6) 0%, rgba(255, 120, 0, 0.2) 50%, transparent 75%); mix-blend-mode:color-dodge; transition:opacity 0.1s; filter:blur(8px); }
 
-    /* Filament SVG-Scaled */
-    .css-bulb-filament { position:absolute; top: 15%; left: 15%; width: 70%; height: 70%; transition:opacity 0.1s, filter 0.1s; }
+    /* Filament SVG */
+    .css-bulb-filament { position:absolute; top: 25%; left: 25%; width: 50%; height: 50%; transition:opacity 0.1s, filter 0.1s; z-index: 6; }
 
-    /* Glass Reflections-Adjusted */
-    .css-bulb-reflection-left { position:absolute; top: 15%; left: 12%; width: 28px; height: 45px; background:linear-gradient(135deg, rgba(255, 255, 255, 0.45) 0%, rgba(255, 255, 255, 0) 100%); border-radius: 50%; transform:rotate(-15deg); filter:blur(2px); opacity: 0.65; }
-    .css-bulb-reflection-right { position:absolute; top: 22%; right: 14%; width: 12px; height: 25px; background:linear-gradient(225deg, rgba(255, 255, 255, 0.35) 0%, rgba(255, 255, 255, 0) 100%); border-radius: 50%; transform:rotate(15deg); filter:blur(1px); opacity: 0.45; }
+    /* Glass Reflections */
+    .css-bulb-reflection-left { position:absolute; top: 15%; left: 15%; width: 18px; height: 30px; background:linear-gradient(170deg, rgba(255, 255, 255, 0.8) 0%, rgba(255, 255, 255, 0) 100%); border-radius: 50%; transform:rotate(-20deg); filter:blur(1px); opacity: 0.8; }
+    .css-bulb-reflection-right { position:absolute; top: 20%; right: 15%; width: 6px; height: 18px; background:linear-gradient(200deg, rgba(255, 255, 255, 0.6) 0%, rgba(255, 255, 255, 0) 100%); border-radius: 50%; transform:rotate(20deg); filter:blur(0.5px); opacity: 0.6; }
 
-    /* Light Beam Effect-Broadened */
-    .bulb-beam { position:absolute; bottom: -40px; left: 50%; transform:translateX(-50%); width: 140px; height: 100px; background:linear-gradient(180deg, rgba(255, 220, 100, 0.15) 0%, rgba(255, 200, 80, 0.05) 50%, transparent 100%); clip-path:polygon(20% 0%, 80% 0%, 100% 100%, 0% 100%); filter:blur(25px); pointer-events:none; transition:opacity 0.1s; mix-blend-mode:screen; }
+    /* Light Beam Effect */
+    .bulb-beam { position:absolute; bottom: -40px; left: 50%; transform:translateX(-50%); width: 140px; height: 100px; background:radial-gradient(ellipse at top, rgba(255, 200, 80, 0.15) 0%, transparent 70%); filter:blur(15px); pointer-events:none; transition:opacity 0.1s; mix-blend-mode:screen; z-index: 1; }
 
     /* Brightness Value Below */
     .brightness-value-center { text-align:center; font-size: 1.3rem; font-weight: 700; color: #fbbf24; margin-top: 15px; text-shadow: 0 0 10px rgba(251, 191, 36, 0.5); }
@@ -1884,7 +1852,6 @@ input:checked + .slider:before { transform:translateX(20px); }
     .temp-control-advanced { margin-top: 15px; padding: 15px; }
 
     /* Min / Current / Max Labels */
-    /* Min / Current / Max Labels-Compacted */
     .temp-labels { display:flex; justify-content:space-between; align-items:flex-end; margin-bottom: 8px; }
     .temp-label-item { text-align:center; flex: 1; }
     .temp-label-item.current { flex: 1.5; }
@@ -1893,7 +1860,7 @@ input:checked + .slider:before { transform:translateX(20px); }
     .temp-label-value-large { font-size: 1.5rem; font-weight: 700; color: #fbbf24; text-shadow: 0 0 10px rgba(251, 191, 36, 0.5); }
 
     /* Advanced Slider-Compact Pill Shape */
-    .temp-slider-advanced { padding: 5px 0; cursor:pointer; }
+    .temp-slider-advanced { padding: 5px 0; cursor:pointer; margin: 15px 0; }
     .temp-slider-track-advanced { position:relative; height: 32px; background:rgba(30, 30, 30, 0.9); border-radius: 20px; overflow:visible; }
     .temp-slider-fill-advanced { position:absolute; height: 100%; background:linear-gradient(90deg, #3b82f6 0%, #8b5cf6 50%, #ef4444 100%); border-radius: 20px; transition:width 0.1s; box-shadow: 0 0 20px rgba(139, 92, 246, 0.5), inset 0 2px 8px rgba(255, 255, 255, 0.1); }
     .temp-slider-thumb-advanced { position:absolute; top: 50%; transform:translate(-50%, -50%); width: 28px; height: 28px; background:radial-gradient(circle, #ffffff 0%, #f0f0f0 100%); border-radius: 50%; box-shadow: 0 0 15px rgba(255, 255, 255, 0.8), 0 0 30px rgba(139, 92, 246, 0.5), 0 3px 8px rgba(0, 0, 0, 0.3); transition:left 0.1s; cursor:grab; border: 2px solid rgba(255, 255, 255, 0.8); }
@@ -1901,14 +1868,14 @@ input:checked + .slider:before { transform:translateX(20px); }
 
     /* Unified Video Wrapper for Alignment */
     .video-sensor-wrapper {
-  height: 240px;
-  position:relative;
-  width: 100%;
-  border-radius: 12px;
-  overflow:hidden;
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3);
-  border: 1px solid rgba(255, 255, 255, 0.05);
-}
+      height: 180px; /* Reduced from 240px */
+      position:relative;
+      width: 100%;
+      border-radius: 12px;
+      overflow:hidden;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3);
+      border: 1px solid rgba(255, 255, 255, 0.05);
+    }
 
     /* Comfort Zone Indicators */
     .temp-zones { display:flex; justify-content:space-between; margin-top: 12px; padding: 0 10px; }
@@ -2330,13 +2297,15 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
 
   private subs = new Subscription();
 
-  constructor(private api: DashboardApiService,
+  constructor(public api: DashboardApiService,
     public themeService: ThemeService,
     private route: ActivatedRoute,
     private ngZone: NgZone,
     private router: Router,
     public authService: AuthService,
-    private http: HttpClient
+    private http: HttpClient,
+    private elementRef: ElementRef,
+    private datePipe: DatePipe
   ) { }
 
   get isChildUser(): boolean {
@@ -2695,6 +2664,8 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
   lightPercentProxy = 50;
   tempTarget = 22;
   tempPercent = 50;
+  minTempProxy = 15;
+  maxTempProxy = 30;
   curtainOpen = true;
   curtainTargetPos = 100;
   waterLeak = false;
@@ -2771,67 +2742,97 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
   // ... reloadAll ...
 
 
-  // Real-time Notification Logic
-  generateNotifications() {
-    const newNotifs: any[] = [];
 
+
+  // ... (rest of OnInit) ...
+
+  get anyRoomHasSmoke(): boolean {
+    return this.rooms.some(r => r.smoke);
+  }
+
+  get anyRoomHasLeak(): boolean {
+    return this.rooms.some(r => r.leak);
+  }
+
+  get anyRoomHasMotion(): boolean {
+    return this.rooms.some(r => r.motion);
+  }
+
+  dismissAllSmoke() {
+    this.rooms.forEach(r => {
+      if (r.smoke) {
+        r.smoke = false;
+        this.api.removeClientNotification('client-smk-' + r.id);
+      }
+    });
+    if (this.selectedRoom) this.smokeAlert = false;
+  }
+
+  dismissAllLeak() {
+    this.rooms.forEach(r => {
+      if (r.leak) {
+        r.leak = false;
+        this.api.removeClientNotification('client-leak-' + r.id);
+      }
+    });
+    if (this.selectedRoom) this.waterLeak = false;
+  }
+
+  dismissAllMotion() {
     this.rooms.forEach(r => {
       if (r.motion) {
-        newNotifs.push({
-          id: 'mot-' + r.id,
-          icon: 'motion',
+        r.motion = false;
+        this.api.removeClientNotification('client-mot-' + r.id);
+      }
+    });
+    if (this.selectedRoom) this.motionAlert = false;
+  }
+
+  generateNotifications() {
+    this.rooms.forEach(r => {
+      if (r.motion) {
+        this.api.addClientNotification({
+          id: 'client-mot-' + r.id,
           title: 'Motion Detected',
-          desc: `Movement in ${r.name}`,
+          message: `Movement detected in ${r.name}`,
           time: 'Now',
-          isAlert: true
+          type: 'warning'
         });
       }
       if (r.smoke) {
-        newNotifs.push({
-          id: 'smk-' + r.id,
-          icon: 'smoke',
+        this.api.addClientNotification({
+          id: 'client-smk-' + r.id,
           title: 'Smoke Alert',
-          desc: `Smoke detected in ${r.name}!`,
+          message: `Smoke detected in ${r.name}!`,
           time: 'Critical',
-          isAlert: true
+          type: 'alert'
         });
       }
       if (r.leak) {
-        newNotifs.push({
-          id: 'leak-' + r.id,
-          icon: 'water',
+        this.api.addClientNotification({
+          id: 'client-leak-' + r.id,
           title: 'Water Leak',
-          desc: `Leak detected in ${r.name}`,
+          message: `Leak detected in ${r.name}`,
           time: 'Now',
-          isAlert: true
+          type: 'alert'
         });
       }
       if (r.temp > 28) {
-        newNotifs.push({
-          id: 'tmp-' + r.id,
-          icon: 'temp',
+        this.api.addClientNotification({
+          id: 'client-tmp-' + r.id,
           title: 'High Temp',
-          desc: `${r.name} reached ${r.temp}°C`,
+          message: `${r.name} reached ${r.temp}°C`,
           time: 'Now',
-          isAlert: false
-        });
-      }
-      if (!r.doorLocked && (r.id === '1' || r.id === '6')) { // Specific logic for Garage/Kitchen?
-        newNotifs.push({
-          id: 'door-' + r.id,
-          icon: 'lock_open',
-          title: 'Door Unlocked',
-          desc: `${r.name} door is unlocked`,
-          time: 'Warning',
-          isAlert: false
+          type: 'info'
         });
       }
     });
 
-    // Update the Notifications List (merged with existing or replacing?)
-    // For now, let's prepend them to any existing API notifs or just replace.
-    // The user wants: "only show those from sensors". So let's replace.
-    this.notifications = newNotifs;
+    // We no longer overwrite 'this.notifications' locally because Navbar handles it via service.
+    // But if we want to show them in 'notif-widget' ON HOME PAGE too, we should subscribe to service.
+    // Quick fix: Home still has a local 'notifications' array for the widget?
+    // Let's update local array from service so the widget works too.
+    this.api.getNotifications().subscribe(n => this.notifications = n);
   }
 
   // Allow toggling sensors in Room Detail to update the state
@@ -2839,6 +2840,11 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
     if (this.selectedRoom) {
       this.selectedRoom.smoke = !this.selectedRoom.smoke;
       this.smokeAlert = this.selectedRoom.smoke;
+      if (this.selectedRoom.smoke) {
+        this.toast('⚠️ SMS & Email sent: Smoke detected!', 'error');
+      } else {
+        this.api.removeClientNotification('client-smk-' + this.selectedRoom.id);
+      }
       this.generateNotifications();
     }
   }
@@ -2847,16 +2853,51 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
     if (this.selectedRoom) {
       this.selectedRoom.leak = !this.selectedRoom.leak;
       this.waterLeak = this.selectedRoom.leak;
+      if (this.selectedRoom.leak) {
+        this.toast('⚠️ SMS & Email sent: Water Leak detected!', 'error');
+      } else {
+        this.api.removeClientNotification('client-leak-' + this.selectedRoom.id);
+      }
       this.generateNotifications();
     }
   }
 
+  // Also update these for existing methods called from template
+  toggleSmokeAlert() { this.toggleSmoke(); }
+  toggleWaterLeak() { this.toggleLeak(); }
+  toggleMotionAlert() {
+    if (this.selectedRoom) {
+      this.selectedRoom.motion = !this.selectedRoom.motion;
+      this.motionAlert = this.selectedRoom.motion;
+      if (this.selectedRoom.motion) {
+        this.toast('⚠️ SMS & Email sent: Motion detected!', 'info');
+      } else {
+        this.api.removeClientNotification('client-mot-' + this.selectedRoom.id);
+      }
+      this.generateNotifications();
+    }
+  }
 
+  // --- RESTORED HELPERS ---
+  toggleLight() { this.lightPercent = this.lightPercent > 0 ? 0 : 100; this.lightPercentProxy = this.lightPercent; }
+  toggleCurtainWithBackend() { this.curtainOpen = !this.curtainOpen; this.curtainTargetPos = this.curtainOpen ? 100 : 0; }
+
+  toggleWaterMute() { this.waterMuted = !this.waterMuted; }
+  toggleSmokeMute() { this.smokeMuted = !this.smokeMuted; }
+  toggleMotionMute() { this.motionMuted = !this.motionMuted; }
+
+  getMotionVideoSource(): string {
+    return 'assets/motion-male.mp4';
+  }
 
   reloadAll() {
     this.loading = true;
     setTimeout(() => this.loading = false, 500);
   }
+
+
+
+
 
   triggerScene(mode: string) {
     if (mode === 'Good') {
@@ -3124,20 +3165,7 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
   }
 
   // --- CONTROLS ---
-  toggleLight() { this.lightPercent = this.lightPercent > 0 ? 0 : 100; this.lightPercentProxy = this.lightPercent; }
-  toggleCurtainWithBackend() { this.curtainOpen = !this.curtainOpen; this.curtainTargetPos = this.curtainOpen ? 100 : 0; }
-  toggleWaterLeak() { this.waterLeak = !this.waterLeak; }
-  toggleSmokeAlert() { this.smokeAlert = !this.smokeAlert; }
-  toggleMotionAlert() { this.motionAlert = !this.motionAlert; }
 
-  // Mute toggle methods
-  toggleWaterMute() { this.waterMuted = !this.waterMuted; }
-  toggleSmokeMute() { this.smokeMuted = !this.smokeMuted; }
-  toggleMotionMute() { this.motionMuted = !this.motionMuted; }
-
-  getMotionVideoSource(): string {
-    return 'assets/motion-male.mp4';
-  }
 
   // Save brightness to backend with debounce
   private brightnessTimeout: any;

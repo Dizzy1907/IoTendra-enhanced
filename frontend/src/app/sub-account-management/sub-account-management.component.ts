@@ -1,22 +1,18 @@
 import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
 import { SubAccountService, SubAccount, CreateSubAccountRequest } from '../services/sub-account.service';
 
 @Component({
   selector: 'app-sub-account-management',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink],
+  imports: [CommonModule, FormsModule],
   template: `
     <div class="management-shell">
       <!-- Header -->
       <header class="page-header">
         <div class="header-left">
-          <a routerLink="/home" class="back-btn">
-            <svg viewBox="0 0 24 24"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
-            Back
-          </a>
+
           <div class="title-group">
             <h1>🏠 Sub-Account Management</h1>
             <p class="subtitle">Organize your smart home into rooms and zones</p>
@@ -117,7 +113,7 @@ import { SubAccountService, SubAccount, CreateSubAccountRequest } from '../servi
   styles: [`
     @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap');
     
-    :host { display: block; font-family: 'Outfit', sans-serif; min-height: 100vh; background: #0a0c12; color: #f5f5f5; }
+    :host { display: block; font-family: 'Outfit', sans-serif; height: 100vh; overflow: hidden; background: #0a0c12; color: #f5f5f5; }
     
     .management-shell { padding: 30px 50px; max-width: 1400px; margin: 0 auto; }
     

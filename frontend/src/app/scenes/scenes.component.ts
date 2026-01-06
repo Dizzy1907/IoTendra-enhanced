@@ -193,10 +193,10 @@ interface RoomVM {
     /* MATCHING HOME THEME */
     @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap');
 
-    :host { display: block; min-height: 100vh; font-family: 'Outfit', sans-serif; }
+    :host { display: block; height: 100vh; overflow: hidden; font-family: 'Outfit', sans-serif; }
 
     .cyber-shell {
-      position: relative; min-height: 100vh;
+      position: relative; height: 100%; overflow: hidden;
       /* removed hardcoded background to let global theme show through */
       color: var(--txt);
       padding-top: 20px;
@@ -205,7 +205,8 @@ interface RoomVM {
     /* LAYOUT */
     .dashboard-grid { 
        display: grid; grid-template-columns: 1fr 340px; gap: 50px; 
-       padding: 0 40px; max-width: 1700px; margin: 0 auto; 
+       padding: 0 40px; max-width: 1700px; margin: 0 auto;
+       height: calc(100% - 20px); /* Subtract top padding */
     }
 
     /* HEADER */

@@ -1,13 +1,12 @@
 import { Component, OnInit, Input } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
 import { RoleService, Role, Room, Device, UpdateRoleRequest } from '../services/role.service';
 
 @Component({
   selector: 'app-role-management',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink],
+  imports: [CommonModule, FormsModule],
   templateUrl: './role-management.component.html',
   styleUrls: ['./role-management.component.css']
 })
