@@ -17,6 +17,33 @@ export class RoleManagementComponent implements OnInit {
   availableRooms: Room[] = [];
   availableDevices: Device[] = [];
 
+  // Create role properties
+  creatingRole: boolean = false;
+  selectedBaseRoleId: string = '';
+  baseRolePermissions: any = {
+    canManageUsers: false,
+    canManageRoles: false,
+    canManageDevices: false,
+    canManageRooms: false,
+    canViewReports: false,
+    canManageSystem: false
+  };
+
+  createForm: any = {
+    name: '',
+    description: '',
+    permissions: {
+      canManageUsers: false,
+      canManageRoles: false,
+      canManageDevices: false,
+      canManageRooms: false,
+      canViewReports: false,
+      canManageSystem: false
+    },
+    allowedRooms: [],
+    allowedDevices: []
+  };
+
   editForm: UpdateRoleRequest = {
     name: '',
     description: '',
@@ -155,6 +182,95 @@ export class RoleManagementComponent implements OnInit {
         this.loadRoles();
       },
       error: (err) => console.error('Failed to update role', err)
+    });
+  }
+
+  deleteRole(role: Role) {
+    // Prevent deletion of Admin role
+    if (role.name === 'Admin') {
+      alert('The Admin role cannot be deleted.');
+      return;
+    }
+
+    // Prevent deletion of roles with users
+    if ((role.userCount || 0) > 0) {
+      alert(`Cannot delete role "${role.name}". ${role.userCount} user(s) are assigned to this role.`);
+      return;
+    }
+
+    if (!confirm(`Are you sure you want to delete the "${role.name}" role? This action cannot be undone.`)) {
+      return;
+    }
+
+    this.roleService.deleteRole(role.id).subscribe({
+      next: () => {
+        console.log(`Role "${role.name}" deleted successfully`);
+        this.closeEditor();
+        this.loadRoles();
+      },
+      error: (err) => {
+        console.error('Failed to delete role', err);
+        alert(`Failed to delete role: ${err.error?.message || 'Unknown error'}`);
+      }
+    });
+  }
+
+  startCreateRole() {
+    this.creatingRole = true;
+    this.selectedBaseRoleId = '';
+    this.createForm = {
+      name: '',
+      description: '',
+      permissions: {
+        canManageUsers: false,
+        canManageRoles: false,
+        canManageDevices: false,
+        canManageRooms: false,
+        canViewReports: false,
+        canManageSystem: false
+      },
+      allowedRooms: [],
+      allowedDevices: []
+    };
+  }
+
+  onBaseRoleChange() {
+    const baseRole = this.roles.find(r => r.id === this.selectedBaseRoleId);
+    if (!baseRole) return;
+
+    // Load base role details to get permissions
+    this.roleService.getRoleById(baseRole.id).subscribe({
+      next: (roleDetails) => {
+        // Copy permissions from base role
+        this.baseRolePermissions = { ...roleDetails.permissions };
+        this.createForm.permissions = { ...roleDetails.permissions };
+      },
+      error: (err) => console.error('Failed to load base role details', err)
+    });
+  }
+
+  cancelCreateRole() {
+    this.creatingRole = false;
+    this.selectedBaseRoleId = '';
+  }
+
+  createNewRole() {
+    if (!this.createForm.name || !this.selectedBaseRoleId) {
+      alert('Please enter a role name and select a base role.');
+      return;
+    }
+
+    // Call backend to create role
+    this.roleService.createRole(this.createForm).subscribe({
+      next: () => {
+        console.log(`Role "${this.createForm.name}" created successfully`);
+        this.cancelCreateRole();
+        this.loadRoles();
+      },
+      error: (err) => {
+        console.error('Failed to create role', err);
+        alert(`Failed to create role: ${err.error?.message || 'Unknown error'}`);
+      }
     });
   }
 }

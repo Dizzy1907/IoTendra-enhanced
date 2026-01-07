@@ -101,11 +101,9 @@ namespace IoTendra.Infrastructure.Services
         {
             var systemRoles = new[]
             {
-                new { Name = "System Admin", Type = RoleType.Admin, UrlPrefix = "admin", Description = "Full system access" },
-                new { Name = "Tenant Admin", Type = RoleType.HomeOwner, UrlPrefix = "manager", Description = "Home owner with user management" },
-                new { Name = "Manager", Type = RoleType.Adult, UrlPrefix = "manager", Description = "Limited management access" },
-                new { Name = "Operator", Type = RoleType.Adult, UrlPrefix = "operator", Description = "Device control access" },
-                new { Name = "Viewer", Type = RoleType.Adult, UrlPrefix = "viewer", Description = "Read-only access" },
+                new { Name = "Admin", Type = RoleType.Admin, UrlPrefix = "admin", Description = "Full system access" },
+                new { Name = "HomeOwner", Type = RoleType.HomeOwner, UrlPrefix = "homeowner", Description = "Home owner with full management" },
+                new { Name = "Adult", Type = RoleType.Adult, UrlPrefix = "adult", Description = "Limited management access" },
                 new { Name = "Child", Type = RoleType.Child, UrlPrefix = "child", Description = "Child-safe device access" }
             };
 

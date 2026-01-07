@@ -243,6 +243,7 @@ if (app.Environment.IsDevelopment())
     {
         // Auth endpoints'leri bypass et
         if (context.Request.Path.StartsWithSegments("/api/auth") ||
+            context.Request.Path.StartsWithSegments("/api/support") ||
             context.Request.Path.StartsWithSegments("/health") ||
             context.Request.Path.StartsWithSegments("/swagger") ||
             context.Request.Path.StartsWithSegments("/hubs"))

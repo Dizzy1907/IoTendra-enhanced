@@ -50,7 +50,7 @@ export interface RoomVM {
 @Component({
   selector: 'app-home',
   standalone: true,
-  imports: [CommonModule, FormsModule, HttpClientModule],
+  imports: [CommonModule, FormsModule, HttpClientModule, RouterLink],
   providers: [DatePipe],
   template: `
     <div class="cyber-shell" [attr.data-theme]="theme$ | async" [class.child-theme]="isChildUser">
@@ -127,9 +127,9 @@ export interface RoomVM {
                           </div>
                       </div>
                       <div class="qa-buttons">
-                          <button class="act-btn security" [class.active]="securityArmed" (click)="securityArmed = !securityArmed; playClickSound()">
-                              <div class="icon-circle"><svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></div>
-                              <span>{{securityArmed ? 'Armed' : 'Arm Security'}}</span>
+                          <button class="act-btn security" [routerLink]="['/' + userRole + '/support']" (click)="playClickSound()">
+                              <div class="icon-circle"><svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></div>
+                              <span>Support</span>
                           </button>
                           <button class="act-btn" [class.active]="moodLighting" (click)="triggerScene('Mood'); playClickSound()">
                               <div class="icon-circle"><svg viewBox="0 0 24 24"><path d="M12 2v8"/><path d="m4.93 4.93 1.41 1.41"/><path d="M2 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="M12 18v4"/><path d="m17.66 17.66 1.41 1.41"/><path d="M20 12h2"/><path d="m19.07 4.93-1.41 1.41"/></svg></div>
@@ -2228,6 +2228,8 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
 
   // Sensor Analytics
   historyData: any[] = [];
+  private _cachedHistoryPath: string = '';
+  private _cachedHistoryGradientPath: string = '';
   selectedHistorySensor: string = 'Temperature Sensor';
   selectedTimeRange: string = '1h';
   sensorFlowData: any[] = [];
@@ -2257,6 +2259,11 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
 
   get isChildUser(): boolean {
     return this.authService.currentUser?.role === 'Child';
+  }
+
+  get userRole(): string {
+    const role = this.authService.currentUser?.role || 'User';
+    return role.charAt(0).toUpperCase() + role.slice(1).toLowerCase();
   }
 
   canControlRoom(roomId: string | undefined): boolean {
@@ -3252,7 +3259,7 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
     };
 
     const targetUnits = unitMap[sensorType] || [];
-    
+
     const minutesMap: Record<string, number> = {
       '10m': 10,
       '1h': 60,
@@ -3262,32 +3269,40 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
       '1w': 10080
     };
     const minutes = minutesMap[this.selectedTimeRange] || 1440;
-    const hours = Math.max(1, Math.ceil(minutes / 60));
 
     console.log(`\n=== FETCHING DATA ===`);
-    console.log(`Sensor: ${sensorType}, Range: ${this.selectedTimeRange} (${minutes} min, requesting ${hours}h)`);
+    console.log(`Sensor: ${sensorType}, Range: ${this.selectedTimeRange} (${minutes} min)`);
     console.log(`Current time: ${new Date().toISOString()}`);
 
-    this.http.get<any[]>(`http://localhost:5083/api/readings?page=1&size=5000&hours=${hours}`).subscribe({
+    this.http.get<any[]>(`http://localhost:5083/api/readings?minutes=${minutes}`).subscribe({
       next: (data) => {
         console.log(`API returned ${data.length} readings`);
-        
+
         let filtered = data;
         if (targetUnits.length > 0) {
           filtered = data.filter(d => targetUnits.includes(d.unit));
         }
 
-        const cutoffTime = new Date(Date.now() - minutes * 60 * 1000);
-        console.log(`Cutoff time: ${cutoffTime.toISOString()}`);
-        
-        const beforeFilter = filtered.length;
-        filtered = filtered.filter(d => {
-          const ts = new Date(d.timestamp);
-          return ts >= cutoffTime;
-        });
-        console.log(`Time filter: ${beforeFilter} -> ${filtered.length} readings`);
+        console.log(`After unit filter: ${filtered.length} readings`);
 
         this.historyData = filtered.sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime());
+
+        // Aggressive downsampling for smooth performance - target ~100-200 points
+        const targetPoints = 150;
+
+        if (this.historyData.length > targetPoints) {
+          const samplingRate = Math.ceil(this.historyData.length / targetPoints);
+          const downsampled = [];
+          for (let i = 0; i < this.historyData.length; i += samplingRate) {
+            downsampled.push(this.historyData[i]);
+          }
+          // Always include the last point to preserve time range
+          if (downsampled[downsampled.length - 1] !== this.historyData[this.historyData.length - 1]) {
+            downsampled.push(this.historyData[this.historyData.length - 1]);
+          }
+          console.log(`Downsampled from ${this.historyData.length} to ${downsampled.length} points (every ${samplingRate}th point)`);
+          this.historyData = downsampled;
+        }
 
         if (this.historyData.length > 0) {
           console.log(`FIRST: ${this.historyData[0].timestamp}`);
@@ -3306,12 +3321,14 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
           this.maxVal = null;
           this.avgVal = null;
         }
-        
-        // Force complete UI refresh
+
+        // Force complete UI refresh and recalculate paths
         this.historyData = [...this.historyData];
+        this._cachedHistoryPath = this.calculateHistoryPath();
+        this._cachedHistoryGradientPath = this.calculateHistoryGradientPath();
         this.chartUpdateKey = Date.now(); // Change key to force re-render
         setTimeout(() => this.cdr.detectChanges(), 0);
-        
+
         console.log(`=== DONE ===\n`);
       },
       error: (err) => console.error('API ERROR:', err)
@@ -3319,6 +3336,10 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
   }
 
   get historyPath(): string {
+    return this._cachedHistoryPath;
+  }
+
+  private calculateHistoryPath(): string {
     if (!this.historyData || this.historyData.length < 2) return '';
 
     const width = 800;
@@ -3340,39 +3361,49 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
     });
 
     if (points.length === 0) return '';
-    
+
     const path = `M${points[0]} L${points.slice(1).join(' L')}`;
     console.log(`Generated path with ${points.length} points`);
     return path;
   }
 
   get historyGradientPath(): string {
-    const linePath = this.historyPath;
+    return this._cachedHistoryGradientPath;
+  }
+
+  private calculateHistoryGradientPath(): string {
+    const linePath = this._cachedHistoryPath;
     if (!linePath) return '';
-    
+
     // Extract points from the line path and create a filled area
-    const pathData = linePath.replace('M', '').replace(/L/g, ' ');
-    const points = pathData.trim().split(' ');
-    
-    if (points.length === 0) return '';
-    
-    // Create a closed path for the gradient fill
-    // Start from bottom-left, follow the line, then close at bottom-right
-    return `M0,180 L${pathData} L800,180 Z`;
+    const width = 800;
+    const height = 180;
+    return `${linePath} L${width},${height} L0,${height} Z`;
   }
 
   getHistoryLabel(i: number): string {
     if (!this.historyData.length) return '';
-    
+
     const dataIndex = Math.floor((this.historyData.length - 1) * i / 4);
     const dataPoint = this.historyData[dataIndex];
-    
+
     if (!dataPoint) return '';
-    
+
     const time = new Date(dataPoint.timestamp);
-    const label = time.getHours().toString().padStart(2, '0') + ':' + 
-           time.getMinutes().toString().padStart(2, '0') + ':' +
-           time.getSeconds().toString().padStart(2, '0');
+
+    // For longer time ranges, show date + time
+    if (this.selectedTimeRange === '1w' || this.selectedTimeRange === '24h') {
+      const month = (time.getMonth() + 1).toString().padStart(2, '0');
+      const day = time.getDate().toString().padStart(2, '0');
+      const hours = time.getHours().toString().padStart(2, '0');
+      const mins = time.getMinutes().toString().padStart(2, '0');
+      return `${month}/${day} ${hours}:${mins}`;
+    }
+
+    // For shorter ranges, show time only
+    const label = time.getHours().toString().padStart(2, '0') + ':' +
+      time.getMinutes().toString().padStart(2, '0') + ':' +
+      time.getSeconds().toString().padStart(2, '0');
     return label;
   }
 

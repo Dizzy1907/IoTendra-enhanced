@@ -5,6 +5,7 @@ namespace IoTendra.Api.Controllers
 {
     [ApiController]
     [Route("api/[controller]")]
+    [Authorize] // SECURITY: Authentication required
     public class DashboardController : ControllerBase
     {
         [HttpGet("recommendations")]

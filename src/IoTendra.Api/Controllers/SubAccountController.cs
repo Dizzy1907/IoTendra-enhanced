@@ -9,6 +9,7 @@ namespace IoTendra.Api.Controllers
 {
     [ApiController]
     [Route("api/[controller]")]
+    [Authorize] // SECURITY: Authentication required
     public class SubAccountController : ControllerBase
     {
         private readonly IApplicationDbContext _context;

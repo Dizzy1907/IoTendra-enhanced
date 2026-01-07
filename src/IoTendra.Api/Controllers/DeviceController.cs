@@ -9,7 +9,7 @@ namespace IoTendra.Api.Controllers
 {
     [ApiController]
     [Route("api/[controller]")]
-    // [Authorize] // Temporarily disabled for testing
+    [Authorize] // SECURITY: Authentication required
     public class DeviceController : ControllerBase
     {
         private readonly IDeviceService _deviceService;

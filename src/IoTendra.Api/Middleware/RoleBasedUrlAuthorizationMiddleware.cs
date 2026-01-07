@@ -74,6 +74,7 @@ namespace IoTendra.Api.Middleware
             {
                 "/api/auth",
                 "/api/health",
+                "/api/support",
                 "/swagger",
                 "/hubs",
                 "/login",

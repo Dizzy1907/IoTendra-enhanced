@@ -19,10 +19,10 @@ import { DashboardApiService, NotificationDto } from '../../../services/dashboar
            <a class="nav-link" [routerLink]="['/' + userRole + '/tour']" routerLinkActive="active">Tour</a>
            <a class="nav-link" [routerLink]="['/' + userRole + '/scenes']" routerLinkActive="active">Scenes</a>
            <a class="nav-link" *ngIf="canViewRules" [routerLink]="['/' + userRole + '/rules']" routerLinkActive="active">Rules</a>
-           <a class="nav-link" *ngIf="canViewSecurity" [routerLink]="['/' + userRole + '/security']" routerLinkActive="active">Security</a>
-           <a class="nav-link" *ngIf="canViewDevices" [routerLink]="['/' + userRole + '/devices']" routerLinkActive="active">Devices</a>
-           <a class="nav-link" *ngIf="canViewSubAccounts" [routerLink]="['/' + userRole + '/sub-accounts']" routerLinkActive="active">Sub-Accounts</a>
-         </div>
+            <a class="nav-link" *ngIf="canViewDevices" [routerLink]="['/' + userRole + '/devices']" routerLinkActive="active">Devices</a>
+            <a class="nav-link" *ngIf="canViewSubAccounts" [routerLink]="['/' + userRole + '/sub-accounts']" routerLinkActive="active">Sub-Accounts</a>
+            <a class="nav-link" *ngIf="canViewSecurity" [routerLink]="['/' + userRole + '/security']" routerLinkActive="active">Security</a>
+          </div>
       </div>
       <div class="nav-right">
          <!-- NOTIFICATION BELL -->
@@ -344,6 +344,15 @@ export class NavbarComponent implements OnInit {
   showProfileMenu = false;
 
   readonly fallbackAvatar = 'data:image/svg+xml;charset=utf-8,%3Csvg xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22 viewBox%3D%220 0 24 24%22 fill%3D%22none%22 stroke%3D%22%2394a3b8%22 stroke-width%3D%222%22 stroke-linecap%3D%22round%22 stroke-linejoin%3D%22round%22%3E%3Cpath d%3D%22M20 21v-2a4 4 0 0 0-4-4H4a4 4 0 0 0-4 4v2%22%2F%3E%3Ccircle cx%3D%2212%22 cy%3D%227%22 r%3D%224%22%2F%3E%3C%2Fsvg%3E';
+
+  navItems = [
+    { label: 'Tour', route: '/tour', icon: 'home' },
+    { label: 'Scenes', route: '/scenes', icon: 'layers' },
+    { label: 'Rules', route: '/rules', icon: 'zap' },
+    { label: 'Devices', route: '/devices', icon: 'cpu' },
+    { label: 'Sub-Accounts', route: '/sub-accounts', icon: 'users' },
+    { label: 'Security', route: '/security', icon: 'shield', adminOnly: true }
+  ];
 
   constructor(
     public authService: AuthService,

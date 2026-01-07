@@ -122,7 +122,7 @@ import { AuditLogService } from '../services/audit-log.service';
                       </td>
                       <td class="dim">{{ u.lastLoginAt | date:'short' }}</td>
                       <td>
-                        <div style="display: flex; gap: 6px;">
+                        <div style="display: flex; gap: 6px;" *ngIf="u.role !== 'Admin'">
                           <button class="edit-icon-btn" (click)="openEditUser(u)" title="Edit User">
                             <svg viewBox="0 0 24 24"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
                           </button>
@@ -477,15 +477,16 @@ export class SecurityComponent implements OnInit {
   }
 
   loadRoles() {
-    this.http.get<any[]>(`${this.apiUrl}/roles`).subscribe({
+    this.http.get<any[]>('http://localhost:5083/api/Role?assignableOnly=true').subscribe({
       next: (data) => {
         this.availableRoles = data;
-        // Default to first role if none selected
+        console.log('Loaded assignable roles (excluding Admin):', this.availableRoles);
+        // Set default role if none selected
         if (this.availableRoles.length > 0 && !this.newRole) {
           this.newRole = this.availableRoles[0].id;
         }
       },
-      error: (err) => console.error('Failed to load roles', err)
+      error: (err) => console.error('Error loading roles', err)
     });
   }
 

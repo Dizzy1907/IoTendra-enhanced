@@ -44,7 +44,7 @@ namespace IoTendra.Infrastructure.Persistence.Mongo.Documents
         /// </summary>
         public IoTendra.Domain.Entities.SensorReading ToEntity()
         {
-            return new IoTendra.Domain.Entities.SensorReading(DeviceId, Value, Unit);
+            return new IoTendra.Domain.Entities.SensorReading(DeviceId, Value, Unit, Timestamp);
         }
     }
 }

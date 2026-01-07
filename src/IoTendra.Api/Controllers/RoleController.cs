@@ -20,13 +20,21 @@ namespace IoTendra.Api.Controllers
         }
 
         [HttpGet]
-        public async Task<IActionResult> GetRoles()
+        public async Task<IActionResult> GetRoles([FromQuery] bool assignableOnly = false)
         {
-            var roles = await _context.Roles
+            var rolesQuery = _context.Roles
                 .Include(r => r.Permissions)
-                .ThenInclude(rp => rp.Permission)
-                .OrderBy(r => r.Name)
-                .ToListAsync();
+                .ThenInclude(rp => rp.Permission);
+            
+            var roles = await rolesQuery.ToListAsync();
+            
+            // Filter Admin role if assignableOnly
+            if (assignableOnly)
+            {
+                roles = roles.Where(r => r.Type != Domain.Entities.RoleType.Admin).ToList();
+            }
+            
+            roles = roles.OrderBy(r => r.Name).ToList();
 
             var roleDtos = new List<object>();
 
@@ -88,6 +96,46 @@ namespace IoTendra.Api.Controllers
             });
         }
 
+        [HttpPost]
+        public async Task<IActionResult> CreateRole([FromBody] CreateRoleRequest request)
+        {
+            // Validate role name
+            if (string.IsNullOrWhiteSpace(request.Name) || request.Name.Length < 2 || request.Name.Length > 50)
+            {
+                return BadRequest(new { message = "Role name must be between 2 and 50 characters" });
+            }
+            
+            // Validate role name is unique
+            var existingRole = await _context.Roles.FirstOrDefaultAsync(r => r.Name == request.Name);
+            if (existingRole != null)
+            {
+                return BadRequest(new { message = "A role with this name already exists" });
+            }
+
+            // Create new role (always as non-system role)
+            var newRole = new Domain.Entities.Role(
+                request.Name,
+                Domain.Entities.RoleType.Adult, // Default to Adult type for custom roles
+                request.Name.ToLower().Replace(" ", "-"),
+                request.Description,
+                isSystemRole: false
+            );
+
+            _context.Roles.Add(newRole);
+            await _context.SaveChangesAsync(CancellationToken.None);
+
+            // Log the creation
+            var adminUser = HttpContext.User.Identity?.Name ?? "admin";
+            await _auditLog.InsertAsync(new AuditLog(
+                adminUser,
+                "ROLE_CREATED",
+                newRole.Name,
+                $"New custom role created"
+            ));
+
+            return Ok(new { message = "Role created successfully", roleId = newRole.Id });
+        }
+
         [HttpPut("{id}")]
         public async Task<IActionResult> UpdateRole(Guid id, [FromBody] UpdateRoleRequest request)
         {
@@ -96,7 +144,32 @@ namespace IoTendra.Api.Controllers
                 .FirstOrDefaultAsync(r => r.Id == id);
             
             if (role == null) return NotFound();
-            if (role.IsSystemRole) return BadRequest("System roles cannot be modified.");
+            
+            // SECURITY: Prevent modifying system roles
+            if (role.IsSystemRole || role.Type == Domain.Entities.RoleType.Admin || 
+                role.Type == Domain.Entities.RoleType.HomeOwner || 
+                role.Type == Domain.Entities.RoleType.Adult || 
+                role.Type == Domain.Entities.RoleType.Child)
+            {
+                await _auditLog.InsertAsync(new AuditLog(
+                    HttpContext.User.Identity?.Name ?? "Unknown",
+                    "SECURITY_VIOLATION",
+                    role.Name,
+                    $"Attempted to modify system role {role.Name} (blocked)"
+                ));
+                
+                Console.WriteLine($"[SECURITY] Blocked attempt to modify system role {role.Name}");
+                
+                return BadRequest(new { message = "Cannot modify system roles. This attempt has been logged." });
+            }
+            
+            // ADMIN PROTECTION: Cannot edit Admin role
+            if (role.Type == Domain.Entities.RoleType.Admin)
+            {
+                return BadRequest(new { message = "The Admin role cannot be modified" });
+            }
+            
+            if (role.IsSystemRole) return BadRequest(new { message = "System roles cannot be modified" });
 
             // Update basic details
             role.UpdateDetails(request.Name ?? role.Name, request.Description);
@@ -167,6 +240,67 @@ namespace IoTendra.Api.Controllers
             return Ok(new { message = "Role updated successfully" });
         }
 
+        [HttpDelete("{id}")]
+        public async Task<IActionResult> DeleteRole(Guid id)
+        {
+            var role = await _context.Roles
+                .Include(r => r.Users)
+                .FirstOrDefaultAsync(r => r.Id == id);
+            
+            if (role == null) return NotFound(new { message = "Role not found" });
+            
+            // SECURITY: Prevent deletion of system roles
+            if (role.IsSystemRole || role.Type == Domain.Entities.RoleType.Admin || 
+                role.Type == Domain.Entities.RoleType.HomeOwner || 
+                role.Type == Domain.Entities.RoleType.Adult || 
+                role.Type == Domain.Entities.RoleType.Child)
+            {
+                await _auditLog.InsertAsync(new AuditLog(
+                    HttpContext.User.Identity?.Name ?? "Unknown",
+                    "SECURITY_VIOLATION",
+                    role.Name,
+                    $"Attempted to delete system role {role.Name} (blocked)"
+                ));
+                
+                Console.WriteLine($"[SECURITY] Blocked attempt to delete system role {role.Name}");
+                
+                return BadRequest(new { message = "Cannot delete system roles. This attempt has been logged." });
+            }
+            
+            // ADMIN PROTECTION: Cannot delete Admin role (redundant but explicit)
+            if (role.Type == Domain.Entities.RoleType.Admin)
+            {
+                return BadRequest(new { message = "The Admin role cannot be deleted" });
+            }
+            
+            // Cannot delete system roles
+            if (role.IsSystemRole)
+            {
+                return BadRequest(new { message = "System roles cannot be deleted" });
+            }
+            
+            // Cannot delete roles that have users assigned
+            var userCount = await _context.Users.CountAsync(u => u.RoleId == id);
+            if (userCount > 0)
+            {
+                return BadRequest(new { message = $"Cannot delete role. {userCount} user(s) are assigned to this role" });
+            }
+            
+            _context.Roles.Remove(role);
+            await _context.SaveChangesAsync(CancellationToken.None);
+            
+            // Log the deletion
+            var adminUser = HttpContext.User.Identity?.Name ?? "admin";
+            await _auditLog.InsertAsync(new AuditLog(
+                adminUser,
+                "ROLE_DELETED",
+                role.Name,
+                $"Role deleted"
+            ));
+            
+            return Ok(new { message = "Role deleted successfully" });
+        }
+
         [HttpGet("rooms")]
         public async Task<IActionResult> GetRooms()
         {
@@ -227,8 +361,11 @@ namespace IoTendra.Api.Controllers
         {
             return roleName switch
             {
-                "SystemAdmin" => "⚙️",
-                "TenantAdmin" => "👑",
+                "Admin" => "⚙️",
+                "System Admin" => "⚙️",
+                "HomeOwner" => "👑",
+                "Tenant Admin" => "👑",
+                "Adult" => "👨‍💼",
                 "Manager" => "👨‍💼",
                 "Operator" => "🔧",
                 "Viewer" => "👁️",
@@ -241,8 +378,11 @@ namespace IoTendra.Api.Controllers
         {
              return roleName switch
             {
-                "SystemAdmin" => "System",
-                "TenantAdmin" => "Management",
+                "Admin" => "System",
+                "System Admin" => "System",
+                "HomeOwner" => "Management",
+                "Tenant Admin" => "Management",
+                "Adult" => "Management",
                 "Manager" => "Management",
                 "Operator" => "Operations",
                 "Viewer" => "Access",

@@ -38,12 +38,21 @@ namespace IoTendra.Api.Controllers
         /// Tüm sensör verilerini getir
         /// </summary>
         [HttpGet]
-        public async Task<ActionResult> GetAll([FromQuery] int page = 1, [FromQuery] int size = 500, [FromQuery] int hours = 24)
+        public async Task<ActionResult> GetAll([FromQuery] int page = 1, [FromQuery] int size = 500, [FromQuery] int minutes = 1440)
         {
             var to = DateTime.UtcNow;
-            var from = DateTime.UtcNow.AddHours(-hours); // Default last 24 hours
+            var from = DateTime.UtcNow.AddMinutes(-minutes);
             
-            var readings = await _sensorRepository.GetByTimeRangeAsync(from, to, Math.Max(size, 2000)); // Ensure enough data for 24h
+            // Calculate appropriate limit based on time range
+            // With 2-second intervals and 5 devices: 
+            // 10min = ~1500, 1h = ~9000, 6h = ~54000, 24h = ~216000, 1w = ~1.5M
+            int calculatedLimit = minutes <= 10 ? 2000 :      // 10m
+                                 minutes <= 60 ? 10000 :       // 1h
+                                 minutes <= 360 ? 60000 :      // 6h  
+                                 minutes <= 1440 ? 250000 :    // 24h
+                                 1000000;                      // 1w
+            
+            var readings = await _sensorRepository.GetByTimeRangeAsync(from, to, calculatedLimit);
             
             var result = readings.Select(r => new {
                 r.Id,
@@ -51,7 +60,7 @@ namespace IoTendra.Api.Controllers
                 r.Unit,
                 r.Timestamp,
                 DeviceId = r.DeviceId
-            }).Skip((page - 1) * size).Take(size);
+            });
 
             return Ok(result);
         }

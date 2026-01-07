@@ -8,6 +8,7 @@ namespace IoTendra.Api.Controllers
 {
     [ApiController]
     [Route("api/[controller]")]
+    [Authorize] // SECURITY: Require authentication for all endpoints
     public class SecurityController : ControllerBase
     {
         private readonly IApplicationDbContext _context;
@@ -86,6 +87,28 @@ namespace IoTendra.Api.Controllers
             {
                 Console.WriteLine($"[CREATE_USER] Request: Username={request.UserName}, Email={request.Email}, RoleId={request.RoleId}");
                 
+                // Validate username
+                if (string.IsNullOrWhiteSpace(request.UserName) || request.UserName.Length < 3 || request.UserName.Length > 50)
+                {
+                    return BadRequest(new { message = "Username must be between 3 and 50 characters" });
+                }
+                
+                if (!System.Text.RegularExpressions.Regex.IsMatch(request.UserName, @"^[a-zA-Z0-9_-]+$"))
+                {
+                    return BadRequest(new { message = "Username can only contain letters, numbers, hyphens, and underscores" });
+                }
+                
+                // Validate email
+                if (string.IsNullOrWhiteSpace(request.Email))
+                {
+                    return BadRequest(new { message = "Email is required" });
+                }
+                
+                if (!System.Text.RegularExpressions.Regex.IsMatch(request.Email, @"^[^@\s]+@[^@\s]+\.[^@\s]+$"))
+                {
+                    return BadRequest(new { message = "Invalid email format" });
+                }
+                
                 // Check if user already exists
                 var existingUser = await _context.Users
                     .FirstOrDefaultAsync(u => u.Email == request.Email || u.UserName == request.UserName);
@@ -106,6 +129,21 @@ namespace IoTendra.Api.Controllers
                     var specificRole = await _context.Roles.FirstOrDefaultAsync(r => r.Id == request.RoleId.Value);
                     if (specificRole != null)
                     {
+                        // SECURITY: Prevent creating users with Admin role
+                        if (specificRole.Type == RoleType.Admin)
+                        {
+                            await _auditLog.InsertAsync(new AuditLog(
+                                User.Identity?.Name ?? "Unknown",
+                                "SECURITY_VIOLATION",
+                                request.UserName,
+                                $"Attempted to create user {request.UserName} with Admin role (blocked)"
+                            ));
+                            
+                            Console.WriteLine($"[SECURITY] Blocked attempt to create user with Admin role: {request.UserName}");
+                            
+                            return BadRequest(new { message = "Cannot create users with Admin role. This attempt has been logged." });
+                        }
+                        
                         role = specificRole;
                     }
                 }
@@ -239,11 +277,20 @@ namespace IoTendra.Api.Controllers
                     return NotFound(new { message = $"User not found with ID {id}. Available Users in DB: {userList}" });
                 }
 
-                // Prevent deleting admin users
-                // if (user.UserRole?.Name?.Contains("Admin") == true)
-                // {
-                //    return BadRequest(new { message = "Cannot delete admin users." });
-                // }
+                // SECURITY: Prevent deleting admin users
+                if (user.UserRole?.Type == RoleType.Admin)
+                {
+                    await _auditLog.InsertAsync(new AuditLog(
+                        User.Identity?.Name ?? "Unknown",
+                        "SECURITY_VIOLATION",
+                        user.UserName,
+                        $"Attempted to delete Admin user {user.UserName} (blocked)"
+                    ));
+                    
+                    Console.WriteLine($"[SECURITY] Blocked attempt to delete Admin user {user.UserName} by {User.Identity?.Name ?? "Unknown"}");
+                    
+                    return BadRequest(new { message = "Cannot delete Admin users. This attempt has been logged." });
+                }
 
                 _context.Users.Remove(user);
                 await _context.SaveChangesAsync(HttpContext.RequestAborted);
@@ -328,6 +375,22 @@ namespace IoTendra.Api.Controllers
                     var newRole = await _context.Roles.FirstOrDefaultAsync(r => r.Id == request.RoleId.Value);
                     if (newRole != null)
                     {
+                        // SECURITY: Prevent assigning Admin role
+                        if (newRole.Type == RoleType.Admin)
+                        {
+                            // Log the unauthorized attempt
+                            await _auditLog.InsertAsync(new AuditLog(
+                                User.Identity?.Name ?? "Unknown",
+                                "SECURITY_VIOLATION",
+                                user.UserName,
+                                $"Attempted to assign Admin role to user {user.UserName} (blocked)"
+                            ));
+                            
+                            Console.WriteLine($"[SECURITY] Blocked attempt to assign Admin role to user {user.UserName} by {User.Identity?.Name ?? "Unknown"}");
+                            
+                            return BadRequest(new { message = "Cannot assign Admin role to users. This attempt has been logged." });
+                        }
+                        
                         user.UpdateRole(newRole.Id);
                     }
                 }
