@@ -96,6 +96,22 @@ namespace IoTendra.Infrastructure.Persistence
                 adminUser.SetPassword(passwordHash);
                 adminUser.UpdateRole(systemAdminRole.Id);
             }
+
+            // 4. Ensure Manager User Exists (as reported by user)
+            var managerUser = await context.Users.FirstOrDefaultAsync(u => u.UserName == "manager");
+            if (managerUser == null)
+            {
+                // Find or create Manager Role
+                var managerRole = await context.Roles.FirstOrDefaultAsync(r => r.Name == "Manager");
+                if (managerRole != null) 
+                {
+                    var passwordHash = HashPassword("123456");
+                    managerUser = new User("manager", "manager@iotendra.com", systemTenant.Id, managerRole.Id);
+                    managerUser.SetPassword(passwordHash);
+                    context.Users.Add(managerUser);
+                    Console.WriteLine("Seeded Manager User");
+                }
+            }
             
             await context.SaveChangesAsync();
         }
@@ -107,27 +123,114 @@ namespace IoTendra.Infrastructure.Persistence
             // Get System Tenant for claiming devices
             var systemTenant = await context.Tenants.FirstOrDefaultAsync(t => t.Name == "System Owner");
             
-            // Device definitions: (Name, SerialNumber, MqttTopic, Type)
-            var devicesToSeed = new[]
+            // Device definitions: (Name, SerialNumber, MqttTopic, Type, Room)
+            var devicesToSeed = new (string Name, string Serial, string Topic, DeviceType Type, string Room)[]
             {
-                ("Temperature Sensor", "SENSOR-TEMP-001", "home/sensors/temperature", DeviceType.Sensor),
-                ("Motion Sensor", "SENSOR-MOTION-001", "home/sensors/motion", DeviceType.Sensor),
-                ("Water Leak Sensor", "SENSOR-WATER-001", "home/sensors/waterleak", DeviceType.Sensor),
-                ("Curtain Controller", "SENSOR-CURTAIN-001", "home/sensors/curtain", DeviceType.Actuator),
-                ("Light Sensor", "SENSOR-LIGHT-001", "home/sensors/light", DeviceType.Sensor),
-                ("CO2/Smoke Sensor", "SENSOR-CO2-001", "home/sensors/co2smoke", DeviceType.Sensor)
+                // Empty
             };
 
-            foreach (var (name, serial, topic, type) in devicesToSeed)
+            // EXPLICIT REMOVAL OF DUMMY DEVICES
+            var dummySerials = new[] { 
+                "SENSOR-TEMP-001", "SENSOR-MOTION-001", "SENSOR-WATER-001", 
+                "SENSOR-CURTAIN-001", "SENSOR-LIGHT-001", "SENSOR-CO2-001" 
+            };
+            
+            var dummies = await context.Devices.Where(d => dummySerials.Contains(d.SerialNumber)).ToListAsync();
+            if (dummies.Any())
             {
-                var existing = await context.Devices.FirstOrDefaultAsync(d => d.SerialNumber == serial);
-                if (existing == null)
+                context.Devices.RemoveRange(dummies);
+                await context.SaveChangesAsync();
+                Console.WriteLine($"Removed {dummies.Count} dummy devices.");
+            }
+
+            // Ensure all 8 Frontend Rooms exist in Backend
+            var roomsToEnsure = new[] 
+            { 
+                "Living Room", "Kitchen", "Bedroom", "Bathroom", "Hallway", // Existing
+                "Garage", "Sitting Room", "Kids Room" // New
+            };
+
+            foreach (var roomName in roomsToEnsure)
+            {
+                // 1. Resolve Room (SubAccount)
+                SubAccount? room = null;
+                if (systemTenant != null)
                 {
-                    var device = new Device(name, serial, topic, type);
+                    room = await context.SubAccounts
+                        .FirstOrDefaultAsync(s => s.Name == roomName && s.TenantId == systemTenant.Id);
+                    
+                    if (room == null)
+                    {
+                        room = new SubAccount 
+                        { 
+                            Name = roomName, 
+                            TenantId = systemTenant.Id,
+                            Description = "Auto-created room via Seeder" 
+                        };
+                        context.SubAccounts.Add(room);
+                        // Save immediately to ensure ID is generated if we were adding devices
+                        await context.SaveChangesAsync(); 
+                        Console.WriteLine($"Seeded Room: {roomName}");
+                    }
+                }
+            }
+
+            // Skip device loop if empty
+            foreach (var (name, serial, topic, type, roomName) in devicesToSeed)
+            {
+                // 1. Resolve Room (SubAccount)
+                SubAccount? room = null;
+                if (!string.IsNullOrEmpty(roomName) && systemTenant != null)
+                {
+                    room = await context.SubAccounts
+                        .FirstOrDefaultAsync(s => s.Name == roomName && s.TenantId == systemTenant.Id);
+                    
+                    if (room == null)
+                    {
+                        room = new SubAccount 
+                        { 
+                            Name = roomName, 
+                            TenantId = systemTenant.Id,
+                            Description = "Auto-created room via Seeder" 
+                        };
+                        context.SubAccounts.Add(room);
+                        await context.SaveChangesAsync(); // Save to generate ID
+                        Console.WriteLine($"Seeded Room: {roomName}");
+                    }
+                }
+
+                // 2. Resolve Device
+                var device = await context.Devices.FirstOrDefaultAsync(d => d.SerialNumber == serial);
+                bool isNew = false;
+
+                if (device == null)
+                {
+                    device = new Device(name, serial, topic, type, roomName);
                     if (systemTenant != null)
                     {
                         device.Claim(systemTenant.Id);
                     }
+                    isNew = true;
+                }
+
+                // 3. Ensure Room Assignment is correct (Self-healing)
+                if (room != null && device.SubAccountId != room.Id)
+                {
+                   // We need to use reflection or a new method because AssignToSubAccount checks for Claim but we just claimed it.
+                   // Actually AssignToSubAccount works if claimed.
+                   try 
+                   {
+                        device.AssignToSubAccount(room.Id);
+                        if (!isNew) Console.WriteLine($"Corrected Room for: {serial} -> {roomName}");
+                   }
+                   catch (Exception ex)
+                   {
+                       Console.WriteLine($"Failed to assign room for {serial}: {ex.Message}");
+                   }
+                }
+
+                if (isNew)
+                {
                     context.Devices.Add(device);
                     Console.WriteLine($"Seeded Device: {serial} - {name}");
                 }

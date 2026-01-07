@@ -17,12 +17,14 @@ namespace IoTendra.Api.Controllers
         private readonly IApplicationDbContext _context;
         private readonly JwtService _jwtService;
         private readonly IEmailService _emailService;
+        private readonly IAuditLogRepository _auditLog;
 
-        public AuthController(IApplicationDbContext context, JwtService jwtService, IEmailService emailService)
+        public AuthController(IApplicationDbContext context, JwtService jwtService, IEmailService emailService, IAuditLogRepository auditLog)
         {
             _context = context;
             _jwtService = jwtService;
             _emailService = emailService;
+            _auditLog = auditLog;
         }
 
         public class RegisterRequest
@@ -102,6 +104,13 @@ namespace IoTendra.Api.Controllers
 
                 // Send activation code to user's email
                 await _emailService.SendActivationCodeAsync(request.Email, request.UserName, activationCode);
+
+                await _auditLog.InsertAsync(new AuditLog(
+                    request.UserName, 
+                    "USER_REGISTERED", 
+                    "System", 
+                    $"New user registration: {request.Email}"
+                ));
 
                 return Ok(new { 
                     message = "Account created successfully. Please check your email for activation code.",
@@ -211,7 +220,15 @@ namespace IoTendra.Api.Controllers
                 // }
 
                 user.RecordLogin();
+                user.RecordLogin();
                 await _context.SaveChangesAsync(HttpContext.RequestAborted);
+
+                await _auditLog.InsertAsync(new AuditLog(
+                    user.UserName, 
+                    "LOGIN_SUCCESS", 
+                    user.UserName, 
+                    "User logged in successfully"
+                ));
 
                 var userToken = _jwtService.GenerateToken(
                     user.Id.ToString(),
@@ -328,7 +345,15 @@ namespace IoTendra.Api.Controllers
 
                 Console.WriteLine($"[COMPLETE_ACTIVATION] Activating user account...");
                 user.Activate(HashPassword(request.NewPassword));
+                user.Activate(HashPassword(request.NewPassword));
                 await _context.SaveChangesAsync(HttpContext.RequestAborted);
+
+                await _auditLog.InsertAsync(new AuditLog(
+                    user.UserName, 
+                    "USER_ACTIVATED", 
+                    user.UserName, 
+                    "User account activated"
+                ));
 
                 Console.WriteLine($"[COMPLETE_ACTIVATION] Account activated successfully");
                 return Ok(new { message = "Account activated successfully. You can now login." });

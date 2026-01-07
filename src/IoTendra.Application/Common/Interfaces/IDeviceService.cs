@@ -16,6 +16,8 @@ namespace IoTendra.Application.Common.Interfaces
         Task<bool> AssignDeviceToSubAccountAsync(Guid deviceId, Guid subAccountId);
 
         Task<bool> UnassignDeviceAsync(Guid deviceId);
+
+        Task<bool> RenameDeviceAsync(Guid deviceId, string newName);
         
         Task<bool> ControlDeviceAsync(Guid deviceId, string command, object? value = null);
     }

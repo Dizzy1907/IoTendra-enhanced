@@ -69,6 +69,12 @@ namespace IoTendra.Domain.Entities
         {
             Room = room;
         }
+
+        public void Rename(string newName)
+        {
+            if (string.IsNullOrWhiteSpace(newName)) throw new ArgumentException("Device name cannot be empty.");
+            Name = newName;
+        }
     }
 
     public enum DeviceType

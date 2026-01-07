@@ -52,13 +52,8 @@ namespace IoTendra.Api.Controllers
         [HttpGet("notifications")]
         public async Task<IActionResult> GetNotifications()
         {
-            var notifications = new[]
-            {
-                new { id = 1, message = "Temperature sensor offline", type = "warning", timestamp = DateTime.UtcNow.AddMinutes(-5) },
-                new { id = 2, message = "Motion detected in living room", type = "info", timestamp = DateTime.UtcNow.AddMinutes(-10) },
-                new { id = 3, message = "Low battery on door sensor", type = "alert", timestamp = DateTime.UtcNow.AddHours(-1) }
-            };
-            
+            // Empty for now - real notifications would come from a database or event system
+            var notifications = Array.Empty<object>();
             return Ok(notifications);
         }
 

@@ -19,8 +19,8 @@ import { SubAccountService, SubAccount } from '../services/sub-account.service';
             Back
           </a>
           <div class="title-group">
-            <h1>📱 Device Management</h1>
-            <p class="subtitle">Claim, assign, and manage your IoT devices</p>
+            <h1>📡 Sensor Management</h1>
+            <p class="subtitle">View and rename your IoT sensors</p>
           </div>
         </div>
       </header>
@@ -53,74 +53,92 @@ import { SubAccountService, SubAccount } from '../services/sub-account.service';
       <!-- Main Grid -->
       <div class="content-grid">
         
-        <!-- Devices List -->
-        <div class="card devices-list">
+        <!-- Unassigned Devices -->
+        <div class="card unassigned-list" [class.highlight]="unassignedDevices.length > 0">
           <div class="card-header">
-            <h2>Your Devices</h2>
-            <span class="badge-count">{{devices.length}} devices</span>
+            <h2>⚠️ Unassigned Devices</h2>
+            <span class="badge-count warning">{{unassignedDevices.length}} pending</span>
           </div>
           
-          <div class="devices-grid" *ngIf="devices.length > 0; else emptyState">
-            <div class="device-card" *ngFor="let device of devices" [class.active]="device.isActive">
+          <div class="devices-grid" *ngIf="unassignedDevices.length > 0; else noUnassigned">
+            <div class="device-card warning" *ngFor="let device of unassignedDevices">
               <div class="device-visual">
                 <span class="device-emoji">{{getDeviceEmoji(device)}}</span>
                 <span class="status-dot" [class.online]="device.isActive"></span>
               </div>
               <div class="device-details">
-                <h3>{{device.name}}</h3>
+                <h3>{{device.name}} <button class="rename-btn" (click)="startRename(device)">✏️</button></h3>
                 <p class="device-serial">SN: {{device.serialNumber}}</p>
                 <div class="device-meta">
                   <span class="device-type">{{getDeviceTypeLabel(device)}}</span>
                 </div>
               </div>
               <div class="device-actions">
+                <select class="room-select highlight" (change)="assignDevice(device, $event)">
+                  <option value="" selected disabled>Select Room...</option>
+                  <option *ngFor="let room of subAccounts" [value]="room.id">{{room.name}}</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <ng-template #noUnassigned>
+             <div class="empty-state">
+              <span class="empty-icon">✨</span>
+              <h3>All set!</h3>
+              <p>All discovered devices have been assigned to rooms.</p>
+            </div>
+          </ng-template>
+        </div>
+
+        <!-- Assigned Devices -->
+        <div class="card assigned-list">
+          <div class="card-header">
+            <h2>✅ Assigned Devices</h2>
+            <span class="badge-count success">{{assignedDevices.length}} active</span>
+          </div>
+          
+          <div class="devices-grid" *ngIf="assignedDevices.length > 0; else noAssigned">
+            <div class="device-card" *ngFor="let device of assignedDevices" [class.active]="device.isActive">
+              <div class="device-visual">
+                <span class="device-emoji">{{getDeviceEmoji(device)}}</span>
+                <span class="status-dot" [class.online]="device.isActive"></span>
+              </div>
+              <div class="device-details">
+                <h3>{{device.name}} <button class="rename-btn" (click)="startRename(device)">✏️</button></h3>
+                <p class="device-serial">Room: <strong>{{getRoomName(device.subAccountId)}}</strong></p>
+                <div class="device-meta">
+                   <span class="device-serial">SN: {{device.serialNumber}}</span>
+                </div>
+              </div>
+              <div class="device-actions">
                 <select class="room-select" (change)="assignDevice(device, $event)">
-                  <option value="">Assign to room...</option>
+                  <option [value]="device.subAccountId" selected disabled>Change Room...</option>
                   <option *ngFor="let room of subAccounts" [value]="room.id">{{room.name}}</option>
                   <option value="unassign">🚫 Unassign</option>
                 </select>
               </div>
             </div>
           </div>
-          
-          <ng-template #emptyState>
+           <ng-template #noAssigned>
             <div class="empty-state">
               <span class="empty-icon">📡</span>
-              <h3>No devices yet</h3>
-              <p>Claim your first device using the serial number</p>
+              <h3>No assigned devices</h3>
+              <p>Assign devices from the list above to see them here.</p>
             </div>
           </ng-template>
         </div>
+      </div>
 
-        <!-- Claim Device Card -->
-        <div class="card claim-device">
-          <div class="card-header">
-            <h2>🔗 Claim New Device</h2>
-          </div>
-          
-          <div class="claim-illustration">
-            <div class="device-icon-large">
-              <svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
-            </div>
-            <p class="claim-desc">Enter the serial number printed on your device to claim it to your account.</p>
-          </div>
-          
-          <div class="form-content">
-            <div class="form-group">
-              <label>Serial Number</label>
-              <div class="input-with-icon">
-                <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="7" y1="8" x2="17" y2="8"/><line x1="7" y1="12" x2="17" y2="12"/><line x1="7" y1="16" x2="12" y2="16"/></svg>
-                <input type="text" [(ngModel)]="claimSerial" placeholder="e.g. IOT-2024-XXXX" />
-              </div>
-            </div>
-
-            <button class="btn-primary" (click)="claimDevice()" [disabled]="!claimSerial || isClaiming">
-              <svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
-              {{isClaiming ? 'Claiming...' : 'Claim Device'}}
-            </button>
-            
-            <div class="success-msg" *ngIf="claimSuccess">{{claimSuccess}}</div>
-            <div class="error-msg" *ngIf="claimError">{{claimError}}</div>
+      <!-- Rename Modal -->
+      <div class="modal-overlay" *ngIf="renameDevice" (click)="cancelRename()">
+        <div class="rename-modal" (click)="$event.stopPropagation()">
+          <h3>✏️ Rename Sensor</h3>
+          <p class="modal-hint">Enter a friendly name for this sensor</p>
+          <input type="text" [(ngModel)]="newName" placeholder="e.g. Living Room Temperature" class="rename-input" autofocus>
+          <div class="modal-actions">
+            <button class="btn-cancel" (click)="cancelRename()">Cancel</button>
+            <button class="btn-save" (click)="saveRename()" [disabled]="!newName.trim()">Save</button>
           </div>
         </div>
       </div>
@@ -212,16 +230,32 @@ import { SubAccountService, SubAccount } from '../services/sub-account.service';
 
     .success-msg { text-align: center; color: #22c55e; padding: 12px; background: rgba(34,197,94,0.1); border-radius: 8px; font-weight: 500; }
     .error-msg { text-align: center; color: #ef4444; padding: 12px; background: rgba(239,68,68,0.1); border-radius: 8px; font-weight: 500; }
+
+    /* Rename Button */
+    .rename-btn { background: none; border: none; cursor: pointer; opacity: 0.5; transition: opacity .2s; margin-left: 8px; font-size: 0.9rem; }
+    .rename-btn:hover { opacity: 1; }
+
+    /* Modal */
+    .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.7); backdrop-filter: blur(8px); z-index: 1000; display: flex; align-items: center; justify-content: center; }
+    .rename-modal { background: linear-gradient(135deg, #1e293b, #0f172a); border: 1px solid rgba(255,255,255,0.1); border-radius: 20px; padding: 30px; width: 400px; max-width: 90vw; }
+    .rename-modal h3 { margin: 0 0 8px; font-size: 1.3rem; }
+    .modal-hint { color: #64748b; font-size: 0.9rem; margin: 0 0 20px; }
+    .rename-input { width: 100%; padding: 14px 18px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.1); background: rgba(0,0,0,0.3); color: #f5f5f5; font-size: 1rem; }
+    .rename-input:focus { outline: none; border-color: #22d3ee; }
+    .modal-actions { display: flex; gap: 12px; margin-top: 24px; justify-content: flex-end; }
+    .modal-actions .btn-cancel { background: transparent; border: 1px solid rgba(255,255,255,0.1); color: #94a3b8; padding: 10px 20px; border-radius: 10px; cursor: pointer; }
+    .modal-actions .btn-save { background: linear-gradient(135deg, #22d3ee, #0891b2); border: none; color: #0f172a; padding: 10px 24px; border-radius: 10px; font-weight: 600; cursor: pointer; }
+    .modal-actions .btn-save:disabled { opacity: 0.4; cursor: not-allowed; }
   `]
 })
 export class DeviceManagementComponent implements OnInit {
   devices: Device[] = [];
   subAccounts: SubAccount[] = [];
-  claimSerial = '';
-  isClaiming = false;
-  claimError = '';
-  claimSuccess = '';
   isLoading = false;
+
+  // Rename functionality
+  renameDevice: Device | null = null;
+  newName = '';
 
   constructor(
     private deviceService: DeviceService,
@@ -234,10 +268,28 @@ export class DeviceManagementComponent implements OnInit {
 
   loadData() {
     this.isLoading = true;
+
+    // ForkJoin isn't imported, so chaining manually for simplicity or using promise.all
+    // Let's settle for sequential or parallel independent calls.
+
+    // 1. Get My Devices (Assigned/Claimed)
     this.deviceService.getMyDevices().subscribe({
-      next: (data) => {
-        this.devices = data;
-        this.isLoading = false;
+      next: (myDevices) => {
+        // 2. Get Inventory (Unclaimed)
+        this.deviceService.getInventory().subscribe({
+          next: (unclaimed) => {
+            // Mark unclaimed devices
+            const taggedUnclaimed = unclaimed.map(d => ({ ...d, isUnclaimed: true }));
+            // Merge
+            this.devices = [...myDevices, ...taggedUnclaimed] as any[]; // Cast to any to accept custom prop if needed
+            this.isLoading = false;
+          },
+          error: () => {
+            // If inventory fails (e.g. permission), just show my devices
+            this.devices = myDevices;
+            this.isLoading = false;
+          }
+        });
       },
       error: (err) => {
         console.error('Failed to load devices', err);
@@ -249,6 +301,15 @@ export class DeviceManagementComponent implements OnInit {
       next: (data) => this.subAccounts = data,
       error: (err) => console.error('Failed to load rooms', err)
     });
+  }
+
+  get unassignedDevices(): any[] {
+    // Unassigned = No SubAccount (includes both Unclaimed and Claimed-but-no-room)
+    return this.devices.filter(d => !d.subAccountId);
+  }
+
+  get assignedDevices(): Device[] {
+    return this.devices.filter(d => !!d.subAccountId);
   }
 
   getActiveCount(): number {
@@ -263,6 +324,9 @@ export class DeviceManagementComponent implements OnInit {
     if (name.includes('camera') || name.includes('cam')) return '📹';
     if (name.includes('switch')) return '🔌';
     if (name.includes('motion')) return '👁️';
+    if (name.includes('smoke') || name.includes('co2')) return '☁️';
+    if (name.includes('curtain')) return '🪟';
+    if (name.includes('water')) return '💧';
     return '📱';
   }
 
@@ -274,28 +338,12 @@ export class DeviceManagementComponent implements OnInit {
     return '📱 Device';
   }
 
-  claimDevice() {
-    if (!this.claimSerial) return;
-    this.isClaiming = true;
-    this.claimError = '';
-    this.claimSuccess = '';
-
-    this.deviceService.claimDevice(this.claimSerial).subscribe({
-      next: () => {
-        this.claimSuccess = '✅ Device claimed successfully!';
-        this.isClaiming = false;
-        this.claimSerial = '';
-        this.loadData();
-        setTimeout(() => this.claimSuccess = '', 3000);
-      },
-      error: () => {
-        this.claimError = '❌ Failed to claim. Invalid serial or already taken.';
-        this.isClaiming = false;
-      }
-    });
+  getRoomName(subAccountId: string | undefined): string {
+    if (!subAccountId) return 'Unassigned';
+    return this.subAccounts.find(r => r.id === subAccountId)?.name || 'Unknown Room';
   }
 
-  assignDevice(device: Device, event: any) {
+  assignDevice(device: any, event: any) {
     const roomId = event.target.value;
     if (!roomId) return;
 
@@ -307,12 +355,54 @@ export class DeviceManagementComponent implements OnInit {
       return;
     }
 
-    this.deviceService.assignDevice(device.id, roomId).subscribe({
+    // Check if device needs claiming first
+    if (device.isUnclaimed) {
+      if (!confirm(`Do you want to claim and assign '${device.name}'?`)) return;
+
+      // 1. Claim
+      this.deviceService.claimDevice(device.serialNumber).subscribe({
+        next: () => {
+          // 2. Assign (using the ID, assuming ID doesn't change on claim, which is true for this backend)
+          this.performAssign(device.id, roomId);
+        },
+        error: (err) => {
+          console.error(err);
+          alert('❌ Failed to claim device.');
+        }
+      });
+    } else {
+      this.performAssign(device.id, roomId);
+    }
+  }
+
+  private performAssign(deviceId: string, roomId: string) {
+    this.deviceService.assignDevice(deviceId, roomId).subscribe({
       next: () => {
-        alert(`✅ ${device.name} assigned successfully!`);
         this.loadData();
       },
       error: () => alert('❌ Failed to assign device.')
+    });
+  }
+
+  startRename(device: Device) {
+    this.renameDevice = device;
+    this.newName = device.name;
+  }
+
+  cancelRename() {
+    this.renameDevice = null;
+    this.newName = '';
+  }
+
+  saveRename() {
+    if (!this.renameDevice || !this.newName.trim()) return;
+
+    this.deviceService.renameDevice(this.renameDevice.id, this.newName).subscribe({
+      next: () => {
+        this.loadData();
+        this.cancelRename();
+      },
+      error: (err) => console.error('Rename failed', err)
     });
   }
 }

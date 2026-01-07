@@ -59,6 +59,23 @@ namespace IoTendra.Domain.Entities
             TriggerDevice = sceneName;
         }
 
+        public void UpdateDeviceReference(string oldName, string newName)
+        {
+            if (TriggerDevice == oldName) TriggerDevice = newName;
+            if (ActionDevice == oldName) ActionDevice = newName;
+            // Also check Condition if it contains the name? 
+            // Condition is usually "Value > X" or "NoData > X", not containing device name.
+            // But if we had "light_sensor Value < 100", then yes. 
+            // Current implementation uses "Condition" like "Value < 25" which is device-agnostic context.
+            // The TriggerDevice provides the context.
+            // However, ActionParameters might contain device name?
+            // ActionParameters is JSON. We might need to parse it?
+            if (ActionParameters.Contains($"\"{oldName}\""))
+            {
+                ActionParameters = ActionParameters.Replace($"\"{oldName}\"", $"\"{newName}\"");
+            }
+        }
+
         public bool CanExecute()
         {
             if (!IsActive) return false;

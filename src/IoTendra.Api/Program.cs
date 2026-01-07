@@ -1,5 +1,6 @@
 // Dosya: src/IoTendra.Api/Program.cs
 using IoTendra.Application.Common.Services;
+using System.Security.Claims;
 using IoTendra.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using IoTendra.Application.Common.Interfaces;
@@ -183,12 +184,21 @@ using (var scope = app.Services.CreateScope())
         // Simple database creation
         await context.Database.EnsureCreatedAsync();
         
+        // Seed Permissions (Critical for Role Editing)
+        await DatabaseSeeder.SeedPermissionsAsync(context);
+
         // Seed system roles if none exist
         var roleService = services.GetRequiredService<IRoleService>();
         await roleService.InitializeSystemRolesAsync();
         
         // Seed system tenant and admin user
         await DatabaseSeeder.SeedAdminUserAsync(context);
+
+        // Seed Devices and Mock Readings
+        await DatabaseSeeder.SeedDevicesAsync(context);
+
+        var sensorRepo = services.GetRequiredService<ISensorReadingRepository>();
+        await DatabaseSeeder.SeedReadingsAsync(context, sensorRepo);
         
         Console.WriteLine("Database initialized successfully");
     }
@@ -244,8 +254,25 @@ if (app.Environment.IsDevelopment())
         // Diğer API endpoints için fake user ekle
         if (context.Request.Path.StartsWithSegments("/api"))
         {
-            context.Items["UserId"] = "admin-user-id";
-            context.Items["UserRole"] = "Admin";
+            // Resolve DB Context to get the real System Tenant ID
+            var dbContext = context.RequestServices.GetService<ApplicationDbContext>();
+            if (dbContext != null) 
+            {
+                var systemTenant = await dbContext.Tenants.FirstOrDefaultAsync(t => t.Name == "System Owner");
+                if (systemTenant != null)
+                {
+                    var claims = new List<Claim>
+                    {
+                        new Claim(ClaimTypes.Name, "admin"),
+                        new Claim("UserId", "admin-user-id"), // Placeholder or real ID if needed
+                        new Claim(ClaimTypes.Role, "SystemAdmin"), // Match RoleType
+                        new Claim("TenantId", systemTenant.Id.ToString())
+                    };
+
+                    var identity = new ClaimsIdentity(claims, "DevAuth");
+                    context.User = new ClaimsPrincipal(identity);
+                }
+            }
         }
         
         await next();

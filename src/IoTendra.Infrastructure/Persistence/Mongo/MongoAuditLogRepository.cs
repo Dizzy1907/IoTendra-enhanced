@@ -20,8 +20,21 @@ namespace IoTendra.Infrastructure.Persistence.Mongo
             var database = mongoClient.GetDatabase(settings.Value.DatabaseName);
             _collection = database.GetCollection<AuditLogDocument>(CollectionName);
             
-            // Ensure indexes for optimal query performance
-            EnsureIndexesAsync().GetAwaiter().GetResult();
+            // Initialization is best efforts - don't block startup
+            _ = InitAsync();
+        }
+
+        private async Task InitAsync()
+        {
+            try 
+            {
+                await EnsureIndexesAsync();
+            }
+            catch 
+            {
+                // Log error or ignore if DB is down. 
+                // We don't want to crash the app constructor.
+            }
         }
 
         private async Task EnsureIndexesAsync()
@@ -46,8 +59,17 @@ namespace IoTendra.Infrastructure.Persistence.Mongo
 
         public async Task InsertAsync(AuditLog auditLog, CancellationToken cancellationToken = default)
         {
-            var document = AuditLogDocument.FromEntity(auditLog);
-            await _collection.InsertOneAsync(document, cancellationToken: cancellationToken);
+            try 
+            {
+                var document = AuditLogDocument.FromEntity(auditLog);
+                await _collection.InsertOneAsync(document, cancellationToken: cancellationToken);
+            }
+            catch (Exception)
+            {
+                // Fallback: If audit log fails, do NOT break the business transaction (e.g. Login)
+                // In production, we might write to a fallback file or logger.
+                Console.WriteLine($"[Audit Log Failure] Failed to log event: {auditLog.EventType}");
+            }
         }
 
         public async Task<IEnumerable<AuditLog>> GetByUsernameAsync(string username, int limit = 100, CancellationToken cancellationToken = default)

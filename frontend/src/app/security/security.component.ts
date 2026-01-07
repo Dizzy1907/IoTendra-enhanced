@@ -8,6 +8,7 @@ import { AuthService } from '../services/auth.service';
 import { RoleManagementComponent } from '../role-management/role-management.component';
 import { RoleService } from '../services/role.service';
 import { DashboardApiService } from '../services/dashboard-api.service';
+import { AuditLogService } from '../services/audit-log.service';
 
 
 @Component({
@@ -437,7 +438,8 @@ export class SecurityComponent implements OnInit {
     public themeService: ThemeService,
     public authService: AuthService,
     private roleService: RoleService,
-    private dashboardApi: DashboardApiService
+    private dashboardApi: DashboardApiService,
+    private auditLogService: AuditLogService
   ) { }
 
   ngOnInit() {
@@ -461,7 +463,7 @@ export class SecurityComponent implements OnInit {
   // ... existing methods ...
 
   loadLogs() {
-    this.http.get<any[]>(`${this.apiUrl}/logs`).subscribe({
+    this.auditLogService.getRecentLogs(100).subscribe({
       next: (data) => this.logs = data,
       error: (err) => console.error('Failed to load logs', err)
     });

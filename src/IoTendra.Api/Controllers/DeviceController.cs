@@ -106,6 +106,15 @@ namespace IoTendra.Api.Controllers
             if (!success) return BadRequest("Unassignment failed.");
             return Ok(new { message = "Device unassigned successfully" });
         }
+
+        // Tenant Admin: Rename device (friendly name)
+        [HttpPut("{id}/rename")]
+        public async Task<IActionResult> RenameDevice(Guid id, [FromBody] RenameDeviceRequest request)
+        {
+            var success = await _deviceService.RenameDeviceAsync(id, request.NewName);
+            if (!success) return BadRequest("Could not rename device.");
+            return Ok(new { message = "Device renamed successfully", newName = request.NewName });
+        }
     }
 
     // DTOs
@@ -131,6 +140,11 @@ namespace IoTendra.Api.Controllers
     {
         public string Command { get; set; } = string.Empty;
         public object? Value { get; set; }
+    }
+
+    public class RenameDeviceRequest
+    {
+        public string NewName { get; set; } = string.Empty;
     }
 
     public class DeviceDto

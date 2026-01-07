@@ -1,0 +1,165 @@
+<div class="modal-overlay" (click)="cancel.emit()">
+    <div class="modal-card" (click)="$event.stopPropagation()">
+
+        <div class="modal-header">
+            <h3 class="modal-title">{{ rule?.id ? '✏️ Edit Rule' : '🚀 Create Smart Rule' }}</h3>
+            <button class="close-btn" (click)="cancel.emit()">×</button>
+        </div>
+
+        <form (ngSubmit)="onSubmit()" #ruleForm="ngForm">
+            <div class="modal-body">
+
+                <!-- Step 1: Rule Name -->
+                <div class="form-section">
+                    <div class="section-number">1</div>
+                    <div class="section-content">
+                        <label class="section-label">Name your rule</label>
+                        <input type="text" [(ngModel)]="formData.name" name="name"
+                            placeholder="e.g. High Temperature Alert" required class="form-input large">
+                    </div>
+                </div>
+
+                <!-- Step 2: Select Sensor -->
+                <div class="form-section">
+                    <div class="section-number">2</div>
+                    <div class="section-content">
+                        <label class="section-label">Select Sensor</label>
+                        <select [(ngModel)]="formData.triggerDevice" name="triggerDevice" required
+                            class="form-input select">
+                            <option value="" disabled>Choose a sensor...</option>
+                            <option *ngFor="let device of devices" [value]="device.name">
+                                {{device.name}}
+                            </option>
+                        </select>
+                        <p class="hint" *ngIf="devices.length === 0">No active sensors found. Add devices first.</p>
+                    </div>
+                </div>
+
+                <!-- Step 3: Choose Rule Type -->
+                <div class="form-section">
+                    <div class="section-number">3</div>
+                    <div class="section-content">
+                        <label class="section-label">What should trigger this rule?</label>
+                        <div class="rule-type-grid">
+                            <button type="button" *ngFor="let type of ruleTypes" class="rule-type-btn"
+                                [class.active]="formData.ruleType === type.value"
+                                (click)="formData.ruleType = type.value">
+                                <span class="type-icon">{{type.icon}}</span>
+                                <span class="type-label">{{type.label}}</span>
+                                <span class="type-desc">{{type.description}}</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Step 4: Set Condition (conditional display) -->
+                <div class="form-section" *ngIf="formData.ruleType === 'threshold'">
+                    <div class="section-number">4</div>
+                    <div class="section-content">
+                        <label class="section-label">Set Condition</label>
+                        <div class="condition-row">
+                            <span class="condition-label">When value is</span>
+                            <select [(ngModel)]="formData.operator" name="operator" class="form-input select small">
+                                <option *ngFor="let op of operators" [value]="op.value">{{op.label}}</option>
+                            </select>
+                            <input type="number" [(ngModel)]="formData.threshold" name="threshold"
+                                class="form-input small" [placeholder]="getThresholdPlaceholder()">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- No Data specific condition -->
+                <div class="form-section" *ngIf="formData.ruleType === 'no_data'">
+                    <div class="section-number">4</div>
+                    <div class="section-content">
+                        <label class="section-label">{{getThresholdLabel()}}</label>
+                        <div class="condition-row">
+                            <span class="condition-label">Alert if no data for</span>
+                            <input type="number" [(ngModel)]="formData.threshold" name="threshold"
+                                class="form-input small" [placeholder]="getThresholdPlaceholder()" min="1">
+                            <span class="unit-label">minutes</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Spike specific condition -->
+                <div class="form-section" *ngIf="formData.ruleType === 'spike'">
+                    <div class="section-number">4</div>
+                    <div class="section-content">
+                        <label class="section-label">{{getThresholdLabel()}}</label>
+                        <div class="condition-row">
+                            <span class="condition-label">Alert if value changes by more than</span>
+                            <input type="number" [(ngModel)]="formData.threshold" name="threshold"
+                                class="form-input small" [placeholder]="getThresholdPlaceholder()" min="1">
+                            <span class="unit-label">%</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Step 5: Choose Action -->
+                <div class="form-section">
+                    <div class="section-number">5</div>
+                    <div class="section-content">
+                        <label class="section-label">What should happen?</label>
+                        <div class="action-grid">
+                            <button type="button" *ngFor="let act of actions" class="action-btn"
+                                [class.active]="formData.action === act.value" (click)="formData.action = act.value">
+                                <span class="action-icon">{{act.icon}}</span>
+                                <span class="action-label">{{act.label}}</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Step 6: Notification Methods (only if action is notify) -->
+                <div class="form-section" *ngIf="formData.action === 'notify'">
+                    <div class="section-number">6</div>
+                    <div class="section-content">
+                        <label class="section-label">How would you like to be notified?</label>
+                        <p class="hint">Select one or more notification methods</p>
+                        <div class="notification-grid">
+                            <button type="button" *ngFor="let notif of notificationOptions" class="notif-btn"
+                                [class.active]="hasNotification(notif.value)" (click)="toggleNotification(notif.value)">
+                                <span class="notif-icon">{{notif.icon}}</span>
+                                <span class="notif-label">{{notif.label}}</span>
+                                <span class="check-mark" *ngIf="hasNotification(notif.value)">✓</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Target Device (for non-notify actions) -->
+                <div class="form-section" *ngIf="formData.action !== 'notify'">
+                    <div class="section-number">6</div>
+                    <div class="section-content">
+                        <label class="section-label">Target Device</label>
+                        <select [(ngModel)]="formData.actionDevice" name="actionDevice" class="form-input select">
+                            <option value="System">System</option>
+                            <option *ngFor="let device of devices" [value]="device.name">
+                                {{device.name}}
+                            </option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Toggle Active (edit mode) -->
+                <div class="form-section toggle-section" *ngIf="rule?.id">
+                    <label class="switch">
+                        <input type="checkbox" [(ngModel)]="formData.isActive" name="isActive">
+                        <span class="slider round"></span>
+                    </label>
+                    <span class="toggle-label">Rule is {{formData.isActive ? 'Active' : 'Paused'}}</span>
+                </div>
+
+            </div>
+
+            <div class="modal-footer">
+                <button type="button" class="btn-cancel" (click)="cancel.emit()">Cancel</button>
+                <button type="submit" [disabled]="!ruleForm.form.valid || !formData.triggerDevice" class="btn-save">
+                    {{ rule?.id ? 'Save Changes' : 'Create Rule' }} 🚀
+                </button>
+            </div>
+
+        </form>
+    </div>
+</div>

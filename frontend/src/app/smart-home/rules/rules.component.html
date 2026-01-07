@@ -1,0 +1,68 @@
+<div class="rules-container">
+  <div class="header-section">
+    <div>
+      <h2 class="page-title">Automation Rules</h2>
+      <p class="page-subtitle">Manage your smart home logic and triggers</p>
+    </div>
+    <button class="btn-primary" (click)="openForm()">
+      <span class="btn-icon">+</span> New Rule
+    </button>
+  </div>
+
+  <!-- GRID LAYOUT -->
+  <div class="rules-grid" *ngIf="rules.length > 0; else emptyState">
+    
+    <div class="rule-card" *ngFor="let rule of rules" [class.inactive]="!rule.isActive">
+      <!-- Active Status Indicator -->
+      <div class="status-badge" [class.active]="rule.isActive">
+        <span class="dot"></span>
+        {{ rule.isActive ? 'RUNNING' : 'PAUSED' }}
+      </div>
+
+      <div class="card-content">
+        <h3 class="rule-name">{{rule.name}}</h3>
+        
+        <div class="logic-flow">
+          <div class="flow-step">
+            <span class="label">IF</span>
+            <span class="value">{{rule.triggerDevice}}</span>
+            <span class="condition">{{rule.condition}}</span>
+          </div>
+          
+          <div class="arrow">↓</div>
+          
+          <div class="flow-step">
+            <span class="label">THEN</span>
+            <span class="value">{{rule.action}}</span>
+            <span class="target">{{rule.actionDevice}}</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="card-actions">
+        <button class="btn-icon-action edit" (click)="editRule(rule)" title="Edit">
+            <svg viewBox="0 0 24 24"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+        </button>
+        <button class="btn-icon-action delete" (click)="deleteRule(rule.id!)" title="Delete">
+            <svg viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>
+        </button>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- EMPTY STATE -->
+  <ng-template #emptyState>
+    <div class="empty-state">
+      <div class="empty-icon">
+        <svg viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+      </div>
+      <h3>No Rules Enabled</h3>
+      <p>Create your first automation rule to make your home smarter.</p>
+      <button class="btn-secondary" (click)="openForm()">Create Rule</button>
+    </div>
+  </ng-template>
+
+  <!-- MODAL -->
+  <app-rule-form *ngIf="showForm" [rule]="selectedRule" (save)="onSave($event)" (cancel)="closeForm()"></app-rule-form>
+</div>

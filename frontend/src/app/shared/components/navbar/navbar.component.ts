@@ -18,6 +18,7 @@ import { DashboardApiService, NotificationDto } from '../../../services/dashboar
          <div class="nav-links-row">
            <a class="nav-link" [routerLink]="['/' + userRole + '/tour']" routerLinkActive="active">Tour</a>
            <a class="nav-link" [routerLink]="['/' + userRole + '/scenes']" routerLinkActive="active">Scenes</a>
+           <a class="nav-link" *ngIf="isAdmin" [routerLink]="['/' + userRole + '/rules']" routerLinkActive="active">Rules</a>
            <a class="nav-link" *ngIf="isAdmin" [routerLink]="['/' + userRole + '/security']" routerLinkActive="active">Security</a>
            <a class="nav-link" *ngIf="isAdmin" [routerLink]="['/' + userRole + '/devices']" routerLinkActive="active">Devices</a>
            <a class="nav-link" *ngIf="isAdmin" [routerLink]="['/' + userRole + '/sub-accounts']" routerLinkActive="active">Sub-Accounts</a>

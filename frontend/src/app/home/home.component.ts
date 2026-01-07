@@ -25,6 +25,7 @@ import {
 import { ThemeService } from '../services/theme.service';
 import { AuthService } from '../services/auth.service';
 import { LiveReadingsComponent } from '../smart-home/live-readings.component';
+import { SubAccountService } from '../services/sub-account.service';
 
 
 Chart.register(...registerables);
@@ -47,7 +48,7 @@ export interface RoomVM {
 @Component({
   selector: 'app-home',
   standalone: true,
-  imports: [CommonModule, FormsModule, HttpClientModule, LiveReadingsComponent],
+  imports: [CommonModule, FormsModule, HttpClientModule],
   providers: [DatePipe],
   template: `
     <div class="cyber-shell" [attr.data-theme]="theme$ | async" [class.child-theme]="isChildUser">
@@ -107,9 +108,6 @@ export interface RoomVM {
           <div class="top-widgets-row">
               <!-- Quick Action Card -->
               <div class="widget-card quick-action-widget">
-                  <div class="widget-header">
-                      <h3>Quick Action</h3>
-                  </div>
                   <div class="qa-content">
                       <div class="qa-weather">
                          <span class="icon">{{currentWeather?.icon || '☀️'}}</span>
@@ -139,51 +137,72 @@ export interface RoomVM {
                   </div>
               </div>
 
-              <!-- Smart Recommendations -->
-              <div class="widget-card recs-widget">
-                  <div class="widget-header"><h4>Smart Recommendations</h4></div>
-                  <div class="rec-item" *ngFor="let rec of recommendations">
-                      <div class="rec-icon">{{rec.icon}}</div>
-                      <div class="rec-text">
-                          <span class="rt-t">{{rec.title}}</span>
-                          <span class="rt-d">{{rec.description}}</span>
-                      </div>
-                      <label class="switch small">
-                          <input type="checkbox" [checked]="rec.isActive" (change)="toggleRec(rec, $event)">
-                          <span class="slider round"></span>
-                      </label>
-                  </div>
-              </div>
-
-              <!-- Energy Chart -->
-              <div class="widget-card energy-widget">
-                  <div class="widget-header"><h4>Live Energy Consumption</h4></div>
-                  <div class="chart-donut-wrap">
-                      <canvas #energyChartCanvas></canvas>
-                      <div class="donut-center">
-                          <span class="dc-val">45%</span>
-                      </div>
-                  </div>
-              </div>
-
-              <!-- Notifications -->
-              <div class="widget-card notif-widget">
-                  <div class="widget-header"><h4>Smart Notifications</h4></div>
-                  <div class="notif-list-compact">
-                      <ng-container *ngFor="let n of notifications">
-                          <div class="notif-item" (click)="toggleNotif(n.id)" [class.expanded]="expandedNotifId === n.id">
-                              <div class="ni-icon" [class.alert]="n.type === 'alert'">
-                                 <svg *ngIf="n.type==='alert'" viewBox="0 0 24 24"><path d="M12 2L1 21h22L12 2zm0 14h-2v-2h2v2zm0-4h-2v-4h2v4z"/></svg>
-                                 <svg *ngIf="n.type!=='alert'" viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
-                              </div>
-                              <div class="ni-content">
-                                  <span class="ni-t">{{n.title}}</span>
-                                  <span class="ni-d">{{n.message}}</span>
-                              </div>
-                              <span class="ni-arr">›</span>
-                          </div>
-                      </ng-container>
-                  </div>
+              <!-- Sensor History & Alarms (replaces removed widgets) -->
+              <div class="sensor-analytics-inline" style="background:rgba(255,255,255,0.02); border-radius:20px; padding:24px;">
+                 <div class="sa-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:20px;">
+                     <h4 style="margin:0;">Sensor History & Alarms</h4>
+                     <div class="sa-sensor-selector" style="display:flex; gap:10px; flex-wrap:wrap;">
+                         <button class="filter-btn" [class.active]="selectedHistorySensor.includes('Temperature')" (click)="fetchSensorHistory('Temperature')">Temp</button>
+                         <button class="filter-btn" [class.active]="selectedHistorySensor.includes('Humidity')" (click)="fetchSensorHistory('Humidity')">Humidity</button>
+                         <button class="filter-btn" [class.active]="selectedHistorySensor.includes('Light')" (click)="fetchSensorHistory('Light')">Light</button>
+                         <button class="filter-btn" [class.active]="selectedHistorySensor.includes('Motion')" (click)="fetchSensorHistory('Motion')">Motion</button>
+                     </div>
+                     <div class="sa-filters">
+                         <button class="filter-btn active">24h</button>
+                     </div>
+                 </div>
+                 
+                 <!-- NO DATA MESSAGE -->
+                 <div *ngIf="!historyData || historyData.length === 0" style="text-align:center; padding:40px 20px; color:var(--mut);">
+                     <svg viewBox="0 0 24 24" style="width:40px; height:40px; stroke:currentColor; fill:none; margin:0 auto 15px; opacity:0.3;">
+                         <path d="M12 2v20M2 12h20"/>
+                     </svg>
+                     <h4 style="margin:0 0 8px; color:var(--txt);">No Sensor Data</h4>
+                     <p style="margin:0; font-size:0.85rem;">Connect MQTT sensors to see data.</p>
+                 </div>
+                 
+                 <!-- DATA VISUALIZATION -->
+                 <div class="sa-content" *ngIf="historyData && historyData.length > 0" style="display:grid; grid-template-columns: 1fr 2fr; gap:20px; min-height: 200px;">
+                     <!-- STATUS FLOW (Left) -->
+                     <div style="background:rgba(255,255,255,0.03); border-radius:12px; padding:16px;">
+                         <h5 style="margin:0 0 16px; color:var(--mut); font-size:0.85rem;">{{selectedHistorySensor}} Status</h5>
+                         <div style="display:flex; justify-content:space-between; align-items:center; height:100px;">
+                            <div style="text-align:center; padding:12px; background:var(--bg-card); border:2px solid #22c55e; border-radius:50%; width:60px; height:60px; display:grid; place-items:center;">
+                                <div style="font-size:0.65rem; color:#22c55e;">MIN</div>
+                                <div style="font-weight:700; font-size:0.9rem;">{{minVal | number:'1.0-1'}}</div>
+                            </div>
+                            <div style="text-align:center; padding:14px; background:var(--bg-card); border:2px solid #3b82f6; border-radius:50%; width:70px; height:70px; display:grid; place-items:center;">
+                                <div style="font-size:0.65rem; color:#3b82f6;">AVG</div>
+                                <div style="font-weight:700; font-size:1rem;">{{avgVal | number:'1.0-1'}}</div>
+                            </div>
+                            <div style="text-align:center; padding:12px; background:var(--bg-card); border:2px solid #f97316; border-radius:50%; width:60px; height:60px; display:grid; place-items:center;">
+                                <div style="font-size:0.65rem; color:#f97316;">MAX</div>
+                                <div style="font-weight:700; font-size:0.9rem;">{{maxVal | number:'1.0-1'}}</div>
+                            </div>
+                         </div>
+                     </div>
+                     <!-- CHART (Right) -->
+                     <div style="background:rgba(255,255,255,0.03); border-radius:12px; padding:16px; display:flex; flex-direction:column;">
+                         <div style="flex:1; position:relative;">
+                             <svg viewBox="0 0 800 180" preserveAspectRatio="none" style="width:100%; height:100%;">
+                                <defs>
+                                   <linearGradient id="chartFill2" x1="0" x2="0" y1="0" y2="1">
+                                      <stop offset="0%" stop-color="#3b82f6" stop-opacity="0.4"/>
+                                      <stop offset="100%" stop-color="#3b82f6" stop-opacity="0"/>
+                                   </linearGradient>
+                                </defs>
+                                <line x1="0" y1="45" x2="800" y2="45" stroke="rgba(255,255,255,0.05)" />
+                                <line x1="0" y1="90" x2="800" y2="90" stroke="rgba(255,255,255,0.05)" />
+                                <line x1="0" y1="135" x2="800" y2="135" stroke="rgba(255,255,255,0.05)" />
+                                <path [attr.d]="historyGradientPath" fill="url(#chartFill2)" />
+                                <path [attr.d]="historyPath" fill="none" stroke="#60a5fa" stroke-width="3" vector-effect="non-scaling-stroke" style="filter:drop-shadow(0 0 4px #60a5fa);" />
+                             </svg>
+                         </div>
+                         <div style="display:flex; justify-content:space-between; margin-top:8px; font-size:0.7rem; color:var(--mut);">
+                            <span *ngFor="let i of [0,1,2,3,4]">{{getHistoryLabel(i)}}</span>
+                         </div>
+                     </div>
+                 </div>
               </div>
           </div>
 
@@ -274,97 +293,6 @@ export interface RoomVM {
                   </div>
               </div>
           </div>
-      <div class="sensor-analytics-section" *ngIf="!selectedRoom">
-         <div class="sa-header">
-             <h3>Sensor History & Alarms</h3>
-             <div class="sa-sensor-selector" style="display:flex; gap:10px; flex-wrap:wrap;">
-                 <button class="filter-btn" [class.active]="selectedHistorySensor.includes('Temperature')" (click)="fetchSensorHistory('Temperature')">Temp</button>
-                 <button class="filter-btn" [class.active]="selectedHistorySensor.includes('Humidity')" (click)="fetchSensorHistory('Humidity')">Humidity</button>
-                 <button class="filter-btn" [class.active]="selectedHistorySensor.includes('Light')" (click)="fetchSensorHistory('Light')">Light</button>
-                 <button class="filter-btn" [class.active]="selectedHistorySensor.includes('Motion')" (click)="fetchSensorHistory('Motion')">Motion</button>
-             </div>
-             <div class="sa-filters">
-                 <button class="filter-btn active">24h</button>
-             </div>
-         </div>
-         
-         <!-- NO DATA MESSAGE -->
-         <div *ngIf="!historyData || historyData.length === 0" style="text-align:center; padding:60px 20px; color:var(--mut);">
-             <svg viewBox="0 0 24 24" style="width:48px; height:48px; stroke:currentColor; fill:none; margin:0 auto 20px; opacity:0.3;">
-                 <path d="M12 2v20M2 12h20"/>
-             </svg>
-             <h4 style="margin:0 0 10px; color:var(--txt);">No Sensor Data Available</h4>
-             <p style="margin:0; font-size:0.9rem;">Connect MQTT sensors to see real-time data here.</p>
-         </div>
-         
-         <!-- DATA VISUALIZATION (only show when data exists) -->
-         <div class="sa-content" *ngIf="historyData && historyData.length > 0" style="display:grid; grid-template-columns: 1fr 2fr; gap:24px; min-height: 250px;">
-             <!-- STATUS FLOW CHART (Left) -->
-             <div class="sa-flow-card" style="background:rgba(255,255,255,0.03); border-radius:16px; padding:20px; position:relative; overflow:hidden;">
-                 <h4 style="margin:0 0 20px; color:var(--mut);">{{selectedHistorySensor}} Status</h4>
-                 <div class="flow-viz" style="display:flex; justify-content:space-between; align-items:center; position:relative; height:120px; margin-top:20px;">
-                    <!-- CURVED LINE BACKDROP -->
-                    <svg viewBox="0 0 300 120" preserveAspectRatio="none" style="position:absolute; top:0; left:0; width:100%; height:100%; pointer-events:none; z-index:1;">
-                       <path d="M45,60 C100,20 200,100 255,60" fill="none" stroke="url(#flowGrad)" stroke-width="4" stroke-linecap="round" vector-effect="non-scaling-stroke" />
-                       <defs>
-                         <linearGradient id="flowGrad" x1="0" y1="0" x2="1" y2="0">
-                            <stop offset="0%" stop-color="#22c55e" />
-                            <stop offset="50%" stop-color="#3b82f6" />
-                            <stop offset="100%" stop-color="#f97316" />
-                         </linearGradient>
-                       </defs>
-                    </svg>
-
-                    <!-- CIRCLE 1:MIN -->
-                    <div class="flow-circ" style="z-index:2; width:70px; height:70px; background:var(--bg-card); border:2px solid #22c55e; border-radius:50%; display:grid; place-items:center; box-shadow:0 0 15px rgba(34,197,94,0.2);">
-                        <div style="text-align:center;">
-                            <div style="font-size:0.7rem; color:#22c55e;">MIN</div>
-                            <div style="font-weight:700;">{{minVal | number:'1.0-1'}}</div>
-                        </div>
-                    </div>
-                    <!-- CIRCLE 2:AVG -->
-                    <div class="flow-circ" style="z-index:2; width:80px; height:80px; background:var(--bg-card); border:2px solid #3b82f6; border-radius:50%; display:grid; place-items:center; box-shadow:0 0 20px rgba(59,130,246,0.3); margin-top:40px;">
-                         <div style="text-align:center;">
-                            <div style="font-size:0.7rem; color:#3b82f6;">AVG</div>
-                            <div style="font-weight:700; font-size:1.1rem;">{{avgVal | number:'1.0-1'}}</div>
-                        </div>
-                    </div>
-                    <!-- CIRCLE 3:MAX -->
-                    <div class="flow-circ" style="z-index:2; width:70px; height:70px; background:var(--bg-card); border:2px solid #f97316; border-radius:50%; display:grid; place-items:center; box-shadow:0 0 15px rgba(249,115,22,0.2);">
-                         <div style="text-align:center;">
-                            <div style="font-size:0.7rem; color:#f97316;">MAX</div>
-                            <div style="font-weight:700;">{{maxVal | number:'1.0-1'}}</div>
-                        </div>
-                    </div>
-                 </div>
-             </div>
-
-             <!-- DYNAMIC HISTORY CHART (Right) -->
-             <div class="sa-chart-container" style="background:rgba(255,255,255,0.03); border-radius:16px; padding:20px; display:flex; flex-direction:column;">
-                 <div style="flex:1; position:relative;">
-                     <svg viewBox="0 0 800 200" preserveAspectRatio="none" style="width:100%; height:100%;">
-                        <defs>
-                           <linearGradient id="chartFill" x1="0" x2="0" y1="0" y2="1">
-                              <stop offset="0%" stop-color="#3b82f6" stop-opacity="0.4"/>
-                              <stop offset="100%" stop-color="#3b82f6" stop-opacity="0"/>
-                           </linearGradient>
-                        </defs>
-                        <!-- Grid -->
-                        <line x1="0" y1="50" x2="800" y2="50" stroke="rgba(255,255,255,0.05)" />
-                        <line x1="0" y1="100" x2="800" y2="100" stroke="rgba(255,255,255,0.05)" />
-                        <line x1="0" y1="150" x2="800" y2="150" stroke="rgba(255,255,255,0.05)" />
-                        
-                        <!-- Data -->
-                        <path [attr.d]="historyGradientPath" fill="url(#chartFill)" />
-                        <path [attr.d]="historyPath" fill="none" stroke="#60a5fa" stroke-width="3" vector-effect="non-scaling-stroke" style="filter:drop-shadow(0 0 4px #60a5fa);" />
-                     </svg>
-                 </div>
-                 <div class="chart-labels" style="display:flex; justify-content:space-between; margin-top:10px; font-size:0.75rem; color:var(--mut);">
-                    <span *ngFor="let i of [0,1,2,3,4]">{{getHistoryLabel(i)}}</span>
-                 </div>
-             </div>
-         </div>
-      </div>
     </div>
     <!-- VOICE LISTENING MODAL -->
     <div class="voice-modal" *ngIf="showVoiceModal">
@@ -605,13 +533,16 @@ style="width: 100%; height: 100%; object-fit:cover; border-radius: 8px;">
 @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap');
     
     :host {
-  display:block; font-family: 'Outfit', sans-serif; min-height: 100vh;
+  display:block; font-family: 'Outfit', sans-serif; height: 100vh; overflow: hidden;
 }
+    :host::-webkit-scrollbar { display: none; }
+    :host { -ms-overflow-style: none; scrollbar-width: none; }
     .cyber-shell { 
-      padding: 20px 30px; 
+      padding: 16px 24px; 
       /* padding-top: 100px;  REMOVED - Handled by Layout */
       max-width: 1920px; 
-      margin: 0 auto; 
+      margin: 0 auto;
+      overflow: hidden;
     }
 
     /* ========== ROOM ATMOSPHERE BACKGROUND ========== */
@@ -1062,17 +993,18 @@ style="width: 100%; height: 100%; object-fit:cover; border-radius: 8px;">
     .main-dashboard {
   display:flex;
   flex-direction:column;
-  gap: 30px;
+  gap: 16px;
+  max-height: calc(100vh - 80px);
+  overflow: hidden;
 }
 
     /* TOP WIDGETS ROW */
     .top-widgets-row {
   display:grid;
-  grid-template-columns: 1.5fr 1fr 0.8fr 1fr;
-  gap: 24px;
+  grid-template-columns: 1fr 2fr;
+  gap: 16px;
   align-items:stretch;
 }
-@media(max-width: 1400px) { .top-widgets-row { grid-template-columns: 1fr 1fr; } }
 @media(max-width: 900px) { .top-widgets-row { grid-template-columns: 1fr; } }
 
     /* WIDGET CARDS-Premium Glass Design */
@@ -1308,7 +1240,7 @@ style="width: 100%; height: 100%; object-fit:cover; border-radius: 8px;">
       margin-top: 10px;
     }
     .section-header {
-      margin-bottom: 20px;
+      margin-bottom: 12px;
       display: flex;
       justify-content: space-between;
       align-items: center;
@@ -1325,7 +1257,7 @@ style="width: 100%; height: 100%; object-fit:cover; border-radius: 8px;">
     .rooms-grid-4col {
       display: grid;
       grid-template-columns: repeat(4, 1fr);
-      gap: 20px;
+      gap: 12px;
     }
     @media(max-width: 1600px) { .rooms-grid-4col { grid-template-columns: repeat(4, 1fr); } }
     @media(max-width: 1400px) { .rooms-grid-4col { grid-template-columns: repeat(3, 1fr); } }
@@ -1333,8 +1265,8 @@ style="width: 100%; height: 100%; object-fit:cover; border-radius: 8px;">
     @media(max-width: 600px) { .rooms-grid-4col { grid-template-columns: 1fr; } }
 
     .room-card-new {
-  height: 160px;
-  border-radius: 20px;
+  height: 120px;
+  border-radius: 16px;
 position:relative;
 overflow:hidden;
 cursor:pointer;
@@ -2093,10 +2025,9 @@ input:checked + .slider:before { transform:translateX(20px); }
 
     /* --- TOP WIDGETS UNIFIED (Oval & Colorful) --- */
     .top-widgets-row {
-       display: flex; gap: 20px; overflow-x: auto; padding-bottom: 20px;
+       display: grid; grid-template-columns: 1fr 2fr; gap: 16px;
     }
     .top-widgets-row .widget-card {
-       flex: 1; min-width: 300px;
        border-radius: 35px; /* OVAL SHAPE */
        border: 3px solid transparent; /* Space for gradient border */
        background: 
@@ -2296,6 +2227,7 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
 
   private subs = new Subscription();
 
+
   constructor(public api: DashboardApiService,
     public themeService: ThemeService,
     private route: ActivatedRoute,
@@ -2304,7 +2236,8 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
     public authService: AuthService,
     private http: HttpClient,
     private elementRef: ElementRef,
-    private datePipe: DatePipe
+    private datePipe: DatePipe,
+    private subAccountService: SubAccountService // INJECTED
   ) { }
 
   get isChildUser(): boolean {
@@ -2356,7 +2289,6 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
     this.authService.updateUserPreferences(this.authService.currentUser.id, prefs).subscribe();
   }
 
-  // Start timer for a specific task
   startTaskTimer(task: any) {
     if (this.activeTask && this.activeTask.id !== task.id) {
       if (!confirm('Switch tasks? Current timer will stop.')) return;
@@ -2368,7 +2300,6 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
     this.activeTask = task;
     this.isStudyMode = true;
 
-    // Set duration (convert mins to seconds)
     if (task.remainingTime && task.remainingTime > 0) {
       this.timeLeft = task.remainingTime;
     } else {
@@ -2381,7 +2312,6 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
     clearInterval(this.timerInterval);
     this.timerInterval = setInterval(() => {
       this.timeLeft--;
-      // Save progress every minute to avoid total loss if crash
       if (this.timeLeft % 60 === 0) {
         task.remainingTime = this.timeLeft;
         this.saveChildStats();
@@ -2397,12 +2327,8 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
     clearInterval(this.timerInterval);
     this.isStudyMode = false;
     if (this.activeTask) {
-      // Save remaining time to resume later
       this.activeTask.remainingTime = this.timeLeft;
-      this.activeTask.status = 'todo'; // Or 'paused' if we want distinct status
-      // We keep 'todo' so start button shows again, but logic handles resume.
-      // But user might want to see it is "Paused". Let's stick to 'todo' for simplicity in UI toggle, 
-      // but the data (remainingTime) preserves state.
+      this.activeTask.status = 'todo';
       this.activeTask = null;
     }
     this.saveChildStats();
@@ -2413,21 +2339,13 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
     this.isStudyMode = false;
     this.activeTask = null;
 
-    task.status = 'pending'; // Pending Parent Approval
+    task.status = 'pending';
     this.saveChildStats();
 
     alert(`Time's up! ' ${task.text}' is marked as DONE. \nAsk your parent to approve it for STARS! 🌟`);
-
-    // Play sound?
-    // const audio = new Audio('assets/ding.mp3');
-    // audio.play();
   }
 
   toggleTask(task: any) {
-    // Checkbox behavior changed: only for manual simple completion if needed
-    // But user wants timer based. Let's keep toggle for "quick tasks" without timer?
-    // Or disable direct toggle if duration > 0.
-    // For now, let's make toggle set to pending immediately (manual complete)
     if (task.status === 'approved') return;
     task.status = task.status === 'pending' ? 'todo' : 'pending';
     this.saveChildStats();
@@ -2435,7 +2353,7 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
 
   addTask(text: string, durationStr: string) {
     if (!text) return;
-    const duration = parseInt(durationStr) || 10; // Default 10 mins
+    const duration = parseInt(durationStr) || 10;
     this.childStats.tasks.push({
       id: Date.now(),
       text: text,
@@ -2451,13 +2369,52 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
     return `${mins}:${secs < 10 ? '0' : ''}${secs}`;
   }
 
+
+  // ...
+
   ngOnInit() {
     this.selectedRoom = null;
     this.reloadAll();
+
+    // SYNC ROOMS FROM DATABASE
+    this.subAccountService.getAll().subscribe(dbRooms => {
+      if (!dbRooms || dbRooms.length === 0) return;
+
+      // 1. Update existing hardcoded rooms with Real IDs
+      this.rooms.forEach(localRoom => {
+        const match = dbRooms.find(r => r.name === localRoom.name);
+        if (match) {
+          localRoom.id = match.id;
+        }
+      });
+
+      // 2. Add any new rooms from DB that aren't in local list
+      const localNames = this.rooms.map(r => r.name);
+      const newRooms = dbRooms.filter(r => !localNames.includes(r.name));
+      newRooms.forEach(newRoom => {
+        this.rooms.push({
+          id: newRoom.id,
+          name: newRoom.name,
+          subtitle: newRoom.description || 'Smart Room',
+          imageUrl: 'https://images.unsplash.com/photo-1556910103-1c02745a30bf?auto=format&fit=crop&w=600&q=80', // Default
+          temp: 21,
+          humidity: 40,
+          motion: false,
+          smoke: false,
+          leak: false,
+          lights: false,
+          curtainOpen: false,
+          doorLocked: false
+        });
+      });
+
+      console.log('Synced Rooms with DB:', this.rooms);
+    });
+
     this.loadRecommendations();
 
     if (this.isChildUser) {
-      this.loadChildStats();
+      // ...      this.loadChildStats();
     }
     // ... existing ...
     this.loadRecommendations();
@@ -2632,7 +2589,7 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
   },
   {
     id: '3', name: 'Living Room', subtitle: 'Guest & Event', imageUrl: 'https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&fit=crop&w=600&q=80',
-    temp: 24, humidity: 45, motion: true, smoke: false, leak: false, lights: true, curtainOpen: true, doorLocked: false
+    temp: 24, humidity: 45, motion: false, smoke: false, leak: false, lights: true, curtainOpen: true, doorLocked: false
   },
   {
     id: '2', name: 'Sitting Room', subtitle: 'Daily Life', imageUrl: 'https://images.unsplash.com/photo-1616047006789-b7af5afb8c20?auto=format&fit=crop&w=600&q=80',
@@ -2640,7 +2597,7 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
   },
   {
     id: '6', name: 'Kitchen', subtitle: 'Dining & Security', imageUrl: 'https://images.unsplash.com/photo-1556911220-e15b29be8c8f?auto=format&fit=crop&w=600&q=80',
-    temp: 25, humidity: 60, motion: true, smoke: false, leak: true, lights: true, curtainOpen: true, doorLocked: false
+    temp: 25, humidity: 60, motion: false, smoke: false, leak: false, lights: true, curtainOpen: true, doorLocked: false
   },
   {
     id: '4', name: 'Bedroom', subtitle: 'Rest', imageUrl: 'https://images.unsplash.com/photo-1566665797739-1674de7a421a?auto=format&fit=crop&w=600&q=80',
@@ -2648,7 +2605,7 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
   },
   {
     id: '5', name: 'Kids Room', subtitle: 'Play & Sleep', imageUrl: 'https://images.unsplash.com/photo-1526657782461-9fe13402a841?auto=format&fit=crop&w=600&q=80',
-    temp: 22, humidity: 45, motion: true, smoke: false, leak: false, lights: true, curtainOpen: true, doorLocked: false
+    temp: 22, humidity: 45, motion: false, smoke: false, leak: false, lights: true, curtainOpen: true, doorLocked: false
   },
   {
     id: '7', name: 'Bathroom', subtitle: 'Hygiene', imageUrl: 'https://images.unsplash.com/photo-1584622650111-993a426fbf0a?auto=format&fit=crop&w=600&q=80',
@@ -2656,7 +2613,7 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
   },
   {
     id: '8', name: 'Hallway', subtitle: 'Passage', imageUrl: 'https://images.unsplash.com/photo-1517817748493-49ec54a32465?auto=format&fit=crop&w=600&q=80',
-    temp: 20, humidity: 30, motion: true, smoke: false, leak: false, lights: true, curtainOpen: true, doorLocked: true
+    temp: 20, humidity: 30, motion: false, smoke: false, leak: false, lights: true, curtainOpen: true, doorLocked: true
   }
   ];
 
@@ -3002,7 +2959,8 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
 
     for (let i = 0; i < points; i++) {
       labels.push(i + 'h');
-      data1.push(20 + Math.random() * 5);
+      // NO RANDOM DATA: Use 0 or existing history if mapped
+      data1.push(0);
     }
 
     this.historyChart = new Chart(ctx, {

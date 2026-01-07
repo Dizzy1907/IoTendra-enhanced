@@ -33,7 +33,9 @@ namespace IoTendra.Application.Common.Services
 
             // 2. Bu cihazı hedefleyen aktif kuralları veritabanından çek
             var rules = await _context.AutomationRules
-                .Where(r => r.TriggerDevice == deviceName && r.IsActive)
+                .Where(r => r.TriggerDevice == deviceName 
+                            && r.IsActive 
+                            && !r.Condition.Contains("NoData"))
                 .ToListAsync(cancellationToken);
 
             if (!rules.Any()) return;

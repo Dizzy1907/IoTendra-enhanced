@@ -13,6 +13,7 @@ import { SubAccountManagementComponent } from './sub-account-management/sub-acco
 import { DeviceManagementComponent } from './device-management/device-management.component';
 import { RoleManagementComponent } from './role-management/role-management.component';
 import { RoleLayoutComponent } from './layouts/role-layout/role-layout.component';
+import { RulesComponent } from './smart-home/rules/rules.component';
 
 export const routes: Routes = [
   { path: '', component: LandingComponent },
@@ -34,6 +35,7 @@ export const routes: Routes = [
       { path: 'devices', component: DeviceManagementComponent, canActivate: [adminGuard] },
       { path: 'roles', component: RoleManagementComponent, canActivate: [adminGuard] },
       { path: 'sub-accounts', component: SubAccountManagementComponent, canActivate: [adminGuard] },
+      { path: 'rules', component: RulesComponent, canActivate: [adminGuard] }, // Added Rules Route
     ]
   },
 

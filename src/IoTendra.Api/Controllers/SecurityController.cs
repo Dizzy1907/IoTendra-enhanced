@@ -12,11 +12,13 @@ namespace IoTendra.Api.Controllers
     {
         private readonly IApplicationDbContext _context;
         private readonly IEmailService _emailService;
+        private readonly IAuditLogRepository _auditLog;
 
-        public SecurityController(IApplicationDbContext context, IEmailService emailService)
+        public SecurityController(IApplicationDbContext context, IEmailService emailService, IAuditLogRepository auditLog)
         {
             _context = context;
             _emailService = emailService;
+            _auditLog = auditLog;
         }
 
         [HttpGet("emails")]
@@ -45,6 +47,13 @@ namespace IoTendra.Api.Controllers
             _context.SecurityEmails.Add(securityEmail);
             await _context.SaveChangesAsync(HttpContext.RequestAborted);
 
+            await _auditLog.InsertAsync(new AuditLog(
+                User.Identity?.Name ?? "Admin", 
+                "SECURITY_EMAIL_ADDED", 
+                User.Identity?.Name ?? "Admin", 
+                $"Added security email: {request.Email}"
+            ));
+
             return Ok(new { message = "Security email added successfully.", email = securityEmail });
         }
 
@@ -59,6 +68,13 @@ namespace IoTendra.Api.Controllers
 
             email.IsActive = false;
             await _context.SaveChangesAsync(HttpContext.RequestAborted);
+
+            await _auditLog.InsertAsync(new AuditLog(
+                User.Identity?.Name ?? "Admin", 
+                "SECURITY_EMAIL_REMOVED", 
+                User.Identity?.Name ?? "Admin", 
+                $"Removed security email: {email.Email}"
+            ));
 
             return Ok(new { message = "Security email removed successfully." });
         }
@@ -132,6 +148,13 @@ namespace IoTendra.Api.Controllers
                     // Don't fail the user creation if email fails - user is already created
                 }
                 
+                await _auditLog.InsertAsync(new AuditLog(
+                    User.Identity?.Name ?? "Admin", 
+                    "USER_CREATED", 
+                    User.Identity?.Name ?? "Admin", 
+                    $"Created user: {newUser.UserName} ({newUser.Email})"
+                ));
+
                 return Ok(new { 
                     message = "User created successfully. Activation email has been sent.",
                     user = new {
@@ -227,6 +250,13 @@ namespace IoTendra.Api.Controllers
 
                 Console.WriteLine($"[DELETE_USER] User deleted: {user.UserName} ({user.Email})");
                 
+                await _auditLog.InsertAsync(new AuditLog(
+                    User.Identity?.Name ?? "Admin", 
+                    "USER_DELETED", 
+                    User.Identity?.Name ?? "Admin", 
+                    $"Deleted user: {user.UserName}"
+                ));
+
                 return Ok(new { message = "User deleted successfully." });
             }
             catch (Exception ex)
@@ -261,6 +291,14 @@ namespace IoTendra.Api.Controllers
                 user.UpdatePreferences(request.Preferences);
                 await _context.SaveChangesAsync(HttpContext.RequestAborted);
             }
+
+            
+            await _auditLog.InsertAsync(new AuditLog(
+                User.Identity?.Name ?? "Admin", 
+                "USER_PREFS_UPDATED", 
+                User.Identity?.Name ?? "Admin", 
+                $"Updated preferences for user: {user.UserName}"
+            ));
 
             return Ok(new { message = "Preferences updated successfully" });
         }
@@ -316,6 +354,13 @@ namespace IoTendra.Api.Controllers
                 }
 
                 await _context.SaveChangesAsync(HttpContext.RequestAborted);
+
+                await _auditLog.InsertAsync(new AuditLog(
+                    User.Identity?.Name ?? "Admin", 
+                    "USER_UPDATED", 
+                    User.Identity?.Name ?? "Admin", 
+                    $"Updated user: {user.UserName}"
+                ));
 
                 return Ok(new { 
                     message = "User updated successfully",

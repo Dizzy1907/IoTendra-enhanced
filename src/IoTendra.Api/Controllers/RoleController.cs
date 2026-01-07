@@ -11,10 +11,12 @@ namespace IoTendra.Api.Controllers
     public class RoleController : ControllerBase
     {
         private readonly IApplicationDbContext _context;
+        private readonly IAuditLogRepository _auditLog;
 
-        public RoleController(IApplicationDbContext context)
+        public RoleController(IApplicationDbContext context, IAuditLogRepository auditLog)
         {
             _context = context;
+            _auditLog = auditLog;
         }
 
         [HttpGet]
@@ -152,26 +154,51 @@ namespace IoTendra.Api.Controllers
             role.UpdateAccessLists(request.AllowedRooms, request.AllowedDevices);
             
             await _context.SaveChangesAsync(CancellationToken.None);
+
+            // Log the update
+            var adminUser = HttpContext.User.Identity?.Name ?? "admin";
+            await _auditLog.InsertAsync(new AuditLog(
+                adminUser,
+                "ROLE_UPDATED",
+                role.Name,
+                $"Role permissions and access updated"
+            ));
+
             return Ok(new { message = "Role updated successfully" });
         }
 
         [HttpGet("rooms")]
         public async Task<IActionResult> GetRooms()
         {
-            // Rooms matching frontend HomeComponent rooms array
-            var rooms = new[]
+            // Standard rooms availability
+            var standardRooms = new[]
             {
-                new { id = "1", name = "Garage", icon = "🚗", deviceCount = 2 },
-                new { id = "2", name = "Sitting Room", icon = "🛋️", deviceCount = 3 },
-                new { id = "3", name = "Living Room", icon = "🛋️", deviceCount = 4 },
-                new { id = "4", name = "Bedroom", icon = "🛏️", deviceCount = 2 },
-                new { id = "5", name = "Kids Room", icon = "🧒", deviceCount = 3 },
-                new { id = "6", name = "Kitchen", icon = "🍳", deviceCount = 3 },
-                new { id = "7", name = "Bathroom", icon = "🚿", deviceCount = 2 },
-                new { id = "8", name = "Hallway", icon = "🚪", deviceCount = 1 }
+                new { Name = "Garage", Icon = "🚗" },
+                new { Name = "Sitting Room", Icon = "🛋️" },
+                new { Name = "Living Room", Icon = "🛋️" },
+                new { Name = "Bedroom", Icon = "🛏️" },
+                new { Name = "Kids Room", Icon = "🧒" },
+                new { Name = "Kitchen", Icon = "🍳" },
+                new { Name = "Bathroom", Icon = "🚿" },
+                new { Name = "Hallway", Icon = "🚪" }
             };
+
+            // Get real device counts from DB
+            var deviceCounts = await _context.Devices
+                .Where(d => d.IsActive && d.Room != null)
+                .GroupBy(d => d.Room)
+                .Select(g => new { Room = g.Key, Count = g.Count() })
+                .ToDictionaryAsync(x => x.Room, x => x.Count);
+
+            var result = standardRooms.Select((r, index) => new 
+            {
+                id = (index + 1).ToString(),
+                name = r.Name,
+                icon = r.Icon,
+                deviceCount = deviceCounts.ContainsKey(r.Name) ? deviceCounts[r.Name] : 0
+            });
             
-            return Ok(rooms);
+            return Ok(result);
         }
 
         [HttpGet("devices")]

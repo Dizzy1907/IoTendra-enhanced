@@ -18,9 +18,9 @@ export interface Device {
     tenantId?: string;
     subAccountId?: string;
     subAccount?: {
-        id: string;
         name: string;
     };
+    isUnclaimed?: boolean;
 }
 
 export interface ClaimDeviceRequest {
@@ -49,6 +49,10 @@ export class DeviceService {
         return this.http.get<Device[]>(this.apiUrl);
     }
 
+    getInventory(): Observable<Device[]> {
+        return this.http.get<Device[]>(`${this.apiUrl}/inventory`);
+    }
+
     claimDevice(serialNumber: string): Observable<any> {
         const payload: ClaimDeviceRequest = { serialNumber };
         return this.http.post(`${this.apiUrl}/claim`, payload);
@@ -66,5 +70,9 @@ export class DeviceService {
     controlDevice(deviceId: string, command: string, value?: any): Observable<any> {
         const payload: DeviceControlRequest = { command, value };
         return this.http.post(`${this.apiUrl}/${deviceId}/control`, payload);
+    }
+
+    renameDevice(deviceId: string, newName: string): Observable<any> {
+        return this.http.put(`${this.apiUrl}/${deviceId}/rename`, { newName });
     }
 }

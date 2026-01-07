@@ -106,5 +106,31 @@ namespace IoTendra.Api.Services
             await _context.SaveChangesAsync(CancellationToken.None);
             return true;
         }
+
+        public async Task<bool> RenameDeviceAsync(Guid deviceId, string newName)
+        {
+            var tenantId = _tenantService.TenantId;
+            if (tenantId == null) return false;
+
+            var device = await _context.Devices.FirstOrDefaultAsync(d => d.Id == deviceId && d.TenantId == tenantId.Value);
+            if (device == null) return false;
+
+            var oldName = device.Name;
+            device.Rename(newName);
+
+            // Update related automation rules to preserve logic
+            var relatedRules = await _context.AutomationRules
+                .Where(r => r.TriggerDevice == oldName || r.ActionDevice == oldName 
+                    || r.ActionParameters.Contains(oldName))
+                .ToListAsync();
+
+            foreach (var rule in relatedRules)
+            {
+                rule.UpdateDeviceReference(oldName, newName);
+            }
+
+            await _context.SaveChangesAsync(CancellationToken.None);
+            return true;
+        }
     }
 }
