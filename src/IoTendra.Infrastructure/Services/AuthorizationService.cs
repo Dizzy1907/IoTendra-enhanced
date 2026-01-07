@@ -24,7 +24,7 @@ namespace IoTendra.Infrastructure.Services
             if (user?.UserRole == null) return false;
 
             // System Admin has all permissions
-            if (user.UserRole.Type == RoleType.SystemAdmin) return true;
+            if (user.UserRole.Type == RoleType.Admin) return true;
 
             return user.UserRole.Permissions
                 .Any(rp => rp.IsGranted && rp.Permission.Name == permission);
@@ -61,7 +61,7 @@ namespace IoTendra.Infrastructure.Services
             if (user?.UserRole == null) return new List<string>();
 
             // System Admin gets all permissions
-            if (user.UserRole.Type == RoleType.SystemAdmin)
+            if (user.UserRole.Type == RoleType.Admin)
             {
                 return await _context.Permissions.Select(p => p.Name).ToListAsync();
             }
@@ -89,10 +89,10 @@ namespace IoTendra.Infrastructure.Services
             if (manager == null || target == null) return false;
 
             // System Admin can manage everyone
-            if (manager.Type == RoleType.SystemAdmin) return true;
+            if (manager.Type == RoleType.Admin) return true;
 
             // Tenant Admin can manage users in same tenant (except System Admins)
-            if (manager.Type == RoleType.TenantAdmin && target.Type != RoleType.SystemAdmin)
+            if (manager.Type == RoleType.HomeOwner && target.Type != RoleType.Admin)
             {
                 var managerUser = await _context.Users.FindAsync(managerId);
                 var targetUser = await _context.Users.FindAsync(targetUserId);
@@ -133,7 +133,7 @@ namespace IoTendra.Infrastructure.Services
             if (user == null) return new List<Guid>();
 
             // System Admin and Tenant Admin can access all sub-accounts in tenant
-            if (user.UserRole.Type == RoleType.SystemAdmin || user.UserRole.Type == RoleType.TenantAdmin)
+            if (user.UserRole.Type == RoleType.Admin || user.UserRole.Type == RoleType.HomeOwner)
             {
                 return await _context.SubAccounts
                     .Where(sa => sa.TenantId == user.TenantId)

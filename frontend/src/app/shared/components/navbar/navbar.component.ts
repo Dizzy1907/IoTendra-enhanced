@@ -18,10 +18,10 @@ import { DashboardApiService, NotificationDto } from '../../../services/dashboar
          <div class="nav-links-row">
            <a class="nav-link" [routerLink]="['/' + userRole + '/tour']" routerLinkActive="active">Tour</a>
            <a class="nav-link" [routerLink]="['/' + userRole + '/scenes']" routerLinkActive="active">Scenes</a>
-           <a class="nav-link" *ngIf="isAdmin" [routerLink]="['/' + userRole + '/rules']" routerLinkActive="active">Rules</a>
-           <a class="nav-link" *ngIf="isAdmin" [routerLink]="['/' + userRole + '/security']" routerLinkActive="active">Security</a>
-           <a class="nav-link" *ngIf="isAdmin" [routerLink]="['/' + userRole + '/devices']" routerLinkActive="active">Devices</a>
-           <a class="nav-link" *ngIf="isAdmin" [routerLink]="['/' + userRole + '/sub-accounts']" routerLinkActive="active">Sub-Accounts</a>
+           <a class="nav-link" *ngIf="canViewRules" [routerLink]="['/' + userRole + '/rules']" routerLinkActive="active">Rules</a>
+           <a class="nav-link" *ngIf="canViewSecurity" [routerLink]="['/' + userRole + '/security']" routerLinkActive="active">Security</a>
+           <a class="nav-link" *ngIf="canViewDevices" [routerLink]="['/' + userRole + '/devices']" routerLinkActive="active">Devices</a>
+           <a class="nav-link" *ngIf="canViewSubAccounts" [routerLink]="['/' + userRole + '/sub-accounts']" routerLinkActive="active">Sub-Accounts</a>
          </div>
       </div>
       <div class="nav-right">
@@ -392,6 +392,26 @@ export class NavbarComponent implements OnInit {
 
   get isAdmin(): boolean {
     return this.currentUser?.role === 'Admin';
+  }
+
+  get canViewRules(): boolean {
+    const allowed = ['Admin', 'HomeOwner'];
+    return this.currentUser?.role ? allowed.includes(this.currentUser.role) : false;
+  }
+
+  get canViewSecurity(): boolean {
+    const allowed = ['Admin', 'HomeOwner'];
+    return this.currentUser?.role ? allowed.includes(this.currentUser.role) : false;
+  }
+
+  get canViewDevices(): boolean {
+    const allowed = ['Admin', 'HomeOwner'];
+    return this.currentUser?.role ? allowed.includes(this.currentUser.role) : false;
+  }
+
+  get canViewSubAccounts(): boolean {
+    const allowed = ['Admin', 'HomeOwner', 'Adult'];
+    return this.currentUser?.role ? allowed.includes(this.currentUser.role) : false;
   }
 
   toggleNotifications(e: Event) {

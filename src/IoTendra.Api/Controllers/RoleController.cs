@@ -219,7 +219,7 @@ namespace IoTendra.Api.Controllers
         }
         private bool HasPermission(Domain.Entities.Role role, string permissionName)
         {
-             if (role.IsSystemRole && role.Type == Domain.Entities.RoleType.SystemAdmin) return true;
+             if (role.IsSystemRole && role.Type == Domain.Entities.RoleType.Admin) return true;
              return role.Permissions.Any(rp => rp.Permission.Name == permissionName && rp.IsGranted);
         }
 

@@ -7,6 +7,7 @@ import {
   OnDestroy,
   HostListener,
   NgZone,
+  ChangeDetectorRef,
 } from '@angular/core';
 import { CommonModule, DatePipe } from '@angular/common';
 import { RouterLink, ActivatedRoute, Router } from '@angular/router';
@@ -26,6 +27,7 @@ import { ThemeService } from '../services/theme.service';
 import { AuthService } from '../services/auth.service';
 import { LiveReadingsComponent } from '../smart-home/live-readings.component';
 import { SubAccountService } from '../services/sub-account.service';
+import { SensorStateService } from '../services/sensor-state.service';
 
 
 Chart.register(...registerables);
@@ -147,8 +149,13 @@ export interface RoomVM {
                          <button class="filter-btn" [class.active]="selectedHistorySensor.includes('Light')" (click)="fetchSensorHistory('Light')">Light</button>
                          <button class="filter-btn" [class.active]="selectedHistorySensor.includes('Motion')" (click)="fetchSensorHistory('Motion')">Motion</button>
                      </div>
-                     <div class="sa-filters">
-                         <button class="filter-btn active">24h</button>
+                     <div class="sa-filters" style="display:flex; gap:6px;">
+                         <button class="filter-btn" [class.active]="selectedTimeRange==='10m'" (click)="fetchSensorHistory(selectedHistorySensor, '10m')">10m</button>
+                         <button class="filter-btn" [class.active]="selectedTimeRange==='1h'" (click)="fetchSensorHistory(selectedHistorySensor, '1h')">1h</button>
+                         <button class="filter-btn" [class.active]="selectedTimeRange==='6h'" (click)="fetchSensorHistory(selectedHistorySensor, '6h')">6h</button>
+                         <button class="filter-btn" [class.active]="selectedTimeRange==='12h'" (click)="fetchSensorHistory(selectedHistorySensor, '12h')">12h</button>
+                         <button class="filter-btn" [class.active]="selectedTimeRange==='24h'" (click)="fetchSensorHistory(selectedHistorySensor, '24h')">24h</button>
+                         <button class="filter-btn" [class.active]="selectedTimeRange==='1w'" (click)="fetchSensorHistory(selectedHistorySensor, '1w')">1w</button>
                      </div>
                  </div>
                  
@@ -183,8 +190,13 @@ export interface RoomVM {
                      </div>
                      <!-- CHART (Right) -->
                      <div style="background:rgba(255,255,255,0.03); border-radius:12px; padding:16px; display:flex; flex-direction:column;">
-                         <div style="flex:1; position:relative;">
-                             <svg viewBox="0 0 800 180" preserveAspectRatio="none" style="width:100%; height:100%;">
+                         <div style="flex:1; position:relative; display:flex;">
+                             <!-- Y-axis labels -->
+                             <div style="display:flex; flex-direction:column-reverse; justify-content:space-between; padding-right:8px; font-size:0.7rem; color:var(--mut); min-width:35px;">
+                                <span *ngFor="let label of yAxisLabels">{{label}}</span>
+                             </div>
+                             <!-- Chart -->
+                             <svg [attr.data-key]="chartUpdateKey" viewBox="0 0 800 180" preserveAspectRatio="none" style="width:100%; height:100%;">
                                 <defs>
                                    <linearGradient id="chartFill2" x1="0" x2="0" y1="0" y2="1">
                                       <stop offset="0%" stop-color="#3b82f6" stop-opacity="0.4"/>
@@ -2217,10 +2229,12 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
   // Sensor Analytics
   historyData: any[] = [];
   selectedHistorySensor: string = 'Temperature Sensor';
+  selectedTimeRange: string = '1h';
   sensorFlowData: any[] = [];
   minVal: number | null = null;
   maxVal: number | null = null;
   avgVal: number | null = null;
+  chartUpdateKey: number = 0; // Force SVG re-render
 
   // Rooms and Sensor States have been moved below to support Smart Notification logic
   currentUser$ = this.authService.currentUser$;
@@ -2237,7 +2251,8 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
     private http: HttpClient,
     private elementRef: ElementRef,
     private datePipe: DatePipe,
-    private subAccountService: SubAccountService // INJECTED
+    private subAccountService: SubAccountService,
+    private cdr: ChangeDetectorRef
   ) { }
 
   get isChildUser(): boolean {
@@ -2451,12 +2466,15 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
 
     this.initAnalytics();
 
-    // Auto-refresh sensor history every 5 seconds
+    // Load initial sensor history immediately
+    this.fetchSensorHistory('Temperature');
+
+    // Auto-refresh sensor history every 30 seconds for real-time updates
     this.historyPollingInterval = setInterval(() => {
       if (this.selectedHistorySensor) {
         this.fetchSensorHistory(this.selectedHistorySensor);
       }
-    }, 2000);
+    }, 30000);
   }
 
   // Settings Flags
@@ -3222,10 +3240,10 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
 
   // --- SENSOR ANALYTICS LOGIC ---
 
-  fetchSensorHistory(sensorType: string) {
+  fetchSensorHistory(sensorType: string, timeRange?: string) {
     this.selectedHistorySensor = sensorType;
+    if (timeRange) this.selectedTimeRange = timeRange;
 
-    // Map sensor button name to unit filter
     const unitMap: Record<string, string[]> = {
       'Temperature': ['°C'],
       'Humidity': ['%'],
@@ -3234,85 +3252,150 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
     };
 
     const targetUnits = unitMap[sensorType] || [];
+    
+    const minutesMap: Record<string, number> = {
+      '10m': 10,
+      '1h': 60,
+      '6h': 360,
+      '12h': 720,
+      '24h': 1440,
+      '1w': 10080
+    };
+    const minutes = minutesMap[this.selectedTimeRange] || 1440;
+    const hours = Math.max(1, Math.ceil(minutes / 60));
 
-    // Fetch all readings from API
-    // Fetch 24h worth of readings (500 max for performance)
-    this.http.get<any[]>(`http://localhost:5083/api/readings?page=1&size=500`).subscribe({
+    console.log(`\n=== FETCHING DATA ===`);
+    console.log(`Sensor: ${sensorType}, Range: ${this.selectedTimeRange} (${minutes} min, requesting ${hours}h)`);
+    console.log(`Current time: ${new Date().toISOString()}`);
+
+    this.http.get<any[]>(`http://localhost:5083/api/readings?page=1&size=5000&hours=${hours}`).subscribe({
       next: (data) => {
-        // Filter by matching unit types
+        console.log(`API returned ${data.length} readings`);
+        
         let filtered = data;
         if (targetUnits.length > 0) {
           filtered = data.filter(d => targetUnits.includes(d.unit));
         }
 
-        // Sort by time
+        const cutoffTime = new Date(Date.now() - minutes * 60 * 1000);
+        console.log(`Cutoff time: ${cutoffTime.toISOString()}`);
+        
+        const beforeFilter = filtered.length;
+        filtered = filtered.filter(d => {
+          const ts = new Date(d.timestamp);
+          return ts >= cutoffTime;
+        });
+        console.log(`Time filter: ${beforeFilter} -> ${filtered.length} readings`);
+
         this.historyData = filtered.sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime());
 
-        // Calculate Stats
+        if (this.historyData.length > 0) {
+          console.log(`FIRST: ${this.historyData[0].timestamp}`);
+          console.log(`LAST: ${this.historyData[this.historyData.length - 1].timestamp}`);
+        } else {
+          console.warn('NO DATA after filtering!');
+        }
+
         const vals = this.historyData.map(d => d.value);
         if (vals.length) {
           this.minVal = Math.min(...vals);
           this.maxVal = Math.max(...vals);
           this.avgVal = vals.reduce((a, b) => a + b, 0) / vals.length;
         } else {
-          this.minVal = null; this.maxVal = null; this.avgVal = null;
+          this.minVal = null;
+          this.maxVal = null;
+          this.avgVal = null;
         }
+        
+        // Force complete UI refresh
+        this.historyData = [...this.historyData];
+        this.chartUpdateKey = Date.now(); // Change key to force re-render
+        setTimeout(() => this.cdr.detectChanges(), 0);
+        
+        console.log(`=== DONE ===\n`);
       },
-      error: (err) => console.error('Failed to fetch history', err)
+      error: (err) => console.error('API ERROR:', err)
     });
   }
 
   get historyPath(): string {
     if (!this.historyData || this.historyData.length < 2) return '';
 
-    const width = 800; // viewBox width
-    const height = 200; // viewBox height
-    const margin = 20;
+    const width = 800;
+    const height = 180;
 
-    // Find Min/Max
     const values = this.historyData.map(d => d.value);
     let min = Math.min(...values);
     let max = Math.max(...values);
 
-    // Buffer
     const range = max - min || 1;
     min -= range * 0.1;
     max += range * 0.1;
 
-    // Generate Points
     const points = this.historyData.map((d, i) => {
-      const x = (i / (this.historyData.length - 1)) * width;
+      const x = (i / Math.max(1, this.historyData.length - 1)) * width;
       const normalizedY = (d.value - min) / (max - min);
-      const y = height - (normalizedY * height); // Invert Y
+      const y = height - (normalizedY * height);
       return `${x},${y}`;
     });
 
-    // Q Bezier smoothing could be applied or standard polyline
-    // Let's do simple linear or Catmull-Rom if complexity allows. 
-    // Linear for now, looks "techy".
-    return points.join(' ');
+    if (points.length === 0) return '';
+    
+    const path = `M${points[0]} L${points.slice(1).join(' L')}`;
+    console.log(`Generated path with ${points.length} points`);
+    return path;
   }
 
   get historyGradientPath(): string {
-    const path = this.historyPath;
-    if (!path) return '';
-    // Close the path to form a shape for filling
-    return `M0,200 L${path.replace(/ /g, ' L')} L800,200 Z`;
+    const linePath = this.historyPath;
+    if (!linePath) return '';
+    
+    // Extract points from the line path and create a filled area
+    const pathData = linePath.replace('M', '').replace(/L/g, ' ');
+    const points = pathData.trim().split(' ');
+    
+    if (points.length === 0) return '';
+    
+    // Create a closed path for the gradient fill
+    // Start from bottom-left, follow the line, then close at bottom-right
+    return `M0,180 L${pathData} L800,180 Z`;
   }
 
   getHistoryLabel(i: number): string {
     if (!this.historyData.length) return '';
-    // Return 5 labels max
-    const step = Math.floor(this.historyData.length / 5);
-    const index = i * step;
-    if (index >= this.historyData.length) return '';
-    const date = new Date(this.historyData[index].timestamp);
-    return date.getHours() + ':00';
+    
+    const dataIndex = Math.floor((this.historyData.length - 1) * i / 4);
+    const dataPoint = this.historyData[dataIndex];
+    
+    if (!dataPoint) return '';
+    
+    const time = new Date(dataPoint.timestamp);
+    const label = time.getHours().toString().padStart(2, '0') + ':' + 
+           time.getMinutes().toString().padStart(2, '0') + ':' +
+           time.getSeconds().toString().padStart(2, '0');
+    return label;
   }
 
-  // Initial Fetch
+  get yAxisLabels(): number[] {
+    if (!this.minVal || !this.maxVal) return [];
+    const range = this.maxVal - this.minVal;
+    const step = range / 3;
+    return [
+      Math.round(this.minVal),
+      Math.round(this.minVal + step),
+      Math.round(this.minVal + step * 2),
+      Math.round(this.maxVal)
+    ];
+  }
+
+  // Initial Fetch - Load Temperature data on startup and ensure it persists
   initAnalytics() {
-    this.fetchSensorHistory('Temperature');
+    // Set default sensor if none selected
+    if (!this.selectedHistorySensor) {
+      this.selectedHistorySensor = 'Temperature';
+    }
+    // Fetch data immediately
+    this.fetchSensorHistory(this.selectedHistorySensor);
   }
 
 }

@@ -38,12 +38,12 @@ namespace IoTendra.Api.Controllers
         /// Tüm sensör verilerini getir
         /// </summary>
         [HttpGet]
-        public async Task<ActionResult> GetAll([FromQuery] int page = 1, [FromQuery] int size = 50)
+        public async Task<ActionResult> GetAll([FromQuery] int page = 1, [FromQuery] int size = 500, [FromQuery] int hours = 24)
         {
             var to = DateTime.UtcNow;
-            var from = DateTime.UtcNow.AddDays(-30); // Last 30 days
+            var from = DateTime.UtcNow.AddHours(-hours); // Default last 24 hours
             
-            var readings = await _sensorRepository.GetByTimeRangeAsync(from, to, size);
+            var readings = await _sensorRepository.GetByTimeRangeAsync(from, to, Math.Max(size, 2000)); // Ensure enough data for 24h
             
             var result = readings.Select(r => new {
                 r.Id,
@@ -72,7 +72,7 @@ namespace IoTendra.Api.Controllers
 
             var since = DateTime.UtcNow.AddHours(-hours);
             var readings = await _sensorRepository.GetByDeviceAndTimeRangeAsync(
-                device.Id, since, DateTime.UtcNow, 1000);
+                device.Id, since, DateTime.UtcNow, 2000); // Increased limit for 24h data
             
             var result = readings.Select(r => new {
                 r.Id,

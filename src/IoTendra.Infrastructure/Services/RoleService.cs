@@ -101,11 +101,11 @@ namespace IoTendra.Infrastructure.Services
         {
             var systemRoles = new[]
             {
-                new { Name = "System Admin", Type = RoleType.SystemAdmin, UrlPrefix = "admin", Description = "Full system access" },
-                new { Name = "Tenant Admin", Type = RoleType.TenantAdmin, UrlPrefix = "manager", Description = "Home owner with user management" },
-                new { Name = "Manager", Type = RoleType.Manager, UrlPrefix = "manager", Description = "Limited management access" },
-                new { Name = "Operator", Type = RoleType.Operator, UrlPrefix = "operator", Description = "Device control access" },
-                new { Name = "Viewer", Type = RoleType.Viewer, UrlPrefix = "viewer", Description = "Read-only access" },
+                new { Name = "System Admin", Type = RoleType.Admin, UrlPrefix = "admin", Description = "Full system access" },
+                new { Name = "Tenant Admin", Type = RoleType.HomeOwner, UrlPrefix = "manager", Description = "Home owner with user management" },
+                new { Name = "Manager", Type = RoleType.Adult, UrlPrefix = "manager", Description = "Limited management access" },
+                new { Name = "Operator", Type = RoleType.Adult, UrlPrefix = "operator", Description = "Device control access" },
+                new { Name = "Viewer", Type = RoleType.Adult, UrlPrefix = "viewer", Description = "Read-only access" },
                 new { Name = "Child", Type = RoleType.Child, UrlPrefix = "child", Description = "Child-safe device access" }
             };
 
@@ -116,7 +116,7 @@ namespace IoTendra.Infrastructure.Services
 
                 if (existingRole == null)
                 {
-                    var isSystem = roleData.Type == RoleType.SystemAdmin;
+                    var isSystem = roleData.Type == RoleType.Admin;
                     var role = new Role(roleData.Name, roleData.Type, roleData.UrlPrefix, roleData.Description, isSystem);
                     _context.Roles.Add(role);
                 }

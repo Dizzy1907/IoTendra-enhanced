@@ -55,8 +55,8 @@ export class SensorStateService implements OnDestroy {
 
   constructor() {
     this.loadFromStorage();
-    // 3 saniyede bir sahte değer güncelle
-    this.tickSub = interval(3000).subscribe(() => this.tick());
+    // 2 saniyede bir sahte değer güncelle
+    this.tickSub = interval(2000).subscribe(() => this.tick());
   }
 
   // --- persistence ---

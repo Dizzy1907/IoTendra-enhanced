@@ -71,11 +71,11 @@ namespace IoTendra.Infrastructure.Persistence
             }
 
             // 2. Ensure System Admin Role Exists (look for role created by InitializeSystemRolesAsync)
-            var systemAdminRole = await context.Roles.FirstOrDefaultAsync(r => r.Type == RoleType.SystemAdmin);
+            var systemAdminRole = await context.Roles.FirstOrDefaultAsync(r => r.Type == RoleType.Admin);
             if (systemAdminRole == null)
             {
                 // If InitializeSystemRolesAsync hasn't run yet, create it here
-                systemAdminRole = new Role("System Admin", RoleType.SystemAdmin, "admin", "Full system access", true);
+                systemAdminRole = new Role("Admin", RoleType.Admin, "admin", "Full system access", true);
                 context.Roles.Add(systemAdminRole);
                 await context.SaveChangesAsync();
             }

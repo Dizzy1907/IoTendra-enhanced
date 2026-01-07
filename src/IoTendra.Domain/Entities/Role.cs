@@ -5,12 +5,10 @@ namespace IoTendra.Domain.Entities
 {
     public enum RoleType
     {
-        SystemAdmin,    // /admin - Tüm sistem yönetimi
-        TenantAdmin,    // /manager - Ev sahibi, kullanıcı yönetimi
-        Manager,        // /manager - Kısıtlı yönetim
-        Operator,       // /operator - Cihaz kontrolü
-        Viewer,         // /viewer - Sadece görüntüleme
-        Child           // /child - Çocuk güvenli erişim
+        Admin,          // Full system access
+        HomeOwner,      // Full home management
+        Adult,          // Limited management (no security/devices)
+        Child           // Basic access only
     }
 
     public class Role : BaseEntity

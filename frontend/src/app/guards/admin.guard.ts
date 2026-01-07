@@ -7,10 +7,11 @@ export const adminGuard: CanActivateFn = (route, state) => {
     const router = inject(Router);
 
     const user = authService.currentUser;
-    if (user && user.role === 'Admin') {
+    const allowedRoles = ['Admin', 'HomeOwner'];
+    
+    if (user && allowedRoles.includes(user.role)) {
         return true;
     }
 
-    // Not admin, redirect to home or login
-    return router.createUrlTree(['/home']); // Or /auth, or show 403
+    return router.createUrlTree(['/home']);
 };
