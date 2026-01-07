@@ -7,7 +7,7 @@ namespace IoTendra.Infrastructure.Services.PayloadProcessors
 {
     public class HumidityProcessor : ISensorPayloadProcessor
     {
-        public string SensorDataKey => "Humidity";
+        public string SensorDataKey => "humidity";
         public string Unit => "%";
 
         public bool TryProcess(JsonElement sensorData, string deviceName, out CreateReadingCommand command)

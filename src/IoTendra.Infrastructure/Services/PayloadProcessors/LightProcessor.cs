@@ -6,8 +6,8 @@ namespace IoTendra.Infrastructure.Services.PayloadProcessors
 {
     public class LightProcessor : ISensorPayloadProcessor
     {
-        public string SensorDataKey => "Light";
-        public string Unit => "bool";
+        public string SensorDataKey => "lightAnalog";
+        public string Unit => "lx";
 
         public bool TryProcess(JsonElement sensorData, string deviceName, out CreateReadingCommand? command)
         {

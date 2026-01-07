@@ -93,10 +93,10 @@ builder.Services.AddScoped<ISensorPayloadProcessor, IoTendra.Infrastructure.Serv
 builder.Services.AddScoped<ISensorPayloadProcessor, IoTendra.Infrastructure.Services.PayloadProcessors.LightProcessor>();
 builder.Services.AddScoped<ISensorPayloadProcessor, IoTendra.Infrastructure.Services.PayloadProcessors.WaterLeakProcessor>();
 builder.Services.AddScoped<ISensorPayloadProcessor, IoTendra.Infrastructure.Services.PayloadProcessors.CurtainProcessor>();
+builder.Services.AddScoped<ISensorPayloadProcessor, IoTendra.Infrastructure.Services.PayloadProcessors.DistanceProcessor>();
 
 // MQTT Arka Plan Servisi - Fiziksel sensör bağlantısı için
-// Mosquitto MQTT Broker kurulduğunda aşağıdaki satırı aktif edin:
-// builder.Services.AddHostedService<MqttWorkerService>();
+builder.Services.AddHostedService<IoTendra.Infrastructure.Services.MqttWorkerService>();
 
 // MediatR servisini kaydet (Application katmanındaki tüm Handler'ları bulur)
 builder.Services.AddMediatR(cfg => cfg.RegisterServicesFromAssembly(typeof(IoTendra.Application.Features.Readings.Commands.CreateReadingCommand).Assembly));

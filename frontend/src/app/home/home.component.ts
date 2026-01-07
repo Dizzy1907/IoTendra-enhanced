@@ -24,6 +24,7 @@ import {
 } from '../services/dashboard-api.service';
 import { ThemeService } from '../services/theme.service';
 import { AuthService } from '../services/auth.service';
+import { LiveReadingsComponent } from '../smart-home/live-readings.component';
 
 
 Chart.register(...registerables);
@@ -46,7 +47,7 @@ export interface RoomVM {
 @Component({
   selector: 'app-home',
   standalone: true,
-  imports: [CommonModule, FormsModule, HttpClientModule],
+  imports: [CommonModule, FormsModule, HttpClientModule, LiveReadingsComponent],
   providers: [DatePipe],
   template: `
     <div class="cyber-shell" [attr.data-theme]="theme$ | async" [class.child-theme]="isChildUser">
@@ -278,10 +279,8 @@ export interface RoomVM {
              <h3>Sensor History & Alarms</h3>
              <div class="sa-sensor-selector" style="display:flex; gap:10px; flex-wrap:wrap;">
                  <button class="filter-btn" [class.active]="selectedHistorySensor.includes('Temperature')" (click)="fetchSensorHistory('Temperature')">Temp</button>
+                 <button class="filter-btn" [class.active]="selectedHistorySensor.includes('Humidity')" (click)="fetchSensorHistory('Humidity')">Humidity</button>
                  <button class="filter-btn" [class.active]="selectedHistorySensor.includes('Light')" (click)="fetchSensorHistory('Light')">Light</button>
-                 <button class="filter-btn" [class.active]="selectedHistorySensor.includes('Curtain')" (click)="fetchSensorHistory('Curtain')">Curtain</button>
-                 <button class="filter-btn" [class.active]="selectedHistorySensor.includes('Water')" (click)="fetchSensorHistory('Water')">Water</button>
-                 <button class="filter-btn" [class.active]="selectedHistorySensor.includes('Smoke')" (click)="fetchSensorHistory('Smoke')">Smoke/CO2</button>
                  <button class="filter-btn" [class.active]="selectedHistorySensor.includes('Motion')" (click)="fetchSensorHistory('Motion')">Motion</button>
              </div>
              <div class="sa-filters">
@@ -2494,6 +2493,13 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
     }));
 
     this.initAnalytics();
+
+    // Auto-refresh sensor history every 5 seconds
+    this.historyPollingInterval = setInterval(() => {
+      if (this.selectedHistorySensor) {
+        this.fetchSensorHistory(this.selectedHistorySensor);
+      }
+    }, 2000);
   }
 
   // Settings Flags
@@ -2530,8 +2536,11 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
 
   ngOnDestroy() {
     if (this.energyChart) this.energyChart.destroy();
+    if (this.historyPollingInterval) clearInterval(this.historyPollingInterval);
     this.subs.unsubscribe();
   }
+
+  historyPollingInterval: any;
 
   loadRecommendations() {
     this.subs.add(this.api.getRecommendations().subscribe(recs => {
@@ -3255,22 +3264,31 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
 
   // --- SENSOR ANALYTICS LOGIC ---
 
-  fetchSensorHistory(deviceName: string) {
-    this.selectedHistorySensor = deviceName;
-    // Map UI name to Device Name if needed, or use direct
-    // Names: 'Temperature Sensor', 'Humidity Sensor', etc.
-    // If user clicks a tab like 'Temperature', we pass 'Temperature Sensor'.
+  fetchSensorHistory(sensorType: string) {
+    this.selectedHistorySensor = sensorType;
 
-    // Normalize name for API
-    let apiName = deviceName;
-    if (!deviceName.includes('Sensor') && !deviceName.includes('Controller')) {
-      apiName = deviceName + ' Sensor'; // Simple heuristic
-    }
+    // Map sensor button name to unit filter
+    const unitMap: Record<string, string[]> = {
+      'Temperature': ['°C'],
+      'Humidity': ['%'],
+      'Light': ['lx'],
+      'Motion': ['bool']
+    };
 
-    this.http.get<any[]>(`http://localhost:5083/api/readings/device/${apiName}?hours=24`).subscribe({
+    const targetUnits = unitMap[sensorType] || [];
+
+    // Fetch all readings from API
+    // Fetch 24h worth of readings (500 max for performance)
+    this.http.get<any[]>(`http://localhost:5083/api/readings?page=1&size=500`).subscribe({
       next: (data) => {
+        // Filter by matching unit types
+        let filtered = data;
+        if (targetUnits.length > 0) {
+          filtered = data.filter(d => targetUnits.includes(d.unit));
+        }
+
         // Sort by time
-        this.historyData = data.sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime());
+        this.historyData = filtered.sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime());
 
         // Calculate Stats
         const vals = this.historyData.map(d => d.value);
@@ -3336,7 +3354,7 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
 
   // Initial Fetch
   initAnalytics() {
-    this.fetchSensorHistory('Temperature Sensor');
+    this.fetchSensorHistory('Temperature');
   }
 
 }

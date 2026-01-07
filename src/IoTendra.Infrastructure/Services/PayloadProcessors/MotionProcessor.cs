@@ -6,7 +6,7 @@ namespace IoTendra.Infrastructure.Services.PayloadProcessors
 {
     public class MotionProcessor : ISensorPayloadProcessor
     {
-        public string SensorDataKey => "Motion";
+        public string SensorDataKey => "motion";
         public string Unit => "bool";
 
         public bool TryProcess(JsonElement sensorData, string deviceName, out CreateReadingCommand? command)

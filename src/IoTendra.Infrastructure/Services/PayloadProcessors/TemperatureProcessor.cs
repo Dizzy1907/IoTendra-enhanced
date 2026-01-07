@@ -7,7 +7,7 @@ namespace IoTendra.Infrastructure.Services.PayloadProcessors
 {
     public class TemperatureProcessor : ISensorPayloadProcessor
     {
-        public string SensorDataKey => "Temperature";
+        public string SensorDataKey => "temperature";
         public string Unit => "°C";
 
         public bool TryProcess(JsonElement sensorData, string deviceName, out CreateReadingCommand command)
