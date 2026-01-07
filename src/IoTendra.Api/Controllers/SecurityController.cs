@@ -1,8 +1,10 @@
 
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
 using IoTendra.Application.Common.Interfaces;
 using IoTendra.Domain.Entities;
+using System.Security.Cryptography;
 
 namespace IoTendra.Api.Controllers
 {
@@ -157,7 +159,7 @@ namespace IoTendra.Api.Controllers
                 Console.WriteLine($"[CREATE_USER] Creating user with Tenant: {tenant.Id}, Role: {role.Id}");
                 
                 // Generate activation code
-                var activationCode = new Random().Next(100000, 999999).ToString();
+                var activationCode = RandomNumberGenerator.GetInt32(100000, 1000000).ToString();
                 
                 // Create new user
                 var newUser = new User(request.UserName, request.Email, tenant.Id, role.Id);

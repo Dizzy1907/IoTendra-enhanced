@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
 using IoTendra.Application.Common.Interfaces;
 
 namespace IoTendra.Api.Controllers

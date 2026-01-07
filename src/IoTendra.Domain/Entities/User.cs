@@ -65,7 +65,11 @@ namespace IoTendra.Domain.Entities
         public virtual RoleTemplate? RoleTemplate { get; private set; }
 
         public DateTime? LastLoginAt { get; private set; }
-        public Guid? CreatedBy { get; private set; } // Track who created this user
+        public Guid? CreatedBy { get; private set; }
+        
+        // Lockout
+        public int AccessFailedCount { get; private set; } = 0;
+        public DateTime? LockoutEnd { get; private set; }
 
         // EF Constructor
         private User() 
@@ -162,6 +166,27 @@ namespace IoTendra.Domain.Entities
         public void AssignSubAccount(Guid subAccountId)
         {
             SubAccountId = subAccountId;
+        }
+
+        public void RecordFailedLogin()
+        {
+            AccessFailedCount++;
+            if (AccessFailedCount >= 5)
+            {
+                LockoutEnd = DateTime.UtcNow.AddMinutes(15);
+                AccessFailedCount = 0; // Reset count or keep it? Usually reset after lockout expires, but here we just set lockout.
+            }
+        }
+
+        public void ResetFailedAccessCount()
+        {
+            AccessFailedCount = 0;
+            LockoutEnd = null;
+        }
+
+        public bool IsLockedOut()
+        {
+            return LockoutEnd.HasValue && LockoutEnd.Value > DateTime.UtcNow;
         }
     }
 }

@@ -7,11 +7,13 @@ namespace IoTendra.Api.Middleware
     {
         private readonly RequestDelegate _next;
         private readonly ILogger<GlobalExceptionMiddleware> _logger;
+        private readonly IHostEnvironment _env;
 
-        public GlobalExceptionMiddleware(RequestDelegate next, ILogger<GlobalExceptionMiddleware> logger)
+        public GlobalExceptionMiddleware(RequestDelegate next, ILogger<GlobalExceptionMiddleware> logger, IHostEnvironment env)
         {
             _next = next;
             _logger = logger;
+            _env = env;
         }
 
         public async Task InvokeAsync(HttpContext context)
@@ -27,7 +29,7 @@ namespace IoTendra.Api.Middleware
             }
         }
 
-        private static Task HandleExceptionAsync(HttpContext context, Exception exception)
+        private Task HandleExceptionAsync(HttpContext context, Exception exception)
         {
             context.Response.ContentType = "application/json";
             context.Response.StatusCode = (int)HttpStatusCode.InternalServerError;
@@ -36,7 +38,7 @@ namespace IoTendra.Api.Middleware
             {
                 statusCode = context.Response.StatusCode,
                 message = "Bir hata oluştu. Lütfen daha sonra tekrar deneyiniz.",
-                detail = exception.Message
+                detail = _env.IsDevelopment() ? exception.Message : "An unexpected error occurred."
             };
 
             return context.Response.WriteAsync(JsonSerializer.Serialize(response));

@@ -17,6 +17,7 @@ using MongoDB.Driver;
 using IoTendra.Infrastructure.Persistence.Mongo;
 using IoTendra.Api.Middleware;
 using IoTendra.Domain.Entities;
+using AspNetCoreRateLimit;
 
 // Serilog Yapılandırması
 Log.Logger = new LoggerConfiguration()
@@ -26,6 +27,12 @@ Log.Logger = new LoggerConfiguration()
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Host.UseSerilog();
+
+// --- RATE LIMITING ---
+builder.Services.AddMemoryCache();
+builder.Services.Configure<IpRateLimitOptions>(builder.Configuration.GetSection("IpRateLimiting"));
+builder.Services.AddInMemoryRateLimiting();
+builder.Services.AddSingleton<IRateLimitConfiguration, RateLimitConfiguration>();
 
 // --- 1. CORS Ayarı (Frontend Erişimi İçin) ---
 builder.Services.AddCors(options =>
@@ -219,67 +226,43 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI();
 }
 
-// app.UseHttpsRedirection();
+app.UseHttpsRedirection();
 app.UseCors("AllowAngularApp"); // CORS politikası ekle
 app.UseStaticFiles();
 
+app.UseIpRateLimiting();
+
 app.Use(async (context, next) =>
 {
-    // Eski header varsa temizliyoruz, çakışma olmasın diye
+    // Content Security Policy (CSP)
     context.Response.Headers.Remove("Content-Security-Policy");
 
-    // Tarayıcıya: "Lütfen her şeye izin ver, development yapıyoruz" diyoruz.
-    context.Response.Headers.Append("Content-Security-Policy",
-        "default-src 'self' 'unsafe-inline' 'unsafe-eval' data: https: http: wss: ws:;" + 
-        "connect-src 'self' http://localhost:5083 ws://localhost:5083 http://localhost:4201 ws://localhost:4201;"); // SignalR portlarını ekledik
+    if (app.Environment.IsDevelopment())
+    {
+        // Dev: Allow connections to local dev servers (Angular, SignalR)
+        context.Response.Headers.Append("Content-Security-Policy",
+            "default-src 'self' 'unsafe-inline' 'unsafe-eval' data: https: http: wss: ws:; " + 
+            "connect-src 'self' http://localhost:5083 ws://localhost:5083 http://localhost:4201 ws://localhost:4201 http://localhost:4200 ws://localhost:4200;");
+    }
+    else
+    {
+        // Prod: Strict CSP
+        context.Response.Headers.Append("Content-Security-Policy",
+            "default-src 'self'; " +
+            "script-src 'self'; " +
+            "style-src 'self' 'unsafe-inline'; " + // Angular often needs inline styles
+            "img-src 'self' data:; " +
+            "connect-src 'self' wss:; " +
+            "font-src 'self'; " +
+            "object-src 'none'; " +
+            "frame-ancestors 'none';");
+    }
         
     await next();
 });
 
 // Development için authentication bypass
-if (app.Environment.IsDevelopment())
-{
-    app.Use(async (context, next) =>
-    {
-        // Auth endpoints'leri bypass et
-        if (context.Request.Path.StartsWithSegments("/api/auth") ||
-            context.Request.Path.StartsWithSegments("/api/support") ||
-            context.Request.Path.StartsWithSegments("/health") ||
-            context.Request.Path.StartsWithSegments("/swagger") ||
-            context.Request.Path.StartsWithSegments("/hubs"))
-        {
-            await next();
-            return;
-        }
-        
-        // Diğer API endpoints için fake user ekle
-        if (context.Request.Path.StartsWithSegments("/api"))
-        {
-            // Resolve DB Context to get the real System Tenant ID
-            var dbContext = context.RequestServices.GetService<ApplicationDbContext>();
-            if (dbContext != null) 
-            {
-                var systemTenant = await dbContext.Tenants.FirstOrDefaultAsync(t => t.Name == "System Owner");
-                if (systemTenant != null)
-                {
-                    var claims = new List<Claim>
-                    {
-                        new Claim(ClaimTypes.Name, "admin"),
-                        new Claim("UserId", "admin-user-id"), // Placeholder or real ID if needed
-                        new Claim(ClaimTypes.Role, "SystemAdmin"), // Match RoleType
-                        new Claim("TenantId", systemTenant.Id.ToString())
-                    };
-
-                    var identity = new ClaimsIdentity(claims, "DevAuth");
-                    context.User = new ClaimsPrincipal(identity);
-                }
-            }
-        }
-        
-        await next();
-    });
-}
-
+// Bypass removed for security
 app.UseAuthentication();
 app.UseRoleBasedUrlAuthorization(); // Role-based URL authorization
 app.UseAuthorization();

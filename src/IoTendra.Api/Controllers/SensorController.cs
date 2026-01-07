@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
 using IoTendra.Application.Common.Interfaces;
 using IoTendra.Domain.Entities;
 using Microsoft.EntityFrameworkCore;

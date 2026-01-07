@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
 using IoTendra.Application.Common.Interfaces;
 using Microsoft.EntityFrameworkCore;
 using IoTendra.Domain.Entities;
@@ -7,6 +8,7 @@ namespace IoTendra.Api.Controllers
 {
     [ApiController]
     [Route("api/[controller]")]
+    [Authorize]
 
     public class RoleController : ControllerBase
     {

@@ -96,8 +96,8 @@ namespace IoTendra.Api.Controllers
                 var newUser = new User(request.UserName, request.Email, defaultTenant.Id, defaultRole.Id);
                 
                 // Generate activation code
-                var activationCode = new Random().Next(100000, 999999).ToString();
-                newUser.SetActivationCode(activationCode, DateTime.UtcNow.AddMinutes(15));
+                var activationCode = RandomNumberGenerator.GetInt32(100000, 1000000).ToString();
+                newUser.SetActivationCode(activationCode, DateTime.UtcNow.AddMinutes(5));
                 
                 _context.Users.Add(newUser);
                 await _context.SaveChangesAsync(HttpContext.RequestAborted);
@@ -133,44 +133,6 @@ namespace IoTendra.Api.Controllers
             {
                 Console.WriteLine($"[LOGIN] Attempting login for: {request.Username}");
                 
-                // Emergency Admin Bypass
-                if (string.Equals(request.Username?.Trim(), "admin@iotendra.com", StringComparison.OrdinalIgnoreCase) && 
-                    request.Password == "123456")
-                {
-                    Console.WriteLine("[LOGIN] Emergency admin bypass activated");
-                    
-                    // Try to find the real admin user to get their actual profile data
-                    var realAdmin = await _context.Users
-                        .Include(u => u.UserRole)
-                        .Include(u => u.Tenant)
-                        .FirstOrDefaultAsync(u => u.Email == "admin@iotendra.com");
-
-                    var userId = realAdmin?.Id ?? Guid.NewGuid();
-                    var tenantId = realAdmin?.TenantId ?? Guid.NewGuid();
-                    var userName = realAdmin?.UserName ?? "admin";
-                    var profilePictureUrl = realAdmin?.ProfilePictureUrl ?? ""; // Use real picture if exists
-
-                    var token = _jwtService.GenerateToken(
-                        userId.ToString(), 
-                        "admin@iotendra.com", 
-                        userName, 
-                        "Admin", 
-                        tenantId.ToString()
-                    );
-
-                    return Ok(new
-                    {
-                        status = "SUCCESS",
-                        id = userId,
-                        userName = userName,
-                        email = "admin@iotendra.com",
-                        role = "Admin",
-                        profilePictureUrl = profilePictureUrl,
-                        phoneNumber = realAdmin?.PhoneNumber,
-                        token = token
-                    });
-                }
-                
                 var user = await _context.Users
                     .Include(u => u.UserRole)
                     .Include(u => u.Tenant)
@@ -189,11 +151,27 @@ namespace IoTendra.Api.Controllers
                 if (user.State == UserState.Pending_Activation) 
                     return Unauthorized(new { message = "Account pending activation. Please use the Activation tab." });
 
+                // Account Lockout Check
+                if (user.IsLockedOut())
+                {
+                    var waitMinutes = (int)(user.LockoutEnd!.Value - DateTime.UtcNow).TotalMinutes;
+                    Console.WriteLine($"[LOGIN] Account locked out: {user.UserName}. Wait: {waitMinutes}m");
+                    
+                    await _auditLog.InsertAsync(new AuditLog(
+                        user.UserName, 
+                        "LOGIN_LOCKED", 
+                        user.UserName, 
+                        $"Login blocked due to lockout. Locked until: {user.LockoutEnd}"
+                    ));
+
+                    return StatusCode(423, new { message = $"Account locked due to too many failed attempts. Try again in {waitMinutes + 1} minutes." });
+                }
+
                 // İlk giriş kontrolü - şifre yoksa aktivasyon kodu gönder
                 if (string.IsNullOrEmpty(user.PasswordHash))
                 {
-                    var activationCode = new Random().Next(100000, 999999).ToString();
-                    user.SetActivationCode(activationCode, DateTime.UtcNow.AddMinutes(15));
+                    var activationCode = RandomNumberGenerator.GetInt32(100000, 1000000).ToString();
+                    user.SetActivationCode(activationCode, DateTime.UtcNow.AddMinutes(5));
                     await _context.SaveChangesAsync(HttpContext.RequestAborted);
                     
                     // Send activation code to user's email
@@ -207,20 +185,30 @@ namespace IoTendra.Api.Controllers
                     });
                 }
 
-                var passwordHash = HashPassword(request.Password);
-                if (user.PasswordHash != passwordHash) return Unauthorized(new { message = "Invalid credentials." });
+                if (!VerifyPassword(request.Password, user.PasswordHash)) 
+                {
+                    // Record Failed Attempt
+                    user.RecordFailedLogin();
+                    await _context.SaveChangesAsync(HttpContext.RequestAborted);
+                    
+                    Console.WriteLine($"[LOGIN] Invalid password for {user.UserName}. Failed attempts: {user.AccessFailedCount}");
+                    
+                    if (user.IsLockedOut())
+                    {
+                         return StatusCode(423, new { message = "Account locked due to too many failed attempts. Try again in 15 minutes." });
+                    }
+                    
+                    return Unauthorized(new { message = "Invalid credentials." });
+                }
 
-                // Email verification check - skip for now
-                // if (!user.EmailVerified)
-                // {
-                //     return StatusCode(403, new { 
-                //         message = "Email verification required.",
-                //         requiresVerification = true
-                //     });
-                // }
+                // Reset failed count on success
+                if (user.AccessFailedCount > 0)
+                {
+                    user.ResetFailedAccessCount();
+                }
 
                 user.RecordLogin();
-                user.RecordLogin();
+                // user.RecordLogin(); // Removed duplicate call
                 await _context.SaveChangesAsync(HttpContext.RequestAborted);
 
                 await _auditLog.InsertAsync(new AuditLog(
@@ -280,8 +268,8 @@ namespace IoTendra.Api.Controllers
                 Console.WriteLine($"[INITIATE_ACTIVATION] User found: {user.Email}, State: {user.State}");
 
                 // 6 haneli aktivasyon kodu oluştur
-                var activationCode = new Random().Next(100000, 999999).ToString();
-                user.SetActivationCode(activationCode, DateTime.UtcNow.AddMinutes(15));
+                var activationCode = RandomNumberGenerator.GetInt32(100000, 1000000).ToString();
+                user.SetActivationCode(activationCode, DateTime.UtcNow.AddMinutes(5));
                 
                 await _context.SaveChangesAsync(HttpContext.RequestAborted);
                 
@@ -345,7 +333,7 @@ namespace IoTendra.Api.Controllers
 
                 Console.WriteLine($"[COMPLETE_ACTIVATION] Activating user account...");
                 user.Activate(HashPassword(request.NewPassword));
-                user.Activate(HashPassword(request.NewPassword));
+                // user.Activate(HashPassword(request.NewPassword)); // Removed duplicate call
                 await _context.SaveChangesAsync(HttpContext.RequestAborted);
 
                 await _auditLog.InsertAsync(new AuditLog(
@@ -417,13 +405,12 @@ namespace IoTendra.Api.Controllers
             var user = await _context.Users.FirstOrDefaultAsync(u => u.Email == request.Email);
             if (user == null) return Unauthorized(new { message = "Invalid credentials." });
 
-            var passwordHash = HashPassword(request.Password);
-            if (user.PasswordHash != passwordHash) return Unauthorized(new { message = "Invalid credentials." });
+            if (!VerifyPassword(request.Password, user.PasswordHash)) return Unauthorized(new { message = "Invalid credentials." });
 
             if (user.EmailVerified) return BadRequest(new { message = "Email already verified." });
 
             // Mock OTP sending
-            var otp = new Random().Next(100000, 999999).ToString();
+            var otp = RandomNumberGenerator.GetInt32(100000, 1000000).ToString();
             Console.WriteLine($"\n[OTP EMAIL] ================================");
             Console.WriteLine($"To: {user.Email}");
             Console.WriteLine($"Your OTP code is: {otp}");
@@ -485,9 +472,21 @@ namespace IoTendra.Api.Controllers
 
         private static string HashPassword(string password)
         {
-            using var sha = SHA256.Create();
-            var bytes = sha.ComputeHash(Encoding.UTF8.GetBytes(password));
-            return Convert.ToBase64String(bytes);
+            return BCrypt.Net.BCrypt.HashPassword(password);
+        }
+
+        private static bool VerifyPassword(string password, string? hash)
+        {
+            if (string.IsNullOrEmpty(hash)) return false;
+            try 
+            {
+                return BCrypt.Net.BCrypt.Verify(password, hash);
+            }
+            catch
+            {
+                // Fallback for legacy SHA256 hashes if needed, or simply fail
+                return false;
+            }
         }
     }
 }

@@ -8,7 +8,7 @@ namespace IoTendra.Api.Controllers
 {
     [ApiController]
     [Route("api/[controller]")]
-    // [Authorize]
+    [Authorize]
     public class DevicesController : ControllerBase
     {
         private readonly IApplicationDbContext _context;
