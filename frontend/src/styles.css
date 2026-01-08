@@ -185,6 +185,15 @@ Wrapper,
   font-family: 'Fredoka', 'Outfit', sans-serif !important;
 }
 
+/* Child Theme Dark Mode Overrides */
+[data-theme="dark"] .child-theme {
+  --bg: #0f172a; /* Dark Navy */
+  --bg-card: #1e293b; /* Slate 800 */
+  --txt: #f1f5f9; /* Slate 100 */
+  --mut: #94a3b8; /* Slate 400 */
+  --bord: rgba(139, 92, 246, 0.3);
+}
+
 /* Background Atmosphere */
 .child-theme .room-atmosphere-bg {
   filter: blur(12px) brightness(1.1) saturate(1.2) !important;
@@ -203,6 +212,17 @@ Wrapper,
   box-shadow: 0 8px 20px rgba(139, 92, 246, 0.1) !important;
   border-radius: 28px !important;
   transition: transform 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275) !important;
+}
+
+/* Child Theme Dark Mode Card Overrides */
+[data-theme="dark"] .child-theme .sensor-card,
+[data-theme="dark"] .child-theme .panel,
+[data-theme="dark"] .child-theme .room-card-new,
+[data-theme="dark"] .child-theme .weather-widget {
+  background: var(--bg-card) !important;
+  border-color: rgba(139, 92, 246, 0.3) !important;
+  border-bottom-color: rgba(139, 92, 246, 0.5) !important;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3) !important;
 }
 
 .child-theme .sensor-card:hover,
@@ -284,7 +304,7 @@ Wrapper,
 }
 
 .gamification-card {
-  background: white;
+  background: var(--bg-card);
   padding: 15px 25px;
   border-radius: 24px;
   border: 3px solid #fef3c7;

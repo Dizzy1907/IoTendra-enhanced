@@ -149,6 +149,7 @@ import { AuditLogService } from '../services/audit-log.service';
                     <h2>📊 {{ viewingChildStats.user.userName }}'s Progress</h2>
                     <button class="close-btn" (click)="closeStats()">×</button>
                 </div>
+                
                 <!-- Stats Grid -->
                 <div style="display:grid; grid-template-columns:1fr 1fr; gap:15px; margin-bottom:20px;">
                      <div style="background:#fef3c7; color:#d97706; padding:15px; border-radius:12px; text-align:center;">
@@ -199,6 +200,7 @@ import { AuditLogService } from '../services/audit-log.service';
                     <h2>✏️ Edit {{ editingUser.userName }}</h2>
                     <button class="close-btn" (click)="closeEditUser()">×</button>
                 </div>
+                
                 <!-- Role Selection -->
                 <div style="margin-bottom: 20px;">
                     <label class="section-label">User Role</label>
@@ -407,6 +409,57 @@ import { AuditLogService } from '../services/audit-log.service';
     .close-btn { background: transparent; border: none; color: var(--mut); font-size: 28px; cursor: pointer; }
     .close-btn:hover { color: #ef4444; }
     .section-label { display: block; color: var(--pri); font-size: 0.85rem; margin-bottom: 8px; font-weight: 500; }
+    
+    /* User Role Badges */
+    .user-role-badge {
+      font-size: 0.75rem;
+      padding: 4px 8px;
+      border-radius: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .user-role-badge.child {
+      background: linear-gradient(135deg, #fef3c7, #fde68a);
+      color: #d97706;
+      border: 1px solid #f59e0b;
+    }
+    .user-role-badge.manager {
+      background: linear-gradient(135deg, #dbeafe, #bfdbfe);
+      color: #2563eb;
+      border: 1px solid #3b82f6;
+    }
+    .user-role-badge.operator {
+      background: linear-gradient(135deg, #d1fae5, #a7f3d0);
+      color: #059669;
+      border: 1px solid #10b981;
+    }
+    .user-role-badge.viewer {
+      background: linear-gradient(135deg, #f3e8ff, #e9d5ff);
+      color: #7c3aed;
+      border: 1px solid #8b5cf6;
+    }
+    .user-role-badge.tenantadmin {
+      background: linear-gradient(135deg, #fce7f3, #fbcfe8);
+      color: #be185d;
+      border: 1px solid #ec4899;
+    }
+    
+    .action-btn.small {
+      background: rgba(59, 130, 246, 0.1);
+      color: #3b82f6;
+      border: 1px solid rgba(59, 130, 246, 0.2);
+      padding: 4px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.8rem;
+      margin-left: 8px;
+      transition: all 0.2s;
+    }
+    .action-btn.small:hover {
+      background: #3b82f6;
+      color: white;
+    }
   `]
 })
 
@@ -635,9 +688,18 @@ export class SecurityComponent implements OnInit {
     // Fetch full user details including allowedRoomIds
     this.http.get<any>(`${this.apiUrl}/user/${user.id}`).subscribe({
       next: (data) => {
+        let allowedRooms = data.allowedRoomIds || [];
+        // If not at root, check preferences
+        if (allowedRooms.length === 0 && data.preferences) {
+          try {
+            const prefs = JSON.parse(data.preferences);
+            if (prefs.allowedRoomIds) allowedRooms = prefs.allowedRoomIds;
+          } catch {}
+        }
+
         this.editUserForm = {
           roleId: data.roleId,
-          allowedRoomIds: data.allowedRoomIds || []
+          allowedRoomIds: allowedRooms
         };
       },
       error: () => {
@@ -678,7 +740,16 @@ export class SecurityComponent implements OnInit {
 
     // Only send allowedRoomIds if Child role
     if (this.isEditUserChildRole) {
-      payload.allowedRoomIds = this.editUserForm.allowedRoomIds;
+      // Preserve existing preferences (like theme) and update allowedRoomIds
+      let currentPrefs = {};
+      try {
+        if (this.editingUser.preferences) {
+           currentPrefs = JSON.parse(this.editingUser.preferences);
+        }
+      } catch {}
+
+      const updatedPrefs = { ...currentPrefs, allowedRoomIds: this.editUserForm.allowedRoomIds };
+      payload.preferences = JSON.stringify(updatedPrefs);
     }
 
     this.http.put(`${this.apiUrl}/user/${this.editingUser.id}`, payload).subscribe({

@@ -143,6 +143,10 @@ import { DashboardApiService, NotificationDto } from '../../../services/dashboar
       border: 1px solid rgba(0,0,0,0.15);
       box-shadow: 0 4px 15px rgba(0,0,0,0.05);
     }
+    :host-context(.child-theme[data-theme='dark']) .nav-links-row {
+      background: rgba(30, 41, 59, 0.8);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
 
     .nav-link { 
       color: #ffffff;
@@ -182,6 +186,10 @@ import { DashboardApiService, NotificationDto } from '../../../services/dashboar
       color: #0f172a; 
       background: rgba(0,0,0,0.08); 
     }
+    :host-context(.child-theme[data-theme='dark']) .nav-link:hover:not(.active) { 
+      color: #fff; 
+      background: rgba(255,255,255,0.1); 
+    }
 
     .nav-left, .nav-right { display: flex; align-items: center; gap: 20px; }
     
@@ -200,6 +208,17 @@ import { DashboardApiService, NotificationDto } from '../../../services/dashboar
     
     :host-context(.child-theme) .nav-icon-btn { background: rgba(255,255,255,0.8); color: #334155; border: 2px solid #fbcfe8; }
     :host-context(.child-theme) .nav-icon-btn:hover { background: #fff; color: #db2777; border-color: #db2777; }
+    
+    :host-context(.child-theme[data-theme='dark']) .nav-icon-btn { 
+      background: rgba(30, 41, 59, 0.8); 
+      color: #e2e8f0; 
+      border: 1px solid rgba(255, 255, 255, 0.1); 
+    }
+    :host-context(.child-theme[data-theme='dark']) .nav-icon-btn:hover { 
+      background: rgba(255, 255, 255, 0.1); 
+      color: #fff; 
+      border-color: rgba(255, 255, 255, 0.2); 
+    }
 
     .nav-icon-btn svg { width: 22px; height: 22px; stroke-width: 2.5; stroke: currentColor; fill:none; }
 
@@ -235,6 +254,22 @@ import { DashboardApiService, NotificationDto } from '../../../services/dashboar
        border-color: rgba(0,0,0,0.1);
        box-shadow: 0 15px 50px rgba(0,0,0,0.1);
     }
+    /* Child Theme Dark Mode Dropdown */
+    :host-context(.child-theme[data-theme='dark']) .dropdown-menu {
+       background: rgba(30, 41, 59, 0.95);
+       border-color: rgba(255, 255, 255, 0.1);
+       box-shadow: 0 15px 50px rgba(0,0,0,0.3);
+    }
+    /* Ensure text is readable in Child Theme Dark Mode Dropdown */
+    :host-context(.child-theme[data-theme='dark']) .dd-header,
+    :host-context(.child-theme[data-theme='dark']) .dd-item,
+    :host-context(.child-theme[data-theme='dark']) .u-name {
+       color: #e2e8f0;
+    }
+    :host-context(.child-theme[data-theme='dark']) .u-email { color: #94a3b8; }
+    
+    :host-context(.child-theme[data-theme='dark']) .dd-divider { background: rgba(255, 255, 255, 0.1); }
+    :host-context(.child-theme[data-theme='dark']) .dd-header { border-bottom-color: rgba(255, 255, 255, 0.1); }
 
     @keyframes ddSlideIn {
       from { opacity: 0; transform: translateY(-10px); }
@@ -273,6 +308,7 @@ import { DashboardApiService, NotificationDto } from '../../../services/dashboar
     }
     .dd-item:hover { background: rgba(255,255,255,0.05); }
     :host-context(.child-theme) .dd-item:hover { background: rgba(0,0,0,0.05); }
+    :host-context(.child-theme[data-theme='dark']) .dd-item:hover { background: rgba(255,255,255,0.05); }
 
     .dd-user-info { padding: 15px; display: flex; flex-direction: column; }
     .u-name { font-weight: 700; font-size: 1rem; color: var(--txt); }

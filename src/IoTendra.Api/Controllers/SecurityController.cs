@@ -412,10 +412,19 @@ namespace IoTendra.Api.Controllers
                         catch { }
                     }
                     
-                    prefs["allowedRoomIds"] = request.AllowedRoomIds;
-                    prefs["theme"] = "child"; // Ensure child theme is set
+                    // Store as string array for proper JSON serialization
+                    prefs["allowedRoomIds"] = request.AllowedRoomIds.ToArray();
                     
-                    user.UpdatePreferences(System.Text.Json.JsonSerializer.Serialize(prefs));
+                    // Set child theme if user role is Child
+                    var childRole = await _context.Roles.FirstOrDefaultAsync(r => r.Name == "Child");
+                    if (childRole != null && user.RoleId == childRole.Id)
+                    {
+                        prefs["theme"] = "child";
+                    }
+                    
+                    var prefsJson = System.Text.Json.JsonSerializer.Serialize(prefs);
+                    Console.WriteLine($"[UPDATE_USER] Saving preferences: {prefsJson}");
+                    user.UpdatePreferences(prefsJson);
                 }
 
                 await _context.SaveChangesAsync(HttpContext.RequestAborted);
@@ -465,14 +474,22 @@ namespace IoTendra.Api.Controllers
                     using var doc = System.Text.Json.JsonDocument.Parse(user.Preferences);
                     if (doc.RootElement.TryGetProperty("allowedRoomIds", out var roomsElement))
                     {
-                        allowedRoomIds = roomsElement.EnumerateArray()
-                            .Select(e => e.GetString() ?? "")
-                            .Where(s => !string.IsNullOrEmpty(s))
-                            .ToArray();
+                        if (roomsElement.ValueKind == System.Text.Json.JsonValueKind.Array)
+                        {
+                            allowedRoomIds = roomsElement.EnumerateArray()
+                                .Select(e => e.GetString() ?? "")
+                                .Where(s => !string.IsNullOrEmpty(s))
+                                .ToArray();
+                        }
                     }
                 }
-                catch { }
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"[GET_USER] Failed to parse preferences: {ex.Message}");
+                }
             }
+
+            Console.WriteLine($"[GET_USER] User {user.UserName} has allowedRoomIds: [{string.Join(", ", allowedRoomIds)}]");
 
             return Ok(new {
                 id = user.Id,

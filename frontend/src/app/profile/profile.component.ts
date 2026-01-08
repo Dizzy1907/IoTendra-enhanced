@@ -118,12 +118,29 @@ import { ThemeService } from '../services/theme.service';
         color: #333;
         box-shadow: 0 10px 0 #fbcfe8;
     }
+    /* Child Theme Dark Mode Overrides */
+    .child-theme[data-theme='dark'] .profile-card, 
+    .child-theme[data-theme='dark'] .settings-card {
+        background: #1e293b; /* Dark Slate */
+        border-color: #831843; /* Dark Pink Border */
+        color: #e2e8f0;
+        box-shadow: 0 10px 0 #500724;
+    }
+
     .child-theme h2, .child-theme h3 { color: #db2777; font-family: 'Fredoka', sans-serif; }
+    .child-theme[data-theme='dark'] h2, .child-theme[data-theme='dark'] h3 { color: #f472b6; }
+
     .child-theme .btn { border-radius: 99px; box-shadow: 0 4px 0 rgba(0,0,0,0.2); text-transform:uppercase; letter-spacing:1px; }
     .child-theme .btn:active { transform: translateY(4px); box-shadow:none; }
     .child-theme .btn.cancel { background: #e2e8f0; color: #64748b; border: 2px solid #cbd5e1; } /* Visible cancel for child */
+    .child-theme[data-theme='dark'] .btn.cancel { background: #334155; color: #94a3b8; border-color: #475569; }
+
     .child-theme .nav-links-row { background: #fff; border: 2px solid #fbcfe8; }
+    .child-theme[data-theme='dark'] .nav-links-row { background: #1e293b; border-color: #831843; }
+
     .child-theme .nav-link { color: #db2777; }
+    .child-theme[data-theme='dark'] .nav-link { color: #f472b6; }
+
     .child-theme .nav-link.active::after { background: #db2777; height: 4px; border-radius: 99px; }
     
     .fun-avatar-badge { position: absolute; top: -10px; right: -10px; font-size: 2rem; animation: bounce 2s infinite; }
