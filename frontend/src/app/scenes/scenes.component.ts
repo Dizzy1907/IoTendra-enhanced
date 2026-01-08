@@ -1,500 +1,431 @@
 import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
-import { DashboardApiService, RoomStatusDto, NotificationDto, EnergyStatsDto } from '../services/dashboard-api.service';
+import { DashboardApiService, NotificationDto, EnergyStatsDto } from '../services/dashboard-api.service';
 import { AuthService } from '../services/auth.service';
-
-interface Scene {
-   id: string;
-   name: string;
-   gradient: string;
-   glow: string;
-}
-
-interface Preset {
-   name: string;
-   roomIds: string[];
-   opts: any;
-   image?: string;
-}
+import { SmartSceneService } from '../core/services/smart-scene.service';
+import { SmartScene, SceneTemplate, SceneTemplateType, CreateSmartSceneRequest, SmartSceneConfig, SceneTrigger, SceneAction } from '../core/models/smart-scene.model';
+import { DeviceService, Device, DeviceType } from '../services/device.service';
 
 interface RoomVM {
-   id: string;
    name: string;
    imageUrl: string;
-   subtitle: string;
+   deviceCount: number;
 }
 
 @Component({
    selector: 'app-scenes',
    standalone: true,
    imports: [FormsModule, CommonModule],
-   template: `
-    <div class="cyber-shell">
-      
-      <!-- AWAY MODE BANNER -->
-      <div class="away-banner" *ngIf="isAwayModeActive">
-          <span>🛡️ AWAY MODE ACTIVE</span>
-          <button class="away-btn" (click)="exitAwayMode()">EXIT MODE</button>
-      </div>
-
-      <!-- TOAST NOTIFICATION -->
-      <div class="toast-overlay" *ngIf="toastMsg" [class.error]="toastType === 'error'">
-          {{ toastMsg }}
-      </div>
-
-
-      <div class="dashboard-grid">
-         
-         <!-- MAIN CONTENT (Left) -->
-         <div class="main-content">
-            
-            <header class="page-header">
-               <div class="titles">
-                   <h1>Smart Scenes</h1>
-                   <span class="subtitle">Manage your home automation presets</span>
-               </div>
-               <div class="weather-widget">
-                  <span class="icon-sun">☀️</span>
-                  <div class="w-info">
-                     <span class="temp">22°C</span>
-                     <span class="cond">Sunny</span>
-                  </div>
-               </div>
-            </header>
-
-            <!-- QUICK SCENES -->
-            <section class="section-block">
-               <h3>Quick Scenes</h3>
-               <div class="scenes-row">
-                  <div class="scene-card" *ngFor="let s of scenes" 
-                       (click)="selectScene(s)"
-                       [class.active-card]="activeSceneId === s.id"
-                       [style.background]="s.gradient"
-                       [style.boxShadow]="'0 10px 30px ' + s.glow">
-                     <span class="s-name">{{s.name}}</span>
-                  </div>
-               </div>
-
-               <!-- SCENE CONFIG PANEL -->
-               <div class="config-panel" *ngIf="activeSceneId">
-                   <div class="cp-loading" *ngIf="isLoading"><div class="spinner"></div></div>
-                   
-                   <div class="cp-header">
-                       <div class="cp-title-row">
-                           <h4>Configure {{ getSceneName(activeSceneId) }}</h4>
-                           <span class="scene-hint-text">{{ getSceneHint(activeSceneId) }}</span>
-                       </div>
-                       <button class="cp-close" (click)="activeSceneId = null">×</button>
-                   </div>
-                   
-                   <!-- PRESETS MANAGEMENT -->
-                   <div class="presets-section" *ngIf="presets[activeSceneId]?.length">
-                       <p class="cp-label">My Saved Modes:</p>
-                       <div class="preset-list">
-                           <div class="preset-card" *ngFor="let p of presets[activeSceneId]; let i = index" (click)="loadPreset(p)">
-                               <div class="pc-image" *ngIf="p.image" [style.backgroundImage]="'url(' + p.image + ')'"></div>
-                               <div class="pc-content">
-                                   <span class="pc-name">{{p.name}}</span>
-                                   <span class="pc-details">{{p.roomIds.length}} Rooms</span>
-                               </div>
-                               <button class="pc-del" (click)="deletePreset(activeSceneId!, i); $event.stopPropagation()">✕</button>
-                           </div>
-                       </div>
-                   </div>
-
-                   <p class="cp-desc">Select rooms to apply this scene:</p>
-                   
-                   <div class="cp-rooms">
-                       <!-- Select All Card -->
-                       <div class="room-select-card" (click)="toggleSelectAll()" [class.selected]="areAllSelected()">
-                           <div class="rs-img-frame" style="border-style: dashed; display: grid; place-items: center; background: rgba(255,255,255,0.05);">
-                               <span style="font-size: 1.5rem; color: #fff;">{{ areAllSelected() ? '✓' : '⚃' }}</span>
-                           </div>
-                           <span class="rs-name">All Rooms</span>
-                       </div>
-
-                       <div class="room-select-card" *ngFor="let r of rooms" 
-                            (click)="toggleRoomSelection(r.id)"
-                            [class.selected]="selectedRoomIds.has(r.id)">
-                            <div class="rs-img-frame" [style.borderColor]="selectedRoomIds.has(r.id) ? '#3b82f6' : 'rgba(255,255,255,0.2)'">
-                                <img [src]="r.imageUrl">
-                                <div class="rs-overlay" *ngIf="selectedRoomIds.has(r.id)">✓</div>
-                            </div>
-                            <span class="rs-name">{{r.name}}</span>
-                       </div>
-                   </div>
-
-                   <!-- Extra Options -->
-                   <div class="cp-opts" *ngIf="activeSceneId === '4'"> 
-                       <label><input type="checkbox" [(ngModel)]="optCurtains"> Control Curtains</label>
-                       <label><input type="checkbox" [(ngModel)]="optLights"> Control Lights</label>
-                   </div>
-                   <div class="cp-opts" *ngIf="activeSceneId === '3'"> 
-                       <span class="info-badge">Will Arm Security & Close Curtains</span>
-                   </div>
-
-                   <!-- Actions & Save -->
-                   <div class="cp-footer">
-                       <div class="save-group">
-                           <div class="sg-inputs">
-                               <input type="text" [(ngModel)]="presetNameInput" placeholder="New preset name...">
-                               
-                               <!-- Image Upload -->
-                               <label class="file-btn" [class.has-img]="!!tempPresetImage" title="Upload Cover Image">
-                                   <span *ngIf="!tempPresetImage">📷</span>
-                                   <div *ngIf="tempPresetImage" class="mini-preview" [style.backgroundImage]="'url(' + tempPresetImage + ')'"></div>
-                                   <input type="file" (change)="handleImageUpload($event)" accept="image/*">
-                               </label>
-                           </div>
-                           <button class="cp-btn outline" (click)="savePreset()" [disabled]="!presetNameInput || !selectedRoomIds.size">Save Preset</button>
-                       </div>
-                       <button class="cp-btn primary" (click)="executeScene()">ACTIVATE NOW</button>
-                   </div>
-               </div>
-            </section>
-
-         </div>
-
-         <!-- SIDEBAR (Right) -->
-         <aside class="sidebar">
-            <div class="widget-card energy-widget">
-               <div class="wc-header">
-                  <h4>Live Energy Consumption</h4>
-               </div>
-               <div class="energy-gauge">
-                  <div class="gauge-ring"></div>
-                  <div class="gauge-fill"></div>
-                  <div class="gauge-center">
-                     <span class="big-val">2.5 <small>kWh</small></span>
-                     <span class="saving">40% Savings</span>
-                  </div>
-               </div>
-            </div>
-
-            <div class="widget-card notif-widget">
-               <div class="wc-header">
-                  <h4>Smart Notifications</h4>
-               </div>
-               <div class="notif-list">
-                  <div class="n-item" *ngFor="let n of notifications">
-                     <span>{{n.title}}: {{n.message}}</span>
-                     <span class="arr" (click)="dismissNotif(n.id)">✕</span>
-                  </div>
-               </div>
-            </div>
-         </aside>
-
-      </div>
-    </div>
-   `,
-   styles: [`
-    /* MATCHING HOME THEME */
-    @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap');
-
-    :host { display: block; height: 100vh; overflow: hidden; font-family: 'Outfit', sans-serif; }
-
-    .cyber-shell {
-      position: relative; height: 100%; overflow: hidden;
-      /* removed hardcoded background to let global theme show through */
-      color: var(--txt);
-      padding-top: 20px;
-    }
-
-    /* LAYOUT */
-    .dashboard-grid { 
-       display: grid; grid-template-columns: 1fr 340px; gap: 50px; 
-       padding: 0 40px; max-width: 1700px; margin: 0 auto;
-       height: calc(100% - 20px); /* Subtract top padding */
-    }
-
-    /* HEADER */
-    .page-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 50px; }
-    h1 { font-family: 'Outfit', sans-serif; font-size: 3rem; margin: 0; font-weight: 300; color: var(--txt); letter-spacing: -1px; }
-    .subtitle { color: var(--mut); font-size: 1.1rem; margin-top: 6px; display: block; font-weight: 300; }
-    
-    .weather-widget { 
-        display: flex; align-items: center; gap: 14px; 
-        background: rgba(255,255,255,0.03); padding: 12px 24px; border-radius: 99px; 
-        border: 1px solid var(--bord); backdrop-filter: blur(10px);
-    }
-    .icon-sun { font-size: 1.4rem; filter: drop-shadow(0 0 10px rgba(253, 186, 116, 0.5)); }
-    .w-info { font-size: 0.95rem; font-weight: 400; color: var(--mut); }
-
-    /* SECTIONS */
-    .section-block { margin-bottom: 50px; }
-    h3 { 
-        font-size: 0.8rem; font-weight: 600; color: var(--mut); margin-bottom: 25px; 
-        text-transform: uppercase; letter-spacing: 2px; 
-    }
-
-    /* SCENE CARDS (Glass) */
-    .scenes-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 24px; }
-    .scene-card {
-       height: 140px; border-radius: 20px; 
-       background: var(--bg-card); 
-       border: 1px solid var(--bord);
-       backdrop-filter: blur(12px);
-       display: flex; align-items: center; justify-content: center;
-       cursor: pointer; transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); 
-       position: relative; overflow: hidden;
-    }
-    .scene-card:hover { 
-        transform: translateY(-4px); 
-        background: rgba(255,255,255,0.05);
-        border-color: rgba(255,255,255,0.15); 
-        box-shadow: 0 20px 40px -10px rgba(0,0,0,0.3); 
-    }
-    .scene-card.active-card { 
-        border: 1px solid rgba(59, 130, 246, 0.5); 
-        background: rgba(59, 130, 246, 0.05); 
-        box-shadow: 0 0 30px rgba(59, 130, 246, 0.1); 
-    }
-    .s-name { font-size: 1.2rem; font-weight: 400; color: var(--txt); z-index: 2; letter-spacing: 0.5px; }
-
-    /* CONFIG PANEL (Glass Modal) */
-    .config-panel {
-        background: rgba(15, 23, 42, 0.6); border: 1px solid rgba(255,255,255,0.1);
-        backdrop-filter: blur(24px); border-radius: 24px; padding: 40px;
-        box-shadow: 0 40px 60px -10px rgba(0, 0, 0, 0.4);
-        position: relative; animation: fadeIn 0.4s cubic-bezier(0.16, 1, 0.3, 1); margin-top: 30px;
-    }
-    .cp-header { 
-        border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 24px; margin-bottom: 30px; 
-        display: flex; justify-content: space-between; align-items: flex-start;
-    }
-    .cp-title-row { display: flex; flex-direction: column; gap: 4px; }
-    .cp-header h4 { font-size: 1.5rem; font-weight: 300; color: #fff; margin: 0; }
-    .scene-hint-text { font-size: 0.95rem; color: #3b82f6; font-weight: 400; }
-    
-    .cp-close { color: #64748b; font-size: 2rem; line-height: 1; transition: .2s; }
-    .cp-close:hover { color: #f1f5f9; transform: rotate(90deg); }
-
-    .cp-label { color: #64748b; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 12px; }
-
-    /* Rooms Grid */
-    .cp-rooms { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 20px; margin: 30px 0; }
-    .room-select-card { display: flex; flex-direction: column; align-items: center; gap: 12px; cursor: pointer; transition: .2s; }
-    .room-select-card:hover .rs-img-frame { border-color: #94a3b8; transform: scale(1.05); }
-    
-    .rs-img-frame {
-        width: 70px; height: 70px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.1); 
-        overflow: hidden; position: relative; transition: .3s; background: #020617;
-    }
-    .rs-img-frame img { width: 100%; height: 100%; object-fit: cover; filter: grayscale(100%) opacity(0.5) contrast(1.2); transition: .3s; }
-    .room-select-card:hover img { filter: grayscale(0%) opacity(0.8); }
-    .room-select-card.selected .rs-img-frame { border-color: #3b82f6; box-shadow: 0 0 20px rgba(59, 130, 246, 0.2); transform: scale(1.1); }
-    .room-select-card.selected img { filter: grayscale(0%) opacity(1); }
-    
-    .rs-overlay {
-        position: absolute; inset: 0; background: rgba(59, 130, 246, 0.4); 
-        display: grid; place-items: center; color: white; font-weight: bold; font-size: 1.4rem;
-        backdrop-filter: blur(2px);
-    }
-    .rs-name { font-size: 0.85rem; color: #64748b; font-weight: 400; text-align: center; letter-spacing: 0.3px; }
-    .room-select-card.selected .rs-name { color: #3b82f6; font-weight: 500; }
-
-    /* Inputs & Buttons */
-    .cp-footer { margin-top: 40px; padding-top: 30px; border-top: 1px solid rgba(255,255,255,0.05); display: flex; justify-content: space-between; align-items: center; }
-    
-    .sg-inputs { 
-        background: rgba(0,0,0,0.2); border: 1px solid rgba(255,255,255,0.05); 
-        border-radius: 12px; padding: 6px 16px; display: flex; align-items: center; gap: 12px; 
-    }
-    .sg-inputs input { background: transparent; border: none; color: #f8fafc; font-size: 0.95rem; padding: 10px 0; outline: none; width: 160px; }
-    
-    .cp-btn { padding: 12px 30px; border-radius: 12px; font-weight: 500; font-size: 0.95rem; transition: .2s; cursor: pointer; border: none; letter-spacing: 0.5px; }
-    .cp-btn.primary { 
-        background: linear-gradient(135deg, #3b82f6 0%, #f97316 100%); 
-        color: #fff; box-shadow: 0 10px 20px -5px rgba(59, 130, 246, 0.4); 
-    }
-    .cp-btn.primary:hover { box-shadow: 0 15px 30px -5px rgba(59, 130, 246, 0.6); transform: translateY(-2px); }
-    .cp-btn.outline { background: transparent; border: 1px solid rgba(255,255,255,0.1); color: #94a3b8; }
-    .cp-btn.outline:hover { border-color: #cbd5e1; color: #fff; background: rgba(255,255,255,0.02); }
-    .cp-btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none !important; box-shadow: none !important; }
-
-    /* SIDEBAR - FLOATING GLASS */
-    .sidebar { display: flex; flex-direction: column; gap: 40px; }
-    .widget-card {
-       background: rgba(255, 255, 255, 0.02); backdrop-filter: blur(16px);
-       border: 1px solid rgba(255,255,255,0.05); border-radius: 24px; padding: 30px;
-       transition: .3s;
-    }
-    .widget-card:hover { border-color: rgba(255,255,255,0.1); background: rgba(255, 255, 255, 0.03); }
-    .wc-header { margin-bottom: 24px; }
-    .wc-header h4 { margin: 0; font-size: 0.85rem; font-weight: 600; color: #64748b; text-transform: uppercase; letter-spacing: 1.5px; }
-    
-    /* Elegant Gauge */
-    .energy-gauge { position: relative; width: 200px; height: 200px; margin: 0 auto; display: grid; place-items: center; }
-    .gauge-ring { position: absolute; inset: 0; border-radius: 50%; border: 2px solid rgba(255,255,255,0.05); }
-    .gauge-fill {
-       position: absolute; inset: 4px; border-radius: 50%; border: 2px solid transparent;
-       border-top-color: #3b82f6; border-right-color: #3b82f6;
-       transform: rotate(45deg); filter: drop-shadow(0 0 15px #3b82f6);
-    }
-    .gauge-center { display: flex; flex-direction: column; align-items: center; text-align: center; }
-    .big-val { font-size: 2.5rem; font-weight: 200; color: #fff; letter-spacing: -1px; }
-    .big-val small { font-size: 1rem; color: #64748b; font-weight: 400; margin-left: 4px; }
-    .saving { font-size: 0.85rem; color: #22c55e; margin-top: 8px; font-weight: 500; letter-spacing: 0.5px; }
-
-    /* Toast Notifications */
-    .notif-list { display: flex; flex-direction: column; gap: 16px; }
-    .n-item {
-       background: rgba(0,0,0,0.3); padding: 16px 20px; border-radius: 12px;
-       font-size: 0.9rem; color: #cbd5e1; display: flex; justify-content: space-between; align-items: center;
-       border-left: 2px solid rgba(59, 130, 246, 0.5); 
-       cursor: pointer; transition: .2s; backdrop-filter: blur(10px);
-    }
-    .n-item:hover { background: rgba(255,255,255,0.05); transform: translateX(5px); border-left-color: #3b82f6; }
-    .arr { color: #64748b; font-weight: bold; font-size: 0.8rem; opacity: 0; transition: .2s; }
-    .n-item:hover .arr { opacity: 1; }
-
-    @media (max-width: 1000px) {
-       .dashboard-grid { grid-template-columns: 1fr; padding: 30px; }
-    }
-    .file-btn { 
-        position: relative; width: 40px; height: 40px; border-radius: 12px; 
-        background: rgba(255,255,255,0.05); cursor: pointer; display: grid; place-items: center; transition: .2s; overflow: hidden;
-    }
-    .file-btn:hover { background: rgba(59, 130, 246, 0.1); color: #3b82f6; }
-    .file-btn.has-img { border: 1px solid #3b82f6; }
-    
-    @keyframes fadeIn { from { opacity: 0; transform: translateY(20px); filter: blur(10px); } to { opacity: 1; transform: translateY(0); filter: blur(0); } }
-   
-   `]
+   templateUrl: './scenes.component.html',
+   styleUrls: ['./scenes.component.css']
 })
 export class ScenesComponent implements OnInit {
 
-   scenes: Scene[] = [];
-   rooms: RoomVM[] = [
-      {
-         id: '1', name: 'Garage', subtitle: 'Vehicle & Door Control', imageUrl: 'https://images.unsplash.com/photo-1486006920555-c77dcf18193c?auto=format&fit=crop&w=400&q=80'
-      },
-      {
-         id: '3', name: 'Living Room', subtitle: 'Guest & Event', imageUrl: 'https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&fit=crop&w=400&q=80'
-      },
-      {
-         id: '2', name: 'Sitting Room', subtitle: 'Daily Life', imageUrl: 'https://images.unsplash.com/photo-1535049752-3baf525dd015?w=500&auto=format&fit=crop&q=60&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxzZWFyY2h8ODZ8fG90dXJtYSUyMG9kYXMlQzQlQjF8ZW58MHx8MHx8fDA%3D'
-      },
-      {
-         id: '6', name: 'Kitchen', subtitle: 'Dining & Security', imageUrl: 'https://images.unsplash.com/photo-1556911220-e15b29be8c8f?auto=format&fit=crop&w=400&q=80'
-      },
-      {
-         id: '4', name: 'Bedroom', subtitle: 'Rest', imageUrl: 'https://images.unsplash.com/photo-1617325247661-675ab4b64ae2?auto=format&fit=crop&w=400&q=80'
-      },
-      {
-         id: '5', name: 'Kids Room', subtitle: 'Play & Sleep', imageUrl: 'https://images.unsplash.com/photo-1758790015866-eca4eead1900?w=400&auto=format&fit=crop&q=60&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxzZWFyY2h8MTZ8fCVDMyVBN29jdWslMjBvZGFzJUM0JUIxfGVufDB8fDB8fHww'
-      },
-      {
-         id: '7', name: 'Bathroom', subtitle: 'Hygiene', imageUrl: 'https://images.unsplash.com/photo-1584622650111-993a426fbf0a?auto=format&fit=crop&w=400&q=80'
-      },
-      {
-         id: '8', name: 'Hallway', subtitle: 'Passage', imageUrl: 'https://images.unsplash.com/photo-1599281874238-0c30e1034fb2?w=400&auto=format&fit=crop&q=60&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxzZWFyY2h8MTB8fGtvcmlkb3J8ZW58MHx8MHx8fDA%3D'
-      }
-   ];
-   notifications: NotificationDto[] = [];
-   energyStats: EnergyStatsDto[] = [];
-
-
-   // State for Configuration
-   activeSceneId: string | null = null;
-   selectedRoomIds: Set<string> = new Set();
-
-   // Advanced Options
-   optLights: boolean = true;
-   optCurtains: boolean = true;
+   // Data from API
+   templates: SceneTemplate[] = [];
+   rooms: RoomVM[] = [];
+   smartScenes: SmartScene[] = [];
+   devices: Device[] = []; // All available devices
 
    // UI State
+   activeTemplate: SceneTemplate | null = null;
+   selectedRooms: RoomVM[] = [];
+
+   // Wizard State
+   wizardStep: number = 0; // 0=Template, 1=Rooms, 2=Sensors, 3=Actions, 4=Schedule, 5=Result
+   wizardConfig: SmartSceneConfig = { roomNames: [], triggers: [], schedule: { cron: '', days: [], time: '' } };
+   configSensors: { [room: string]: Device[] } = {}; // Available sensors per room for this template
+
+   // Form Data
+   customName: string = '';
+   cronExpression: string = '';
+   tempImage: string | null = null;
+
+   // UI Flags
    isLoading: boolean = false;
-   isAwayModeActive: boolean = false;
    toastMsg: string | null = null;
    toastType: 'success' | 'error' = 'success';
 
-   // Presets
-   presets: { [sceneId: string]: Preset[] } = {};
-   presetNameInput: string = '';
-   tempPresetImage: string | null = null;
-   currentUser$ = this.auth.currentUser$;
+   // Asset Maps
+   private roomImages: { [key: string]: string } = {
+      'Living Room': 'https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&fit=crop&w=400&q=80',
+      'Kitchen': 'https://images.unsplash.com/photo-1556911220-e15b29be8c8f?auto=format&fit=crop&w=400&q=80',
+      'Bedroom': 'https://images.unsplash.com/photo-1617325247661-675ab4b64ae2?auto=format&fit=crop&w=400&q=80',
+      'Garage': 'https://images.unsplash.com/photo-1486006920555-c77dcf18193c?auto=format&fit=crop&w=400&q=80',
+      'Bathroom': 'https://images.unsplash.com/photo-1584622650111-993a426fbf0a?auto=format&fit=crop&w=400&q=80',
 
-   constructor(private api: DashboardApiService, private auth: AuthService) { }
+      'Kids Room': 'https://images.unsplash.com/photo-1512918760530-772952e97271?auto=format&fit=crop&w=400&q=80',
+
+      'Mutfak': 'https://images.unsplash.com/photo-1556911220-e15b29be8c8f?auto=format&fit=crop&w=400&q=80',
+      'Yatak Odası': 'https://images.unsplash.com/photo-1617325247661-675ab4b64ae2?auto=format&fit=crop&w=400&q=80',
+      'Bahçe': 'https://images.unsplash.com/photo-1558002038-1091a1661116?auto=format&fit=crop&w=400&q=80',
+      'Koridor': 'https://images.unsplash.com/photo-1517604931442-71053e683e12?auto=format&fit=crop&w=400&q=80',
+      'Çalışma Odası': 'https://images.unsplash.com/photo-1524758631624-e2822e304c36?auto=format&fit=crop&w=400&q=80',
+      'Oturma Odası': 'https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&fit=crop&w=400&q=80',
+      'Misafir Odası': 'https://images.unsplash.com/photo-1617325247661-675ab4b64ae2?auto=format&fit=crop&w=400&q=80'
+   };
+
+   constructor(
+      private api: DashboardApiService,
+      private smartSceneService: SmartSceneService,
+      private deviceService: DeviceService,
+      private auth: AuthService
+   ) { }
 
    ngOnInit(): void {
-      this.api.getScenes().subscribe(s => {
-         this.scenes = s.map(scene => ({
-            id: scene.id,
-            name: scene.name,
-            gradient: scene.color === '#f6ad55' ? 'linear-gradient(135deg, #dd6b20 0%, #c05621 100%)' :
-               scene.color === '#9f7aea' ? 'linear-gradient(135deg, #805ad5 0%, #6b46c1 100%)' :
-                  'linear-gradient(135deg, #3182ce 0%, #2b6cb0 100%)',
-            glow: scene.color === '#f6ad55' ? '#dd6b20' :
-               scene.color === '#9f7aea' ? '#805ad5' : '#3182ce'
-         }));
+      this.loadData();
+   }
+
+   loadData() {
+      this.smartSceneService.getTemplates().subscribe(t => this.templates = t);
+      this.refreshScenes();
+      this.deviceService.getMyDevices().subscribe(devs => {
+         this.devices = devs;
+         console.log('[SCENES DEBUG] Loaded devices:', this.devices);
+         console.log('[SCENES DEBUG] Devices with rooms:', this.devices.filter(d => d.room));
+         this.processRooms();
+      });
+   }
+
+   processRooms() {
+      const roomMap = new Map<string, RoomVM>();
+
+      this.devices.forEach(d => {
+         if (d.room) {
+            if (!roomMap.has(d.room)) {
+               roomMap.set(d.room, {
+                  name: d.room,
+                  imageUrl: this.roomImages[d.room] || 'assets/foto/garage-new.jpg', // Fallback
+                  deviceCount: 0
+               });
+            }
+            roomMap.get(d.room)!.deviceCount++;
+         }
       });
 
-      this.api.getNotifications().subscribe(n => this.notifications = n);
-      this.api.getEnergyStats().subscribe(e => this.energyStats = e);
+      this.rooms = Array.from(roomMap.values());
 
-      // Load Presets
-      const saved = localStorage.getItem('scenePresets');
-      if (saved) this.presets = JSON.parse(saved);
+      // FALLBACK: If no rooms found from devices, use default list
+      if (this.rooms.length === 0) {
+         console.log('[SCENES DEBUG] No rooms found from devices, using fallback list');
+         this.rooms = [
+            { name: 'Living Room', imageUrl: 'https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&fit=crop&w=600&q=80', deviceCount: 0 },
+            { name: 'Kitchen', imageUrl: 'https://images.unsplash.com/photo-1556911220-e15b29be8c8f?auto=format&fit=crop&w=600&q=80', deviceCount: 0 },
+            { name: 'Bedroom', imageUrl: 'https://images.unsplash.com/photo-1566665797739-1674de7a421a?auto=format&fit=crop&w=600&q=80', deviceCount: 0 },
+            { name: 'Garage', imageUrl: 'assets/foto/garage-new.jpg', deviceCount: 0 },
+            { name: 'Bathroom', imageUrl: 'https://images.unsplash.com/photo-1584622650111-993a426fbf0a?auto=format&fit=crop&w=600&q=80', deviceCount: 0 },
 
-      // Load Away State
-      const awayState = localStorage.getItem('awayModeActive');
-      this.isAwayModeActive = awayState === 'true';
-   }
-
-   getSceneName(id: string | null): string {
-      if (!id) return '';
-      const scene = this.scenes.find(s => s.id === id);
-      return scene ? scene.name : '';
-   }
-
-   selectScene(s: Scene) {
-      if (this.activeSceneId === s.id) {
-         this.activeSceneId = null;
-         this.presetNameInput = '';
-         return;
-      }
-
-      this.activeSceneId = s.id;
-      this.selectedRoomIds.clear();
-      this.presetNameInput = '';
-   }
-
-   getSceneHint(id: string | null): string {
-      switch (id) {
-         case '1': return 'Opens curtains, sets lights to 80%, prepares for the day.';
-         case '2': return 'Dims lights to 20%, closes curtains, mutes notifications.';
-         case '3': return 'Locks doors, arms security sensors, turns off all devices.';
-         case '4': return 'Sets ambient lighting to warm tones, creates a calm atmosphere.';
-         default: return 'Configure devices for this scene.';
-      }
-   }
-
-   toggleRoomSelection(roomId: string) {
-      if (this.selectedRoomIds.has(roomId)) this.selectedRoomIds.delete(roomId);
-      else this.selectedRoomIds.add(roomId);
-   }
-
-   areAllSelected(): boolean {
-      return this.rooms.length > 0 && this.selectedRoomIds.size === this.rooms.length;
-   }
-
-   toggleSelectAll() {
-      if (this.areAllSelected()) {
-         this.selectedRoomIds.clear();
+            { name: 'Kids Room', imageUrl: 'https://images.unsplash.com/photo-1512918760530-772952e97271?auto=format&fit=crop&w=400&q=80', deviceCount: 0 },
+            { name: 'Kids Room', imageUrl: 'https://images.unsplash.com/photo-1512918760530-772952e97271?auto=format&fit=crop&w=400&q=80', deviceCount: 0 }
+         ];
       } else {
-         this.rooms.forEach(r => this.selectedRoomIds.add(r.id));
+         console.log('[SCENES DEBUG] Found rooms from devices:', this.rooms);
       }
    }
 
-   showToast(msg: string, type: 'success' | 'error' = 'success') {
-      this.toastMsg = msg;
-      this.toastType = type;
-      setTimeout(() => {
-         this.toastMsg = null;
-      }, 3000);
+   refreshScenes() {
+      this.smartSceneService.getAll().subscribe(s => this.smartScenes = s);
+   }
+
+   // HELPERS
+   getTemplateName(type: SceneTemplateType | number): string {
+      const nameMap: { [key: number]: string } = {
+         0: 'Good Morning', // GoodMorning
+         1: 'Cinema Mode',  // CinemaMode
+         2: 'Away Mode',    // Away
+         3: 'Relax Mode',   // Relax
+         4: 'Safety Mode',  // Safety
+         5: 'Custom Scene'  // Custom
+      };
+
+      // Handle both enum values and numbers
+      const typeNumber = typeof type === 'number' ? type : Number(type);
+      return nameMap[typeNumber] || 'Custom Scene';
+   }
+
+   selectTemplate(t: SceneTemplate) {
+      // Direct Select -> Start Wizard
+      this.startWizard(t);
+   }
+
+   startWizard(t: SceneTemplate) {
+      this.activeTemplate = t;
+      this.selectedRooms = [];
+      this.wizardConfig = { roomNames: [], triggers: [], schedule: { cron: '', days: [], time: '' } };
+      this.customName = `${this.getTemplateName(t.type)} Routine`;
+      this.cronExpression = '';
+      this.tempImage = this.getTemplateImage(t.type);
+      this.wizardStep = 1; // Go to Room Selection
+   }
+
+   nextStep() {
+      if (this.wizardStep === 1) { // Rooms
+         if (this.selectedRooms.length === 0) {
+            this.showToast('Select at least one room', 'error');
+            return;
+         }
+         this.prepareSensorStep();
+         this.wizardStep = 2;
+      } else if (this.wizardStep === 2) { // Sensors
+         if (this.wizardConfig.triggers.length === 0) {
+            this.showToast('Select at least one sensor', 'error');
+            return;
+         }
+         this.wizardStep = 3; // Actions
+      } else if (this.wizardStep === 3) { // Actions
+         // Actions are auto-filled, user can edit. Proceeds.
+         this.wizardStep = 4; // Schedule
+      } else if (this.wizardStep === 4) { // Schedule
+         this.wizardStep = 5; // Review
+      }
+   }
+
+   prevStep() {
+      if (this.wizardStep > 0) this.wizardStep--;
+      if (this.wizardStep === 0) this.activeTemplate = null; // Exit wizard
+   }
+
+   prepareSensorStep() {
+      this.configSensors = {};
+      this.wizardConfig.triggers = []; // Reset triggers when entering step 2
+
+      console.log('[SENSOR DEBUG] Selected rooms:', this.selectedRooms);
+      console.log('[SENSOR DEBUG] All devices:', this.devices);
+
+      this.selectedRooms.forEach(room => {
+         // Get ALL devices in this room - NO FILTERING
+         const roomDevices = this.devices.filter(d => d.room === room.name);
+         console.log(`[SENSOR DEBUG] Devices in room "${room.name}":`, roomDevices);
+
+         // Show ALL devices in the room (no template restriction)
+         this.configSensors[room.name] = roomDevices;
+
+         // Auto-Select ALL sensors
+         this.configSensors[room.name].forEach(c => {
+            if (!this.wizardConfig.triggers.some(t => t.room === room.name && t.sensorType === c.name)) {
+               this.addTrigger(room.name, c);
+            }
+         });
+      });
+
+      console.log('[SENSOR DEBUG] Final configSensors:', this.configSensors);
+      console.log('[SENSOR DEBUG] Final triggers:', this.wizardConfig.triggers);
+   }
+
+   addTrigger(room: string, device: Device) {
+      const trigger: SceneTrigger = {
+         room: room,
+         sensorType: device.name,
+         condition: 'DETECTED',
+         actions: []
+      };
+
+      // Auto-generate actions for devices in this room
+      const roomDevices = this.devices.filter(d => d.room === room);
+      roomDevices.forEach(d => {
+         // Don't create action for the trigger device itself
+         if (d.id !== device.id) {
+            const action = this.generateActionForDevice(room, d);
+            if (action) {
+               trigger.actions.push(action);
+            }
+         }
+      });
+
+      this.wizardConfig.triggers.push(trigger);
+   }
+
+   generateActionForDevice(room: string, device: Device): SceneAction | null {
+      const nameLower = device.name.toLowerCase();
+
+      // SET_STATE: Lights and Curtains
+      if (nameLower.includes('light')) {
+         return {
+            room: room,
+            deviceId: device.id,
+            deviceName: device.name,
+            actionType: 'SET_STATE',
+            targetState: 'ON',
+            dimPercentage: 100
+         };
+      }
+
+      if (nameLower.includes('curtain')) {
+         return {
+            room: room,
+            deviceId: device.id,
+            deviceName: device.name,
+            actionType: 'SET_STATE',
+            targetState: 'ON', // ON = Open, OFF = Close
+            dimPercentage: 100
+         };
+      }
+
+      // SET_TEMPERATURE: Temperature sensors/controllers
+      if (nameLower.includes('temp')) {
+         return {
+            room: room,
+            deviceId: device.id,
+            deviceName: device.name,
+            actionType: 'SET_TEMPERATURE',
+            targetTemperature: 22,
+            tempUnit: 'C'
+         };
+      }
+
+      // NOTIFY: Alarm sensors (Motion, Smoke, CO2, Door, Water)
+      if (nameLower.includes('motion') || nameLower.includes('smoke') ||
+         nameLower.includes('co2') || nameLower.includes('door') ||
+         nameLower.includes('water')) {
+         return {
+            room: room,
+            deviceId: device.id,
+            deviceName: device.name,
+            actionType: 'NOTIFY',
+            notificationMessage: `Alert: ${device.name} detected activity!`
+         };
+      }
+
+      return null; // Unknown device type
+   }
+
+   removeTrigger(room: string, deviceName: string) {
+      this.wizardConfig.triggers = this.wizardConfig.triggers.filter(t => !(t.room === room && t.sensorType === deviceName));
+   }
+
+   hasTrigger(room: string, deviceName: string): boolean {
+      return this.wizardConfig.triggers.some(t => t.room === room && t.sensorType === deviceName);
+   }
+
+   getSensorIcon(name: string): string {
+      if (name.includes('Motion')) return '🏃';
+      if (name.includes('Temp')) return '🌡️';
+      if (name.includes('Water')) return '💧';
+      if (name.includes('Door')) return '🚪';
+      if (name.includes('Light')) return '💡';
+      if (name.includes('Smoke')) return '🔥';
+      if (name.includes('CO2')) return '🌫️';
+      if (name.includes('Curtain')) return '🪟';
+      return '📡';
+   }
+
+   getActionIcon(action: SceneAction): string {
+      switch (action.actionType) {
+         case 'SET_STATE':
+            if (action.deviceName.toLowerCase().includes('light')) {
+               return action.targetState === 'ON' ? '💡' : (action.targetState === 'DIM' ? '🌙' : '🔌');
+            }
+            return '🪟'; // Curtain
+         case 'SET_TEMPERATURE':
+            return '🌡️';
+         case 'NOTIFY':
+            return '🔔';
+         default:
+            return '⚙️';
+      }
+   }
+
+
+   selectRoom(r: RoomVM) {
+      const idx = this.selectedRooms.findIndex(sr => sr.name === r.name);
+      if (idx > -1) {
+         this.selectedRooms.splice(idx, 1);
+      } else {
+         this.selectedRooms.push(r);
+      }
+   }
+
+   isSelected(r: RoomVM): boolean {
+      return this.selectedRooms.some(sr => sr.name === r.name);
+   }
+
+   // Visual Helpers
+   getTemplateImage(type: any): string {
+      // Return a nice background image for the template card
+      switch (Number(type)) {
+         case 0: // GoodMorning
+            return 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=400&q=80';
+         case 1: // CinemaMode
+            return 'assets/scenes/cinema.jpg';
+         case 2: // Away
+            return 'https://images.unsplash.com/photo-1558618666-fcd25c85cd64?auto=format&fit=crop&w=400&q=80';
+         case 3: // Relax
+            return 'https://images.unsplash.com/photo-1544947950-fa07a98d237f?auto=format&fit=crop&w=400&q=80';
+         case 4: // Safety
+            return 'assets/scenes/safety.jpg';
+         case 5: // Custom
+            return 'assets/scenes/custom.jpg';
+         default:
+            return 'assets/scenes/custom.jpg';
+      }
+   }
+
+   getTemplateIcon(type: any): string {
+      const iconMap: { [key: number]: string } = {
+         0: '☀️', // GoodMorning - Sunrise
+         1: '🎬', // CinemaMode - Movie
+         2: '🛡️', // Away - Security shield
+         3: '🛋️', // Relax - Couch/comfort
+         4: '🚨', // Safety - Alarm
+         5: '⚙️'  // Custom - Settings gear
+      };
+      return iconMap[type] || '✨'; // Default sparkle icon
+   }
+
+   saveSmartScene() {
+      if (!this.activeTemplate || this.selectedRooms.length === 0) return;
+      this.isLoading = true;
+
+      // Populate Config Object
+      this.wizardConfig.roomNames = this.selectedRooms.map(r => r.name);
+      this.wizardConfig.schedule = {
+         cron: this.cronExpression,
+         days: [], // TODO: Parse days from UI if implemented
+         time: this.cronExpression // Placeholder
+      };
+
+      const req: CreateSmartSceneRequest = {
+         name: this.customName,
+         roomNames: this.selectedRooms.map(r => r.name),
+         templateType: this.activeTemplate.type,
+         cronExpression: this.cronExpression,
+         imageUrl: this.tempImage || this.getTemplateImage(this.activeTemplate.type),
+         description: this.activeTemplate.description,
+         // Send Complex Config
+         config: this.wizardConfig
+      };
+
+      this.smartSceneService.create(req).subscribe({
+         next: () => {
+            this.showToast('Scene created successfully!', 'success');
+            this.activeTemplate = null;
+            this.wizardStep = 0;
+            this.refreshScenes();
+            this.isLoading = false;
+         },
+         error: (err) => {
+            console.error(err);
+            this.showToast('Failed to create scene.', 'error');
+            this.isLoading = false;
+         }
+      });
+   }
+
+   deleteScene(id: string) {
+      if (!confirm('Delete this scene?')) return;
+      this.smartSceneService.delete(id).subscribe(() => this.refreshScenes());
+   }
+
+   toggleScene(scene: SmartScene) {
+      const newState = !scene.isEnabled;
+      this.smartSceneService.toggle(scene.id, newState).subscribe({
+         next: () => {
+            scene.isEnabled = newState;
+            this.showToast(`Scene ${newState ? 'Activated' : 'Deactivated'}`, 'success');
+         },
+         error: (err) => console.error(err)
+      });
    }
 
    handleImageUpload(event: any) {
@@ -502,114 +433,16 @@ export class ScenesComponent implements OnInit {
       if (file) {
          const reader = new FileReader();
          reader.onload = (e: any) => {
-            this.tempPresetImage = e.target.result;
-            this.showToast('Image uploaded! Click Save to finish.', 'success');
+            this.tempImage = e.target.result;
          };
          reader.readAsDataURL(file);
       }
    }
 
-   // --- PRESET MANAGEMENT ---
-   savePreset() {
-      if (!this.activeSceneId || !this.presetNameInput.trim()) return;
-
-      const newPreset: Preset = {
-         name: this.presetNameInput,
-         roomIds: Array.from(this.selectedRoomIds),
-         opts: { lights: this.optLights, curtains: this.optCurtains },
-         image: this.tempPresetImage || undefined
-      };
-
-      if (!this.presets[this.activeSceneId]) this.presets[this.activeSceneId] = [];
-      this.presets[this.activeSceneId].push(newPreset);
-
-      localStorage.setItem('scenePresets', JSON.stringify(this.presets));
-      this.presetNameInput = '';
-      this.tempPresetImage = null;
-      this.showToast('Preset saved successfully!', 'success');
+   showToast(msg: string, type: 'success' | 'error' = 'success') {
+      this.toastMsg = msg;
+      this.toastType = type;
+      setTimeout(() => this.toastMsg = null, 3000);
    }
 
-   loadPreset(preset: Preset) {
-      this.selectedRoomIds.clear();
-      preset.roomIds.forEach((rid: string) => this.selectedRoomIds.add(rid));
-      if (preset.opts) {
-         this.optLights = preset.opts.lights;
-         this.optCurtains = preset.opts.curtains;
-      }
-   }
-
-   deletePreset(sceneId: string, index: number) {
-      if (this.presets[sceneId]) {
-         this.presets[sceneId].splice(index, 1);
-         localStorage.setItem('scenePresets', JSON.stringify(this.presets));
-         this.showToast('Preset deleted.', 'success');
-      }
-   }
-
-   // --- ACTION EXECUTION ---
-   executeScene() {
-      if (!this.activeSceneId) return;
-      if (this.selectedRoomIds.size === 0) {
-         this.showToast('Please select at least one room.', 'error');
-         return;
-      }
-
-      this.isLoading = true;
-      const rooms = Array.from(this.selectedRoomIds);
-      let payload: any = { roomIds: rooms };
-
-      // Specific Logic per Scene
-      // 1=Good Morning, 2=Cinema, 3=Away, 4=Relax (IDs from mock service)
-      switch (this.activeSceneId) {
-         case '2': // Cinema
-            payload.actions = { curtains: 'CLOSE', sensorTarget: 'CINEMA_PRESET' };
-            break;
-         case '1': // Good Morning
-            payload.actions = { curtains: 'OPEN' };
-            break;
-         case '3': // Away
-            payload.actions = { curtains: 'CLOSE', motionArmed: true, temp: 22 };
-            break;
-         case '4': // Relax
-            payload.actions = {
-               notifications: 'MUTE',
-               lights: this.optLights ? 'DIM' : 'NO_CHANGE',
-               curtains: this.optCurtains ? 'CLOSE' : 'NO_CHANGE'
-            };
-            break;
-      }
-
-      console.log('Executing Advanced Scene:', payload);
-
-      this.api.activateScene(this.activeSceneId, payload).subscribe(() => {
-         this.isLoading = false;
-
-         const sName = this.getSceneName(this.activeSceneId);
-         this.showToast(`${sName} Activated in ${this.selectedRoomIds.size} rooms!`, 'success');
-
-         if (this.activeSceneId === '3') {
-            this.isAwayModeActive = true;
-            localStorage.setItem('awayModeActive', 'true');
-         }
-
-         this.activeSceneId = null; // Close panel
-      });
-   }
-
-   exitAwayMode() {
-      this.isLoading = true;
-      // Simulate API call to disarm
-      setTimeout(() => {
-         this.isAwayModeActive = false;
-         localStorage.setItem('awayModeActive', 'false');
-         this.isLoading = false;
-         this.showToast('Away mode deactivated.', 'success');
-      }, 800);
-   }
-
-   dismissNotif(id: string) {
-      this.api.dismissNotification(id).subscribe(() => {
-         this.notifications = this.notifications.filter(n => n.id !== id);
-      });
-   }
 }

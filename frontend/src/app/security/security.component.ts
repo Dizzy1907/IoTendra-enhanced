@@ -239,7 +239,7 @@ import { AuditLogService } from '../services/audit-log.service';
     /* NAV */
     .cyber-nav { display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px; padding: 20px 40px; }
     .nav-left { display: flex; align-items: center; gap: 20px; }
-    .nav-links-row { display: flex; align-items: center; gap: 20px; background: rgba(0,0,0,0.2); padding: 10px 20px; border-radius: 99px; border: 1px solid var(--bord); }
+    .nav-links-row { display: flex; align-items: center; gap: 20px; background: var(--bg-surface-2); padding: 10px 20px; border-radius: 99px; border: 1px solid var(--border-subtle); }
     
     .nav-icon-btn { background: none; border: none; color: var(--pri); cursor: pointer; display:grid; place-items:center; }
     .nav-icon-btn svg { width: 24px; height: 24px; stroke: currentColor; fill:none; stroke-width: 2; }
@@ -277,8 +277,8 @@ import { AuditLogService } from '../services/audit-log.service';
     
     .table-wrapper { overflow-x: auto; }
     table { width: 100%; border-collapse: collapse; text-align: left; }
-    th { padding: 15px; background: rgba(0,0,0,0.2); color: var(--mut); font-weight: 600; border-bottom: 1px solid var(--bord); }
-    td { padding: 15px; border-bottom: 1px solid var(--bord); color: var(--txt); }
+    th { padding: 15px; background: var(--bg-surface-3); color: var(--mut); font-weight: 600; border-bottom: 1px solid var(--border-subtle); }
+    td { padding: 15px; border-bottom: 1px solid var(--border-subtle); color: var(--txt); }
     
     .badge { padding: 4px 8px; border-radius: 4px; font-size: 0.8rem; background: var(--mut); }
     .badge.success { background: #059669; color: #fff; }
@@ -288,7 +288,7 @@ import { AuditLogService } from '../services/audit-log.service';
     .details { font-family: monospace; font-size: 0.9rem; color: var(--mut); }
     
     .actions { display: flex; gap: 10px; align-items: flex-start; flex-wrap: wrap; }
-    input, select { padding: 8px; background: rgba(0,0,0,0.3); border: 1px solid var(--bord); color: var(--txt); border-radius: 4px; }
+    input, select { padding: 8px; background: var(--bg-surface-2); border: 1px solid var(--border-subtle); color: var(--txt); border-radius: 4px; }
     .room-multiselect select { height: 80px; min-width: 120px; vertical-align: middle; }
     .create-btn { background: var(--pri); color: #000; padding: 8px 16px; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; }
     
@@ -361,15 +361,15 @@ import { AuditLogService } from '../services/audit-log.service';
       gap: 8px; 
       max-height: 180px; 
       overflow-y: auto;
-      background: rgba(0,0,0,0.2);
+      background: var(--bg-surface-2);
       padding: 10px;
       border-radius: 8px;
-      border: 1px solid var(--bord);
+      border: 1px solid var(--border-subtle);
     }
     .checkbox-item {
       display: flex; align-items: center; gap: 8px;
       padding: 8px 12px;
-      background: rgba(255,255,255,0.05);
+      background: var(--bg-surface-1);
       border-radius: 6px;
       cursor: pointer;
       font-size: 0.9rem;
@@ -396,8 +396,8 @@ import { AuditLogService } from '../services/audit-log.service';
       z-index: 1000;
     }
     .modal-content {
-      background: linear-gradient(180deg, #1e293b, #0f172a);
-      border: 1px solid rgba(255, 255, 255, 0.1);
+      background: var(--bg-surface-1);
+      border: 1px solid var(--border-subtle);
       border-radius: 16px; padding: 24px;
       width: 90%; max-width: 600px; max-height: 80vh; overflow-y: auto;
       box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);

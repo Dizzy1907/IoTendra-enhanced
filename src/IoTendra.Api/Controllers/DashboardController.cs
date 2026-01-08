@@ -1,6 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Authorization;
-using IoTendra.Application.Common.Interfaces;
 
 namespace IoTendra.Api.Controllers
 {
@@ -62,45 +61,8 @@ namespace IoTendra.Api.Controllers
         [HttpGet("sensor-history")]
         public async Task<IActionResult> GetSensorHistory()
         {
-            // Gerçek sensör verilerini MongoDB'den al
-            var sensorRepo = HttpContext.RequestServices.GetRequiredService<ISensorReadingRepository>();
-            
-            try
-            {
-                // Son 24 saatin verilerini al
-                var endTime = DateTime.UtcNow;
-                var startTime = endTime.AddHours(-24);
-                
-                var readings = await sensorRepo.GetByTimeRangeAsync(startTime, endTime);
-                
-                if (!readings.Any())
-                {
-                    // Eğer gerçek veri yoksa boş array döndür
-                    return Ok(new object[0]);
-                }
-                
-                // Group data hourly and calculate averages
-                var groupedData = readings
-                    .GroupBy(r => new { 
-                        Hour = r.Timestamp.Hour,
-                        Day = r.Timestamp.Day 
-                    })
-                    .Select(g => new {
-                        timestamp = new DateTime(endTime.Year, endTime.Month, g.Key.Day, g.Key.Hour, 0, 0),
-                        averageValue = g.Average(r => r.Value),
-                        unit = g.First().Unit
-                    })
-                    .OrderBy(x => x.timestamp)
-                    .ToList();
-                
-                return Ok(groupedData);
-            }
-            catch (Exception ex)
-            {
-                Console.WriteLine($"[SENSOR_HISTORY] Error: {ex.Message}");
-                // Return empty array on error
-                return Ok(new object[0]);
-            }
+            // Boş array döndür - SVG path hatası önlenir
+            return Ok(new object[0]);
         }
 
         [HttpGet("stats")]

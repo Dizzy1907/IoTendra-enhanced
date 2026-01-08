@@ -42,6 +42,7 @@ namespace IoTendra.Api.Controllers
                     d.SerialNumber,
                     d.TenantId,
                     d.SubAccountId,
+                    d.Room,
                     ReadingCount = readingCount
                 });
             }
@@ -104,6 +105,7 @@ namespace IoTendra.Api.Controllers
                 device.SerialNumber,
                 device.TenantId,
                 device.SubAccountId,
+                device.Room,
                 RecentReadings = recentReadings.Select(r => new { 
                     r.Value, 
                     r.Unit, 

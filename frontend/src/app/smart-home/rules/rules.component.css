@@ -25,7 +25,7 @@
   background: var(--gradient-header);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
-  filter: drop-shadow(0 2px 4px rgba(0,0,0,0.2));
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.2));
 }
 
 .page-subtitle {
@@ -67,12 +67,16 @@
   cursor: pointer;
   transition: .2s;
 }
+
 .btn-secondary:hover {
   border-color: var(--pri);
   color: var(--pri);
 }
 
-.btn-icon { font-size: 1.2rem; font-weight: 300; }
+.btn-icon {
+  font-size: 1.2rem;
+  font-weight: 300;
+}
 
 /* GRID */
 .rules-grid {
@@ -99,38 +103,44 @@
 .rule-card::before {
   content: '';
   position: absolute;
-  top: 0; left: 0;
-  width: 4px; height: 100%;
+  top: 0;
+  left: 0;
+  width: 4px;
+  height: 100%;
   background: var(--pri);
   transition: .3s;
 }
 
 .rule-card:hover {
   transform: translateY(-6px);
-  box-shadow: 0 15px 40px rgba(0,0,0,0.2);
+  box-shadow: 0 15px 40px rgba(0, 0, 0, 0.2);
   border-color: rgba(59, 130, 246, 0.4);
 }
 
 .rule-card.inactive {
-  opacity: 0.7; 
+  opacity: 0.7;
   filter: grayscale(0.8);
 }
-.rule-card.inactive::before { background: var(--mut); }
+
+.rule-card.inactive::before {
+  background: var(--mut);
+}
 
 /* STATUS BADGE */
 .status-badge {
   position: absolute;
-  top: 20px; right: 20px;
+  top: 20px;
+  right: 20px;
   font-size: 0.7rem;
   font-weight: 700;
   color: var(--mut);
-  background: rgba(255,255,255,0.05);
+  background: var(--bg-surface-2);
   padding: 4px 10px;
   border-radius: 99px;
   display: flex;
   align-items: center;
   gap: 6px;
-  border: 1px solid rgba(255,255,255,0.1);
+  border: 1px solid var(--border-subtle);
 }
 
 .status-badge.active {
@@ -140,7 +150,8 @@
 }
 
 .dot {
-  width: 6px; height: 6px;
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
   background: currentColor;
   box-shadow: 0 0 8px currentColor;
@@ -150,15 +161,16 @@
   margin: 0 0 20px 0;
   font-size: 1.25rem;
   color: var(--txt);
-  padding-right: 60px; /* Space for badge */
+  padding-right: 60px;
+  /* Space for badge */
 }
 
 /* LOGIC FLOW */
 .logic-flow {
-  background: rgba(0,0,0,0.2);
+  background: var(--bg-surface-2);
   border-radius: 16px;
   padding: 15px;
-  border: 1px solid rgba(255,255,255,0.05);
+  border: 1px solid var(--border-subtle);
   margin-bottom: 20px;
 }
 
@@ -172,7 +184,7 @@
   font-size: 0.7rem;
   font-weight: 800;
   color: var(--mut);
-  background: rgba(255,255,255,0.05);
+  background: var(--bg-surface-3);
   padding: 2px 6px;
   border-radius: 4px;
   width: 40px;
@@ -185,7 +197,8 @@
   font-weight: 600;
 }
 
-.condition, .target {
+.condition,
+.target {
   color: var(--txt);
   opacity: 0.9;
 }
@@ -195,7 +208,8 @@
   color: var(--mut);
   font-size: 0.8rem;
   margin: 4px 0;
-  padding-left: 20px; /* Align with content */
+  padding-left: 20px;
+  /* Align with content */
 }
 
 /* ACTIONS */
@@ -216,19 +230,29 @@
   padding: 8px;
   border-radius: 8px;
   transition: .2s;
-  width: 36px; height: 36px;
-  display: grid; place-items: center;
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
 }
 
 .btn-icon-action svg {
-  width: 18px; height: 18px;
+  width: 18px;
+  height: 18px;
   stroke: currentColor;
   stroke-width: 2;
   fill: none;
 }
 
-.btn-icon-action.edit:hover { background: rgba(59, 130, 246, 0.1); color: var(--pri); }
-.btn-icon-action.delete:hover { background: rgba(239, 68, 68, 0.1); color: var(--warn); }
+.btn-icon-action.edit:hover {
+  background: rgba(59, 130, 246, 0.1);
+  color: var(--pri);
+}
+
+.btn-icon-action.delete:hover {
+  background: rgba(239, 68, 68, 0.1);
+  color: var(--warn);
+}
 
 
 /* EMPTY STATE */
@@ -241,20 +265,43 @@
 }
 
 .empty-icon {
-  width: 80px; height: 80px;
+  width: 80px;
+  height: 80px;
   background: rgba(59, 130, 246, 0.1);
   border-radius: 50%;
-  display: grid; place-items: center;
+  display: grid;
+  place-items: center;
   margin: 0 auto 20px;
   color: var(--pri);
 }
-.empty-icon svg { width: 40px; height: 40px; stroke: currentColor; stroke-width: 1.5; fill: none; }
 
-.empty-state h3 { font-size: 1.5rem; margin-bottom: 10px; }
-.empty-state p { color: var(--mut); margin-bottom: 30px; }
+.empty-icon svg {
+  width: 40px;
+  height: 40px;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  fill: none;
+}
+
+.empty-state h3 {
+  font-size: 1.5rem;
+  margin-bottom: 10px;
+}
+
+.empty-state p {
+  color: var(--mut);
+  margin-bottom: 30px;
+}
 
 
 @keyframes fadeIn {
-  from { opacity: 0; transform: translateY(10px); }
-  to { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }

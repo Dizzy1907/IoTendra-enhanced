@@ -74,6 +74,17 @@ namespace IoTendra.Infrastructure.Services
                     {
                         var id = await mediator.Send(command);
                         _logger.LogInformation($"✅ Veritabanına Yazıldı. ID: {id}, Cihaz: {command.DeviceName}, Değer: {command.Value} {command.Unit}");
+
+                        // Trigger Smart Scenes / Automations
+                        try 
+                        {
+                            var executor = scope.ServiceProvider.GetRequiredService<ISmartSceneExecutor>();
+                            await executor.EvaluateSensorReadingAsync(command.DeviceName, command.Value, command.Unit);
+                        }
+                        catch (Exception ex)
+                        {
+                            _logger.LogError($"Smart Scene Execution Failed: {ex.Message}");
+                        }
                     }
                 }
             }

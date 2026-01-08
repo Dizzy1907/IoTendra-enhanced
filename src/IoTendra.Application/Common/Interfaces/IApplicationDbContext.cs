@@ -24,6 +24,7 @@ namespace IoTendra.Application.Common.Interfaces
         DbSet<RolePermission> RolePermissions { get; }
         DbSet<EmailVerificationOtp> EmailVerificationOtps { get; }
         DbSet<SecurityEmail> SecurityEmails { get; }
+        DbSet<SmartScene> SmartScenes { get; }
         
         // Note: SensorReadings and AuditLogs are now in MongoDB
         // Use ISensorReadingRepository and IAuditLogRepository instead

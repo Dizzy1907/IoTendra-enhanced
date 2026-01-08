@@ -102,9 +102,11 @@ builder.Services.AddScoped<ISensorPayloadProcessor, IoTendra.Infrastructure.Serv
 builder.Services.AddScoped<ISensorPayloadProcessor, IoTendra.Infrastructure.Services.PayloadProcessors.WaterLeakProcessor>();
 builder.Services.AddScoped<ISensorPayloadProcessor, IoTendra.Infrastructure.Services.PayloadProcessors.CurtainProcessor>();
 builder.Services.AddScoped<ISensorPayloadProcessor, IoTendra.Infrastructure.Services.PayloadProcessors.DistanceProcessor>();
+builder.Services.AddScoped<ISmartSceneExecutor, IoTendra.Infrastructure.Services.SmartSceneExecutorService>();
 
 // MQTT Arka Plan Servisi - Fiziksel sensör bağlantısı için
 builder.Services.AddHostedService<IoTendra.Infrastructure.Services.MqttWorkerService>();
+builder.Services.AddHostedService<IoTendra.Infrastructure.Services.SceneSchedulerService>();
 
 // MediatR servisini kaydet (Application katmanındaki tüm Handler'ları bulur)
 builder.Services.AddMediatR(cfg => cfg.RegisterServicesFromAssembly(typeof(IoTendra.Application.Features.Readings.Commands.CreateReadingCommand).Assembly));
