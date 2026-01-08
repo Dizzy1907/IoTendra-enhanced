@@ -34,7 +34,7 @@ namespace IoTendra.Domain.Entities
         }
 
         public void Update(string name, string triggerDevice, string condition, string actionDevice, string action, 
-            string actionParameters = null, int cooldownSeconds = 0, ConditionLogic conditionLogic = ConditionLogic.And)
+            string? actionParameters = null, int cooldownSeconds = 0, ConditionLogic conditionLogic = ConditionLogic.And)
         {
             Name = name;
             TriggerDevice = triggerDevice;

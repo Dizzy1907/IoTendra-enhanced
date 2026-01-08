@@ -83,8 +83,18 @@ export class RuleFormComponent implements OnInit, OnChanges {
 
   loadDevices() {
     this.rulesService.getDevices().subscribe({
-      next: (devices) => this.devices = devices.filter(d => d.isActive),
-      error: (err) => console.error('Failed to load devices:', err)
+      next: (devices) => {
+        try {
+          this.devices = devices?.filter(d => d?.isActive) || [];
+        } catch (error) {
+          console.error('Error filtering devices:', error);
+          this.devices = [];
+        }
+      },
+      error: (err) => {
+        console.error('Failed to load devices:', err);
+        this.devices = [];
+      }
     });
   }
 

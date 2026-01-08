@@ -5,22 +5,22 @@ namespace IoTendra.Application.DTOs
     public class CreateRuleRequest
     {
         [Required]
-        public string Name { get; set; }
+        public required string Name { get; init; }
 
-        public string? TriggerDevice { get; set; }
-
-        [Required]
-        public string Condition { get; set; }
+        public string? TriggerDevice { get; init; }
 
         [Required]
-        public string ActionDevice { get; set; }
+        public required string Condition { get; init; }
 
         [Required]
-        public string Action { get; set; }
+        public required string ActionDevice { get; init; }
+
+        [Required]
+        public required string Action { get; init; }
         
         // Optional
-        public string? ActionParameters { get; set; } = "{}";
-        public int CooldownSeconds { get; set; } = 0;
+        public string ActionParameters { get; init; } = "{}";
+        public int CooldownSeconds { get; init; }
     }
 
     public class UpdateRuleRequest : CreateRuleRequest

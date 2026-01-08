@@ -148,10 +148,12 @@ namespace IoTendra.Api.Controllers
             if (role == null) return NotFound();
             
             // SECURITY: Prevent modifying system roles
-            if (role.IsSystemRole || role.Type == Domain.Entities.RoleType.Admin || 
-                role.Type == Domain.Entities.RoleType.HomeOwner || 
-                role.Type == Domain.Entities.RoleType.Adult || 
-                role.Type == Domain.Entities.RoleType.Child)
+            // EXCEPTION: Child and Adult roles are system roles but we allow customizing them
+            bool isProtected = (role.IsSystemRole && role.Type != Domain.Entities.RoleType.Child && role.Type != Domain.Entities.RoleType.Adult) || 
+                                role.Type == Domain.Entities.RoleType.Admin || 
+                                role.Type == Domain.Entities.RoleType.HomeOwner;
+
+            if (isProtected)
             {
                 await _auditLog.InsertAsync(new AuditLog(
                     HttpContext.User.Identity?.Name ?? "Unknown",
@@ -162,7 +164,7 @@ namespace IoTendra.Api.Controllers
                 
                 Console.WriteLine($"[SECURITY] Blocked attempt to modify system role {role.Name}");
                 
-                return BadRequest(new { message = "Cannot modify system roles. This attempt has been logged." });
+                return BadRequest(new { message = "Cannot modify system roles (Admin/HomeOwner). This attempt has been logged." });
             }
             
             // ADMIN PROTECTION: Cannot edit Admin role
@@ -171,7 +173,9 @@ namespace IoTendra.Api.Controllers
                 return BadRequest(new { message = "The Admin role cannot be modified" });
             }
             
-            if (role.IsSystemRole) return BadRequest(new { message = "System roles cannot be modified" });
+            // Allow Child/Adult to pass this check too
+            if (role.IsSystemRole && role.Type != Domain.Entities.RoleType.Child && role.Type != Domain.Entities.RoleType.Adult) 
+                 return BadRequest(new { message = "System roles cannot be modified" });
 
             // Update basic details
             role.UpdateDetails(request.Name ?? role.Name, request.Description);

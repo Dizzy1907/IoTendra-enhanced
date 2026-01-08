@@ -13,7 +13,7 @@ import { CommonModule, DatePipe } from '@angular/common';
 import { RouterLink, ActivatedRoute, Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { Chart, registerables } from 'chart.js';
-import { Subscription } from 'rxjs';
+import { Subscription, combineLatest } from 'rxjs';
 import { HttpClientModule, HttpClient } from '@angular/common/http';
 import {
   DashboardApiService,
@@ -54,7 +54,7 @@ export interface RoomVM {
   imports: [CommonModule, FormsModule, HttpClientModule, RouterLink],
   providers: [DatePipe],
   template: `
-    <div class="cyber-shell" [attr.data-theme]="theme$ | async" [class.child-theme]="isChildUser">
+    <div class="cyber-shell" [attr.data-theme]="theme$ | async" [class.child-theme]="isChildUser" [ngClass]="{'child-theme': isChildUser}">
       
       <!-- SHARED NAVBAR REMOVED -->
       <!-- MAIN LAYOUT-FULL WIDTH -->
@@ -272,7 +272,8 @@ export interface RoomVM {
               </div>
               <div class="rooms-grid-4col">
                   <div class="room-card-new" *ngFor="let r of rooms" (click)="selectRoom(r)" 
-                       [class.has-alert]="r.smoke || r.leak">
+                       [class.has-alert]="r.smoke || r.leak"
+                       [class.disabled-room]="isChildUser && !canControlRoom(r.id)">
                       <div class="rcn-bg" [style.backgroundImage]="'url(' + r.imageUrl + ')'"></div>
                       <div class="rcn-overlay">
                           <div class="rcn-top">
@@ -1137,12 +1138,35 @@ export interface RoomVM {
 
     /* ========== NEW FULL-WIDTH DASHBOARD LAYOUT ========== */
     .main-dashboard {
-  display:flex;
-  flex-direction:column;
-  gap: 16px;
-  max-height: calc(100vh - 80px);
-  overflow: hidden;
-}
+      display:flex;
+      flex-direction:column;
+      gap: 16px;
+      max-height: calc(100vh - 80px);
+      overflow: hidden;
+      max-height: 90vh;
+      overflow-y: auto;
+      padding-bottom: 100px;
+    }
+    
+    /* Custom Scrollbar */
+    .main-dashboard::-webkit-scrollbar {
+      width: 8px;
+    }
+    
+    .main-dashboard::-webkit-scrollbar-track {
+      background: rgba(255, 255, 255, 0.05);
+      border-radius: 10px;
+    }
+    
+    .main-dashboard::-webkit-scrollbar-thumb {
+      background: var(--pri);
+      border-radius: 10px;
+      transition: background 0.3s ease;
+    }
+    
+    .main-dashboard::-webkit-scrollbar-thumb:hover {
+      background: rgba(59, 130, 246, 0.8);
+    }
 
     /* TOP WIDGETS ROW */
     .top-widgets-row {
@@ -1562,6 +1586,29 @@ box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
   0%, 100% { transform:translateY(0); }
   50% { transform:translateY(-3px); }
 }
+
+    /* Disabled room for child users */
+    .room-card-new.disabled-room {
+      opacity: 0.4;
+      pointer-events: none;
+      filter: grayscale(1);
+    }
+    .room-card-new.disabled-room::before {
+      content: '🔒';
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      font-size: 2rem;
+      z-index: 10;
+      background: rgba(0, 0, 0, 0.8);
+      border-radius: 50%;
+      width: 60px;
+      height: 60px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
 
     /* ========== LEGACY STYLES (keep for compatibility) ========== */
     .cyber-grid { display:grid; grid-template-columns: 1.2fr 1fr 0.8fr; gap: 30px; align-items:start; }
@@ -2211,9 +2258,6 @@ input:checked + .slider:before { transform:translateX(20px); }
     :host-context(.child-theme) .top-widgets-row .widget-card {
        border-width: 4px;
        border-radius: 40px;
-       background: 
-           linear-gradient(#fff, #fff) padding-box,
-           linear-gradient(to right, #ff9a9e, #fecfef, #feada6) border-box !important;
        box-shadow: 0 10px 25px rgba(255, 154, 158, 0.3);
     }
     :host-context(.child-theme) .top-widgets-row .widget-card:hover {
@@ -2225,109 +2269,25 @@ input:checked + .slider:before { transform:translateX(20px); }
     .widget-header { padding: 20px 25px 0; }
     .widget-header h3, .widget-header h4 { font-size: 1.1rem; opacity: 0.9; }
 
-    /* Weather Widget */
-    .cyber-shell[data-theme='light'] .qa-weather {
-      background: linear-gradient(135deg, rgba(249,115,22,0.1), rgba(59,130,246,0.08));
-      border-color: rgba(249,115,22,0.3);
-      color: #0f172a; /* Strong darkness */
+    /* Weather Widget - Theme Responsive */
+    .qa-weather {
+      background:linear-gradient(135deg, rgba(249, 115, 22, 0.15), rgba(59, 130, 246, 0.1));
+      padding: 16px;
+      border-radius: 16px;
+      display:flex;
+      align-items:center;
+      gap: 12px;
+      border: 1px solid rgba(249, 115, 22, 0.2);
     }
-    .cyber-shell[data-theme='light'] .wr-d { color: #64748b; font-weight: 600; }
-    .cyber-shell[data-theme='light'] .wr-i { filter: drop-shadow(0 2px 2px rgba(0,0,0,0.1)); }
-    .cyber-shell[data-theme='light'] .wr-t { color: #0f172a; font-weight: 700; }
-
-    /* Filter Buttons */
-    .cyber-shell[data-theme='light'] .filter-btn {
-  color: #64748b;
-}
-    .cyber-shell[data-theme='light'] .filter-btn.active {
-  background: linear-gradient(135deg, #3b82f6, #2563eb);
-  color: #ffffff;
-  box-shadow: 0 4px 12px rgba(59,130,246,0.3);
-}
-
-    /* Sensor Analytics Section */
-    .cyber-shell[data-theme='light'] .sensor-analytics-section {
-  background: rgba(255,255,255,0.9);
-  border: 1px solid rgba(203,213,225,0.3);
-  box-shadow: 0 8px 24px rgba(15,23,42,0.08);
-}
-    .cyber-shell[data-theme='light'] .scene-node {
-  background: #ffffff;
-  border: 1px solid #cbd5e1;
-  color: #334155;
-  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
-}
-    .cyber-shell[data-theme='light'] .scene-node.active {
-  background: #e0f2fe;
-  border-color: #0ea5e9;
-  color: #0284c7;
-  box-shadow: 0 0 15px rgba(14, 165, 233, 0.2);
-}
-    .cyber-shell[data-theme='light'] .energy-card {
-  background: #ffffff;
-  border: 1px solid #cbd5e1;
-  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
-}
-    .cyber-shell[data-theme='light'] .card-head h4 {
-  color: #0f172a;
-  text-shadow:none;
-}
-    .cyber-shell[data-theme='light'] .notif-cy {
-  background: #ffffff;
-  border: 1px solid #cbd5e1;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
-  margin-bottom: 8px;
-}
-    .cyber-shell[data-theme='light'] .notif-cy:hover {
-  background: #f8fafc;
-  border-color: #94a3b8;
-}
-    .cyber-shell[data-theme='light'] .nc-t {
-  color: #0f172a;
-  font-weight: 600;
-}
-    .cyber-shell[data-theme='light'] .nc-d {
-  color: #475569;
-}
-    .cyber-shell[data-theme='light'] .nc-arr {
-  color: #94a3b8;
-}
-    .cyber-shell[data-theme='light'] .glass-panel {
-  background: #f1f5f9;
-  border: 1px solid #cbd5e1;
-  color: #334155;
-}
-    .cyber-shell[data-theme='light'] .nd-val {
-  color: #0f172a;
-}
-    .cyber-shell[data-theme='light'] .dim {
-  color: #94a3b8;
-}
-    .cyber-shell[data-theme='light'] .nav-left {
-  background: #ffffff;
-  border: 1px solid #cbd5e1;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
-}
-    .cyber-shell[data-theme='light'] .nav-link {
-  color: #475569;
-}
-    .cyber-shell[data-theme='light'] .nav-link:hover,
-    .cyber-shell[data-theme='light'] .nav-link.active {
-  color: #0891b2;
-  text-shadow:none;
-}
-    .cyber-shell[data-theme='light'] .nav-icon-btn {
-  color: #475569;
-}
 
     /* Weather Row Styles */
     .weather-row {
-  display:flex; gap: 8px; overflow-x:auto; padding-bottom: 4px;
-  margin-top: 10px; border-top: 1px solid rgba(255, 255, 255, 0.1); padding-top: 10px;
-}
+      display:flex; gap: 8px; overflow-x:auto; padding-bottom: 4px;
+      margin-top: 10px; border-top: 1px solid rgba(255, 255, 255, 0.1); padding-top: 10px;
+    }
     .wr-item {
-  display:flex; flex-direction:column; align-items:center; min-width: 40px;
-}
+      display:flex; flex-direction:column; align-items:center; min-width: 40px;
+    }
     .wr-d { font-size: 0.7rem; color:var(--mut); }
     .wr-i { font-size: 1.2rem; margin: 2px 0; }
     .wr-t { font-size: 0.8rem; font-weight: 600; }
@@ -2376,6 +2336,7 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
   currentUser$ = this.authService.currentUser$;
 
   private subs = new Subscription();
+  private initialRooms: RoomVM[] = [];
 
 
   constructor(public api: DashboardApiService,
@@ -2404,8 +2365,16 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
   canControlRoom(roomId: string | undefined): boolean {
     if (!roomId) return false;
     if (!this.isChildUser) return true;
-    const allowed = this.authService.currentUser?.allowedRoomIds;
-    return allowed?.includes(roomId) ?? false;
+
+    const user = this.authService.currentUser;
+    if (!user?.allowedRoomIds || user.allowedRoomIds.length === 0) {
+      console.log('Child user has no allowedRoomIds');
+      return false;
+    }
+
+    const canControl = user.allowedRoomIds.includes(roomId);
+    console.log(`Child user can control room ${roomId}: ${canControl}`);
+    return canControl;
   }
 
   // Child Stats Persistence
@@ -2533,49 +2502,70 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
     this.selectedRoom = null;
     this.reloadAll();
 
+    // Capture initial state of rooms (hardcoded templates) to prevent destructive filtering
+    this.initialRooms = JSON.parse(JSON.stringify(this.rooms));
+
     // SYNC ROOMS FROM DATABASE
-    this.subAccountService.getAll().subscribe(dbRooms => {
-      if (!dbRooms || dbRooms.length === 0) return;
+    this.subs.add(
+      combineLatest([
+        this.subAccountService.getAll(),
+        this.authService.currentUser$
+      ]).subscribe(([dbRooms, user]) => {
+        // Always start from the template, not the currently displayed (potentially filtered) list
+        let workingRooms: RoomVM[] = JSON.parse(JSON.stringify(this.initialRooms));
 
-      // 1. Update existing hardcoded rooms with Real IDs
-      this.rooms.forEach(localRoom => {
-        const match = dbRooms.find(r => r.name === localRoom.name);
-        if (match) {
-          localRoom.id = match.id;
-        }
-      });
+        if (!dbRooms) dbRooms = [];
 
-      // 2. Add any new rooms from DB that aren't in local list
-      const localNames = this.rooms.map(r => r.name);
-      const newRooms = dbRooms.filter(r => !localNames.includes(r.name));
-      newRooms.forEach(newRoom => {
-        this.rooms.push({
-          id: newRoom.id,
-          name: newRoom.name,
-          subtitle: newRoom.description || 'Smart Room',
-          imageUrl: 'https://images.unsplash.com/photo-1556910103-1c02745a30bf?auto=format&fit=crop&w=600&q=80', // Default
-          temp: 21,
-          humidity: 40,
-          motion: false,
-          smoke: false,
-          leak: false,
-          lights: false,
-          curtainOpen: false,
-          doorLocked: false
+        // 1. Update existing hardcoded rooms with Real IDs (Case Insensitive Match)
+        workingRooms.forEach(localRoom => {
+          const match = dbRooms.find(r => r.name.toLowerCase().trim() === localRoom.name.toLowerCase().trim());
+          if (match) {
+            localRoom.id = match.id;
+          }
         });
-      });
 
-      console.log('Synced Rooms with DB:', this.rooms);
-    });
+        // 2. Add any new rooms from DB that aren't in local list
+        const localNames = workingRooms.map(r => r.name.toLowerCase().trim());
+        const newRooms = dbRooms.filter(r => !localNames.includes(r.name.toLowerCase().trim()));
+
+        newRooms.forEach(newRoom => {
+          workingRooms.push({
+            id: newRoom.id,
+            name: newRoom.name,
+            subtitle: newRoom.description || 'Smart Room',
+            imageUrl: 'https://images.unsplash.com/photo-1556910103-1c02745a30bf?auto=format&fit=crop&w=600&q=80',
+            temp: 21, humidity: 40, motion: false, smoke: false, leak: false, lights: false, curtainOpen: false, doorLocked: false
+          });
+        });
+
+        // 3. Filter for Child User (Robust Check)
+        let allowedRoomIds: string[] = [];
+        if (user?.role === 'Child') {
+          // Check root property first
+          if (user.allowedRoomIds && user.allowedRoomIds.length > 0) {
+            allowedRoomIds = user.allowedRoomIds;
+          } else if (user.preferences) {
+            // Fallback to preferences JSON
+            try { const prefs = JSON.parse(user.preferences); if (prefs.allowedRoomIds) allowedRoomIds = prefs.allowedRoomIds; } catch { }
+          }
+        }
+
+        if (user?.role === 'Child' && allowedRoomIds.length > 0) {
+          console.log('Filtering rooms for child:', allowedRoomIds);
+          this.rooms = workingRooms.filter(r => allowedRoomIds.includes(r.id));
+        } else {
+          this.rooms = workingRooms;
+        }
+      })
+    );
 
     this.loadRecommendations();
 
     if (this.isChildUser) {
-      // ...      this.loadChildStats();
+      this.loadChildStats();
     }
-    // ... existing ...
+
     this.loadRecommendations();
-    // this.generateNotifications(); // Initial check-DISABLED IN FAVOR OF BACKEND DATA
 
     // Load Prefs
     this.subs.add(this.authService.getPreferences().subscribe(prefs => {
@@ -2676,6 +2666,26 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
         this.roomDevices = this.devices.filter(d => d.subAccountId === this.selectedRoom!.id);
       }
     });
+  }
+
+  filterRoomsForChild() {
+    const user = this.authService.currentUser;
+    if (!user?.allowedRoomIds || user.allowedRoomIds.length === 0) {
+      console.log('Child user has no allowed rooms, showing all rooms');
+      return;
+    }
+
+    console.log('Filtering rooms for child user. Allowed rooms:', user.allowedRoomIds);
+    console.log('Available rooms before filter:', this.rooms.map(r => ({ id: r.id, name: r.name })));
+
+    // Filter rooms to only show allowed ones
+    this.rooms = this.rooms.filter(room => {
+      const isAllowed = user.allowedRoomIds!.includes(room.id);
+      console.log(`Room ${room.name} (${room.id}): ${isAllowed ? 'ALLOWED' : 'BLOCKED'}`);
+      return isAllowed;
+    });
+
+    console.log('Available rooms after filter:', this.rooms.map(r => ({ id: r.id, name: r.name })));
   }
 
   // Settings Flags

@@ -150,7 +150,34 @@ import { SubAccountService, SubAccount } from '../services/sub-account.service';
     
     :host { display: block; font-family: 'Outfit', sans-serif; min-height: 100vh; background: #0a0c12; color: #f5f5f5; }
     
-    .management-shell { padding: 20px 40px; max-width: 1400px; margin: 0 auto; }
+    .management-shell { 
+      padding: 30px 50px; 
+      max-width: 1400px; 
+      margin: 0 auto; 
+      max-height: 90vh;
+      overflow-y: auto;
+      padding-bottom: 100px;
+    }
+    
+    /* Custom Scrollbar */
+    .management-shell::-webkit-scrollbar {
+      width: 8px;
+    }
+    
+    .management-shell::-webkit-scrollbar-track {
+      background: rgba(255, 255, 255, 0.05);
+      border-radius: 10px;
+    }
+    
+    .management-shell::-webkit-scrollbar-thumb {
+      background: var(--pri);
+      border-radius: 10px;
+      transition: background 0.3s ease;
+    }
+    
+    .management-shell::-webkit-scrollbar-thumb:hover {
+      background: rgba(34, 211, 238, 0.8);
+    }
     
     /* Header */
     .page-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }

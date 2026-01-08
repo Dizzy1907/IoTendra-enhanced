@@ -200,6 +200,29 @@ interface RoomVM {
       /* removed hardcoded background to let global theme show through */
       color: var(--txt);
       padding-top: 20px;
+      max-height: 90vh;
+      overflow-y: auto;
+      padding-bottom: 100px;
+    }
+    
+    /* Custom Scrollbar */
+    .cyber-shell::-webkit-scrollbar {
+      width: 8px;
+    }
+    
+    .cyber-shell::-webkit-scrollbar-track {
+      background: rgba(255, 255, 255, 0.05);
+      border-radius: 10px;
+    }
+    
+    .cyber-shell::-webkit-scrollbar-thumb {
+      background: var(--pri);
+      border-radius: 10px;
+      transition: background 0.3s ease;
+    }
+    
+    .cyber-shell::-webkit-scrollbar-thumb:hover {
+      background: rgba(59, 130, 246, 0.8);
     }
 
     /* LAYOUT */

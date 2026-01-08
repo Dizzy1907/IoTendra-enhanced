@@ -3,6 +3,7 @@ using IoTendra.Domain.Entities;
 using IoTendra.Application.Common.Interfaces;
 using IoTendra.Application.DTOs;
 using Microsoft.EntityFrameworkCore;
+using System.ComponentModel.DataAnnotations;
 
 namespace IoTendra.Api.Controllers
 {
@@ -33,15 +34,18 @@ namespace IoTendra.Api.Controllers
                 request.Action
             );
             
-            rule.Update(
-                request.Name, 
-                request.TriggerDevice ?? "System", 
-                request.Condition, 
-                request.ActionDevice, 
-                request.Action,
-                request.ActionParameters,
-                request.CooldownSeconds
-            );
+            if (!string.IsNullOrEmpty(request.ActionParameters) || request.CooldownSeconds > 0)
+            {
+                rule.Update(
+                    request.Name,
+                    request.TriggerDevice ?? "System",
+                    request.Condition,
+                    request.ActionDevice,
+                    request.Action,
+                    request.ActionParameters ?? "{}",
+                    request.CooldownSeconds
+                );
+            }
 
             _context.AutomationRules.Add(rule);
             await _context.SaveChangesAsync(System.Threading.CancellationToken.None);
@@ -58,9 +62,13 @@ namespace IoTendra.Api.Controllers
 
         // GET api/rules
         [HttpGet]
-        public async Task<IActionResult> GetRules()
+        public async Task<IActionResult> GetRules([FromQuery] int page = 1, [FromQuery] int pageSize = 50)
         {
-            var rules = await _context.AutomationRules.ToListAsync();
+            var skip = (page - 1) * pageSize;
+            var rules = await _context.AutomationRules
+                .Skip(skip)
+                .Take(pageSize)
+                .ToListAsync();
             return Ok(rules);
         }
 
@@ -68,6 +76,8 @@ namespace IoTendra.Api.Controllers
         [HttpPut("{id}")]
         public async Task<IActionResult> UpdateRule(Guid id, [FromBody] UpdateRuleRequest request)
         {
+            if (!ModelState.IsValid) return BadRequest(ModelState);
+            
             var rule = await _context.AutomationRules.FindAsync(id);
 
             if (rule == null)
@@ -75,34 +85,44 @@ namespace IoTendra.Api.Controllers
                 return NotFound(new { Message = "Kural bulunamadı!" });
             }
 
-            rule.Update(
-                request.Name, 
-                request.TriggerDevice ?? "System", 
-                request.Condition, 
-                request.ActionDevice, 
-                request.Action,
-                request.ActionParameters,
-                request.CooldownSeconds
-            );
-            
-            rule.Toggle(request.IsActive);
+            try
+            {
+                rule.Update(
+                    request.Name, 
+                    request.TriggerDevice ?? "System", 
+                    request.Condition, 
+                    request.ActionDevice, 
+                    request.Action,
+                    request.ActionParameters,
+                    request.CooldownSeconds
+                );
+                
+                rule.Toggle(request.IsActive);
 
-            await _context.SaveChangesAsync(System.Threading.CancellationToken.None);
+                await _context.SaveChangesAsync(System.Threading.CancellationToken.None);
 
-            await _auditLog.InsertAsync(new AuditLog(
-                User.Identity?.Name ?? "Unknown", 
-                "RULE_UPDATED", 
-                null, 
-                $"Updated rule '{rule.Name}'"
-            ));
+                await _auditLog.InsertAsync(new AuditLog(
+                    User?.Identity?.Name ?? "Unknown", 
+                    "RULE_UPDATED", 
+                    null, 
+                    $"Updated rule '{rule.Name}'"
+                ));
 
-            return Ok(new { Message = "Kural güncellendi!", RuleId = rule.Id });
+                return Ok(new { Message = "Kural güncellendi!", RuleId = rule.Id });
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[RulesController] Error updating rule: {ex}");
+                return StatusCode(500, new { Message = "Error updating rule: " + ex.Message, StackTrace = ex.StackTrace });
+            }
         }
 
         // DELETE api/rules/{id}
         [HttpDelete("{id}")]
         public async Task<IActionResult> DeleteRule(Guid id)
         {
+            if (id == Guid.Empty) return BadRequest("Invalid rule ID");
+            
             var rule = await _context.AutomationRules.FindAsync(id);
             if (rule == null) return NotFound(new { Message = "Kural bulunamadı!" });
 

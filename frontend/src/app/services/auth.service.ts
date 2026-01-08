@@ -224,9 +224,15 @@ export class AuthService {
     if (res.preferences) {
       try {
         const prefs = JSON.parse(res.preferences);
-        if (prefs.allowedRoomIds && Array.isArray(prefs.allowedRoomIds)) {
-          allowedRoomIds = prefs.allowedRoomIds;
+        if (prefs.allowedRoomIds) {
+          if (Array.isArray(prefs.allowedRoomIds)) {
+            allowedRoomIds = prefs.allowedRoomIds;
+          } else if (typeof prefs.allowedRoomIds === 'string') {
+            // Handle case where it might be stored as a string
+            allowedRoomIds = [prefs.allowedRoomIds];
+          }
         }
+        console.log('Parsed allowedRoomIds from preferences:', allowedRoomIds);
       } catch (e) {
         console.error('Failed to parse user preferences', e);
       }
@@ -243,6 +249,7 @@ export class AuthService {
       allowedRoomIds: allowedRoomIds
     };
 
+    console.log('Persisting user with allowedRoomIds:', user.allowedRoomIds);
     localStorage.setItem(this.STORAGE_USER, JSON.stringify(user));
     this.currentUserSubject.next(user);
 
@@ -255,7 +262,20 @@ export class AuthService {
     const raw = localStorage.getItem(this.STORAGE_USER);
     if (!raw) return null;
     try {
-      return JSON.parse(raw) as User;
+      const user = JSON.parse(raw) as User;
+      // Ensure allowedRoomIds is properly parsed if it exists in preferences
+      if (user.preferences && (!user.allowedRoomIds || user.allowedRoomIds.length === 0)) {
+        try {
+          const prefs = JSON.parse(user.preferences);
+          if (prefs.allowedRoomIds && Array.isArray(prefs.allowedRoomIds)) {
+            user.allowedRoomIds = prefs.allowedRoomIds;
+            console.log('Restored allowedRoomIds from preferences:', user.allowedRoomIds);
+          }
+        } catch (e) {
+          console.error('Failed to parse preferences in readUserFromStorage', e);
+        }
+      }
+      return user;
     } catch {
       return null;
     }
