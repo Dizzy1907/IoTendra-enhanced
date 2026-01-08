@@ -12,30 +12,14 @@ type ViewMode = '3d-house' | 'modern-apartment';
    standalone: true,
    imports: [
       CommonModule,
-      SmartHomeSceneComponent,
       ModernApartmentViewerComponent
    ],
    template: `
     <div class="cyber-shell" [attr.data-theme]="theme$ | async">
       
-
       <!-- MAIN CONTENT -->
       <div class="tour-container">
           
-          <header class="tour-header">
-             <h1>SMART HOME TOUR</h1>
-             
-             <!-- TABS -->
-             <div class="view-tabs">
-                <button class="tab-btn" [class.active]="currentView === '3d-house'" (click)="switchView('3d-house')">
-                   <span class="t-icon">🏠</span> 3D House
-                </button>
-                <button class="tab-btn" [class.active]="currentView === 'modern-apartment'" (click)="switchView('modern-apartment')">
-                   <span class="t-icon">🏡</span> Modern Apartment
-                </button>
-             </div>
-          </header>
-
           <!-- SCENE CARD (Full Width) -->
           <div class="card scene-card">
               
@@ -45,25 +29,12 @@ type ViewMode = '3d-house' | 'modern-apartment';
               </div>
 
               <div class="scene-host" [class.hidden]="isLoading">
-                  <ng-container [ngSwitch]="currentView">
-                    
-                    <app-smart-home-scene
-                      *ngSwitchCase="'3d-house'"
-                      [initialViewMode]="'exterior'"
-                      [exteriorModelUrl]="houseModelUrl"
-                      [interiorModelUrl]="modernApartmentModelUrl"
-                      class="scene-comp">
-                    </app-smart-home-scene>
-
-                    <app-modern-apartment-viewer
-                      *ngSwitchCase="'modern-apartment'"
-                      class="scene-comp"
-                      [modelUrl]="modernApartmentModelUrl"
-                      [devices]="(devices$ | async) || []"
-                      (deviceToggled)="onDeviceToggled($event)">
-                    </app-modern-apartment-viewer>
-
-                  </ng-container>
+                <app-modern-apartment-viewer
+                  class="scene-comp"
+                  [modelUrl]="modernApartmentModelUrl"
+                  [devices]="(devices$ | async) || []"
+                  (deviceToggled)="onDeviceToggled($event)">
+                </app-modern-apartment-viewer>
               </div>
 
           </div>
@@ -79,37 +50,8 @@ type ViewMode = '3d-house' | 'modern-apartment';
     }
     .cyber-shell { padding: 40px; max-width: 1600px; margin: 0 auto; min-height: 100vh; display: flex; flex-direction: column; }
 
-    /* THEME SWITCH */
-    .theme-switch {
-        width: 44px; height: 44px;
-        background: var(--bg-card);
-        border: 2px solid var(--bord);
-        border-radius: 50%;
-        color: var(--pri);
-        transition: all 0.3s;
-        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
-        display: grid; place-items: center;
-    }
-    .theme-switch:hover { transform: scale(1.1); box-shadow: 0 0 25px var(--pri); border-color: var(--pri); }
-    .theme-switch svg { width: 24px; height: 24px; stroke-width: 2; }
-
     /* LAYOUT */
     .tour-container { flex: 1; display: flex; flex-direction: column; gap: 20px; height: 100%; min-height: 0; }
-
-    .tour-header { display: flex; justify-content: space-between; align-items: center; }
-    .tour-header h1 { margin: 0; font-size: 1.5rem; font-weight: 700; color: var(--txt); letter-spacing: 1px; }
-
-    /* TABS */
-    .view-tabs { display: flex; gap: 12px; background: rgba(0,0,0,0.2); padding: 6px; border-radius: 16px; border: 1px solid var(--bord); }
-    .tab-btn { 
-       background: transparent; border: none; color: var(--mut); 
-       padding: 10px 20px; border-radius: 12px; 
-       font-weight: 600; cursor: pointer; transition: .2s; 
-       display: flex; align-items: center; gap: 8px; 
-    }
-    .tab-btn:hover { color: var(--txt); background: rgba(255,255,255,0.05); }
-    .tab-btn.active { background: var(--pri); color: #fff; box-shadow: 0 0 15px rgba(231, 111, 81, 0.4); }
-    .t-icon { font-size: 1.1rem; }
 
     /* SCENE CARD */
     .card { background: var(--bg-card); border: 1px solid var(--bord); border-radius: 24px; overflow: hidden; backdrop-filter: blur(12px); }
@@ -140,9 +82,6 @@ type ViewMode = '3d-house' | 'modern-apartment';
 
     @media(max-width: 1000px) {
        .cyber-shell { padding: 20px; }
-       .tour-header { flex-direction: column; align-items: flex-start; gap: 15px; }
-       .view-tabs { width: 100%; overflow-x: auto; }
-       .nav-links-group { display: none; } /* Simplified nav for mobile */
        .scene-card { min-height: 500px; }
     }
    `]
@@ -151,10 +90,7 @@ export class SmartHomeTourComponent implements OnInit {
    theme$ = this.themeService.theme$;
    currentUser$ = this.authService.currentUser$;
 
-   currentView: ViewMode = '3d-house';
    isLoading = false;
-
-   houseModelUrl = 'assets/models/zort.glb';
    modernApartmentModelUrl = 'assets/models/zort.glb';
 
    devices$ = this.deviceService.getMyDevices();
@@ -166,14 +102,6 @@ export class SmartHomeTourComponent implements OnInit {
    ) { }
 
    ngOnInit() {
-      // Initial load
-      this.simulateLoad();
-   }
-
-   switchView(view: ViewMode): void {
-      if (this.currentView === view) return;
-      this.currentView = view;
-      // Trigger loading state for better UX
       this.simulateLoad();
    }
 
@@ -185,10 +113,6 @@ export class SmartHomeTourComponent implements OnInit {
    }
 
    onDeviceToggled(event: { deviceId?: string, name: string, state: boolean }) {
-      console.log('Toggling device:', event);
-      // 1. Find device by name if ID not provided (mapping 3D object -> Device)
-      // This logic ideally happens in the Viewer, but here is fine too if we pass the full map.
-      // Actually, best to find the real device ID from the list
       this.devices$.subscribe(devices => {
          const match = devices.find(d =>
             d.name.toLowerCase().includes(event.name.toLowerCase()) ||
@@ -200,8 +124,6 @@ export class SmartHomeTourComponent implements OnInit {
                next: () => console.log('Device toggled successfully'),
                error: (err) => console.error('Failed to toggle device', err)
             });
-         } else {
-            console.warn('No matching real device found for 3D object:', event.name);
          }
       });
    }

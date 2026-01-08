@@ -8,22 +8,188 @@ import { CommonModule } from '@angular/common';
     selector: 'app-modern-apartment-viewer',
     standalone: true,
     imports: [CommonModule],
-    template: `<div #rendererContainer class="renderer-container"></div>`,
+    template: `
+    <div class="viewer-layout">
+        <div #rendererContainer class="renderer-container"></div>
+        
+        <aside class="interaction-console" *ngIf="meshes.length > 0">
+            <div class="console-header">
+                <h3>Smart Controls</h3>
+                <p>Interactive Objects</p>
+            </div>
+            
+            <div class="console-groups">
+                <!-- Group by Room -->
+                <div class="room-group" *ngFor="let room of getRooms()">
+                    <h4 class="room-title"><i class="fas fa-door-open"></i> {{ room }}</h4>
+                    
+                    <div class="control-items">
+                        <div class="control-item" *ngFor="let mesh of getObjectsByRoom(room)">
+                            <div class="item-info">
+                                <span class="item-name">{{ getObjectDisplayName(mesh.name) }}</span>
+                                <span class="item-type">{{ mesh.userData['type'] }}</span>
+                            </div>
+                            <button [class.active]="isMeshOpen(mesh.name)" (click)="toggleMesh(mesh)">
+                                {{ getButtonLabel(mesh) }}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="console-footer">
+                <small>Click objects in 3D or use controls</small>
+            </div>
+        </aside>
+    </div>
+    `,
     styles: [`
     :host {
       display: block;
       width: 100%;
-      height: 100%;
-      min-height: 100vh;
+      min-height: 600px;
+      background: #0f172a;
+    }
+    .viewer-layout {
+      display: flex;
+      width: 100%;
+      min-height: 600px;
     }
     .renderer-container {
-      width: 100%;
-      height: 100%;
-      min-height: 100vh;
+      flex: 1;
+      height: 600px;
       overflow: hidden;
-      outline: none; /* remove focus outline */
+      outline: none;
     }
-  `]
+    .interaction-console {
+      width: 300px;
+      background: rgba(15, 23, 42, 0.85);
+      backdrop-filter: blur(12px);
+      border-left: 1px solid rgba(255, 255, 255, 0.1);
+      color: white;
+      display: flex;
+      flex-direction: column;
+      padding: 20px;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      z-index: 10;
+      box-shadow: -10px 0 25px rgba(0, 0, 0, 0.3);
+    }
+    .console-header h3 {
+      margin: 0;
+      font-size: 1.25rem;
+      background: linear-gradient(135deg, #60a5fa, #a855f7);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      font-weight: 700;
+    }
+    .console-header p {
+      margin: 4px 0 20px;
+      font-size: 0.85rem;
+      color: #94a3b8;
+    }
+    .console-groups {
+      flex: 1;
+      overflow-y: auto;
+      overflow-x: hidden;
+      padding-right: 5px;
+      max-height: 550px;
+      scrollbar-width: thin;
+      scrollbar-color: transparent transparent;
+      transition: scrollbar-color 0.3s ease;
+    }
+    .console-groups:hover {
+      scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
+    }
+    .console-groups::-webkit-scrollbar {
+      width: 6px;
+    }
+    .console-groups::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .console-groups::-webkit-scrollbar-thumb {
+      background: transparent;
+      border-radius: 10px;
+      transition: background 0.3s ease;
+    }
+    .console-groups:hover::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.2);
+    }
+    .console-groups::-webkit-scrollbar-thumb:hover {
+      background: rgba(255, 255, 255, 0.4);
+    }
+    .room-group {
+      margin-bottom: 24px;
+    }
+    .room-title {
+      margin-bottom: 12px;
+      font-size: 1rem;
+      font-weight: 600;
+      color: #60a5fa;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid rgba(96, 165, 250, 0.2);
+    }
+    .control-items {
+      background: rgba(255, 255, 255, 0.03);
+      border-radius: 12px;
+      padding: 4px;
+    }
+    .control-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 12px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+      transition: background 0.2s ease;
+    }
+    .control-item:hover {
+      background: rgba(255, 255, 255, 0.05);
+    }
+    .control-item:last-child {
+      border-bottom: none;
+    }
+    .item-info {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .item-name {
+      font-size: 0.85rem;
+      color: #e2e8f0;
+      font-weight: 500;
+    }
+    .item-type {
+      font-size: 0.7rem;
+      color: #94a3b8;
+      text-transform: capitalize;
+    }
+    .control-item button {
+      background: rgba(255, 255, 255, 0.1);
+      border: none;
+      color: white;
+      padding: 4px 12px;
+      border-radius: 6px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+      min-width: 60px;
+    }
+    .control-item button:hover {
+      background: rgba(255, 255, 255, 0.2);
+    }
+    .control-item button.active {
+      background: #3b82f6;
+      box-shadow: 0 0 10px rgba(59, 130, 246, 0.5);
+    }
+    .console-footer {
+      margin-top: 20px;
+      text-align: center;
+      color: #64748b;
+    }
+    `]
 })
 export class ModernApartmentViewerComponent implements AfterViewInit, OnDestroy, OnChanges {
     @ViewChild('rendererContainer') rendererContainer!: ElementRef;
@@ -33,13 +199,13 @@ export class ModernApartmentViewerComponent implements AfterViewInit, OnDestroy,
     @Output() meshSelected = new EventEmitter<string>();
     @Output() deviceToggled = new EventEmitter<{ name: string, state: boolean }>();
 
-    private scene!: THREE.Scene;
+    public scene!: THREE.Scene;
     private camera!: THREE.PerspectiveCamera;
     private renderer!: THREE.WebGLRenderer;
     private controls!: OrbitControls;
     private raycaster = new THREE.Raycaster();
     private mouse = new THREE.Vector2();
-    private meshes: THREE.Mesh[] = [];
+    public meshes: THREE.Mesh[] = [];
     private openStates = new Map<string, boolean>();
 
     // Config
@@ -268,6 +434,14 @@ export class ModernApartmentViewerComponent implements AfterViewInit, OnDestroy,
 
                 this.scene.add(model);
 
+                // Set all lights to ON initially
+                this.meshes.forEach(m => {
+                    const type = m.userData['type'];
+                    if (type === 'light') {
+                        this.setMeshState(m, true);
+                    }
+                });
+
                 const interactables = this.meshes.filter(m => m.userData['isInteractable']).map(m => ({ name: m.name, type: m.userData['type'] }));
                 this.objectsLoaded.emit(interactables);
 
@@ -380,10 +554,149 @@ export class ModernApartmentViewerComponent implements AfterViewInit, OnDestroy,
         }
     }
 
+    public getObjectsByType(type: string): THREE.Mesh[] {
+        return this.meshes.filter(m => m.userData['type'] === type);
+    }
+
+    // Manual mapping for console organization
+    private readonly consoleMapping: { [key: string]: { room: string, label: string } } = {
+        // Kitchen
+        'WindowL': { room: 'Kitchen', label: 'Window 1 - Left' },
+        'WindowR': { room: 'Kitchen', label: 'Window 1 - Right' },
+        'WindowL001': { room: 'Kitchen', label: 'Window 2 - Left' },
+        'WindowR001': { room: 'Kitchen', label: 'Window 2 - Right' },
+        'WindowL002': { room: 'Kitchen', label: 'Window 3 - Left' },
+        'WindowR002': { room: 'Kitchen', label: 'Window 3 - Right' },
+        'window': { room: 'Kitchen', label: 'Window 1' },
+        'window001': { room: 'Kitchen', label: 'Window 2' },
+        'window002': { room: 'Kitchen', label: 'Window 3' },
+        'Door003': { room: 'Kitchen', label: 'Kitchen Door' },
+        'Kitchen1_Panel': { room: 'Kitchen', label: 'Curtain 1' },
+        'Kitchen2_Panel': { room: 'Kitchen', label: 'Curtain 2' },
+        'Kitchen3_Panel': { room: 'Kitchen', label: 'Curtain 3' },
+        'Kitchen1_Light': { room: 'Kitchen', label: 'Ceiling Light' },
+        'Kitchen2_Light': { room: 'Kitchen', label: 'Ceiling Light' },
+        'Kitchen3_Light': { room: 'Kitchen', label: 'Night Light' },
+
+        // Parent Bedroom
+        'Door004': { room: 'Parent Bedroom', label: 'Bedroom Door' },
+        'SmallBedroom1_Light': { room: 'Parent Bedroom', label: 'Ceiling Light' },
+        'SmallBedroom2_Light': { room: 'Parent Bedroom', label: 'Ceiling Light' },
+        'SmallBedroom3_Light': { room: 'Parent Bedroom', label: 'Night Light' },
+        'SmallBedroom_Panel': { room: 'Parent Bedroom', label: 'Curtain 1' },
+        'WindowL003': { room: 'Parent Bedroom', label: 'Window 1 - Left' },
+        'WindowR003': { room: 'Parent Bedroom', label: 'Window 1 - Right' },
+        'Window003': { room: 'Parent Bedroom', label: 'Window 1' },
+
+        // Corridor
+        'Corridor1_Light': { room: 'Corridor', label: 'Ceiling Light' },
+        'Corridor2_Light': { room: 'Corridor', label: 'Ceiling Light' },
+
+        // Child Bedroom
+        'Door009': { room: 'Child Bedroom', label: 'Bedroom Door' },
+        'BigBedroom1_Light': { room: 'Child Bedroom', label: 'Ceiling Light' },
+        'BigBedroom2_Light': { room: 'Child Bedroom', label: 'Ceiling Light' },
+        'BigBedroom3_Light': { room: 'Child Bedroom', label: 'Night Light' },
+        'BigBedroom1_Panel': { room: 'Child Bedroom', label: 'Curtain 1' },
+        'BigBedroom2_Panel': { room: 'Child Bedroom', label: 'Curtain 2' },
+        'WindowL004': { room: 'Child Bedroom', label: 'Window 1 - Left' },
+        'WindowR004': { room: 'Child Bedroom', label: 'Window 1 - Right' },
+        'WindowL005': { room: 'Child Bedroom', label: 'Window 2 - Left' },
+        'WindowR005': { room: 'Child Bedroom', label: 'Window 2 - Right' },
+        'Window004': { room: 'Child Bedroom', label: 'Window 1' },
+        'Window005': { room: 'Child Bedroom', label: 'Window 2' },
+
+        // Garage
+        'Door001': { room: 'Garage', label: 'Main Entry' },
+        'Door007': { room: 'Garage', label: 'Exit Door' },
+        'Garage1_Light': { room: 'Garage', label: 'Ceiling Light' },
+        'Garage2_Light': { room: 'Garage', label: 'Ceiling Light' },
+
+        // Hall
+        'Door': { room: 'Hall', label: 'Front Door' },
+        'Door002': { room: 'Hall', label: 'Closet Door' },
+        'Hall_Light': { room: 'Hall', label: 'Chandelier' }
+    };
+
+    public getRooms(): string[] {
+        const rooms = new Set<string>();
+        this.meshes.forEach(mesh => {
+            if (this.shouldDisplayObject(mesh)) {
+                const room = this.extractRoomName(mesh.name);
+                rooms.add(room);
+            }
+        });
+
+        // Custom sort order for rooms
+        const preferredOrder = ['Kitchen', 'Parent Bedroom', 'Corridor', 'Child Bedroom', 'Garage', 'Hall'];
+        return Array.from(rooms).sort((a, b) => {
+            const idxA = preferredOrder.indexOf(a);
+            const idxB = preferredOrder.indexOf(b);
+            if (idxA !== -1 && idxB !== -1) return idxA - idxB;
+            if (idxA !== -1) return -1;
+            if (idxB !== -1) return 1;
+            return a.localeCompare(b);
+        });
+    }
+
+    public getObjectsByRoom(room: string): THREE.Mesh[] {
+        return this.meshes.filter(m =>
+            this.shouldDisplayObject(m) && this.extractRoomName(m.name) === room
+        );
+    }
+
+    private shouldDisplayObject(mesh: THREE.Mesh): boolean {
+        // ONLY display objects that are explicitly mapped
+        return this.consoleMapping.hasOwnProperty(mesh.name);
+    }
+
+    private extractRoomName(meshName: string): string {
+        return this.consoleMapping[meshName]?.room || 'Other';
+    }
+
+    public getObjectDisplayName(meshName: string): string {
+        return this.consoleMapping[meshName]?.label || meshName;
+    }
+
+    public getButtonLabel(mesh: THREE.Mesh): string {
+        const type = mesh.userData['type'];
+        const isOpen = this.isMeshOpen(mesh.name);
+
+        if (type === 'light') {
+            return isOpen ? 'ON' : 'OFF';
+        } else if (type === 'window' || type === 'curtain') {
+            return isOpen ? 'OPEN' : 'CLOSE';
+        } else {
+            return isOpen ? 'OPEN' : 'CLOSE';
+        }
+    }
+
+    public isMeshOpen(name: string): boolean {
+        return this.openStates.get(name) || false;
+    }
+
     public toggleMesh(mesh: THREE.Mesh) {
         const name = mesh.name;
         const isOpen = this.openStates.get(name) || false;
         const newState = !isOpen; // Toggle
+
+        // Handle mutual exclusion for WindowL/WindowR pairs
+        const windowMatch = name.match(/^Window([LR])(\d*)$/);
+        if (windowMatch && newState === true) {
+            // If opening a window panel, close the opposite panel
+            const currentSide = windowMatch[1];
+            const windowNumber = windowMatch[2] || '';
+            const oppositeSide = currentSide === 'L' ? 'R' : 'L';
+            const oppositePanelName = `Window${oppositeSide}${windowNumber}`;
+
+            // Find and close the opposite panel
+            const oppositePanel = this.meshes.find(m => m.name === oppositePanelName);
+            if (oppositePanel && this.openStates.get(oppositePanelName)) {
+                // Close the opposite panel
+                this.setMeshState(oppositePanel, false);
+                this.deviceToggled.emit({ name: oppositePanelName, state: false });
+            }
+        }
 
         // Optimistic UI update
         this.setMeshState(mesh, newState);
@@ -398,15 +711,15 @@ export class ModernApartmentViewerComponent implements AfterViewInit, OnDestroy,
         const type = mesh.userData['type'];
 
         if (type === 'curtain') {
-            // Curtains scale on X-axis (open = narrow, closed = full width)
+            // Curtains scale on Y-axis (open = pulled up, closed = full height)
             const initScale = this.initialScales.get(name) || mesh.scale.clone();
 
             if (newState) {
-                // Open: reduce X scale to pull curtain to the side
-                mesh.scale.x = initScale.x * 0.1;
+                // Open: reduce Y scale to pull curtain up (DECREASE scale)
+                mesh.scale.y = initScale.y * 0.1;
             } else {
-                // Closed: full X scale
-                mesh.scale.x = initScale.x;
+                // Closed: full Y scale
+                mesh.scale.y = initScale.y;
             }
 
             // Auto-lights
@@ -420,53 +733,8 @@ export class ModernApartmentViewerComponent implements AfterViewInit, OnDestroy,
                 });
             }
         } else if (type === 'window') {
-            // Window panels slide to meet each other
-            const nameLower = name.toLowerCase();
-            const isLeftPanel = nameLower.includes('windowl');
-            const isRightPanel = nameLower.includes('windowr');
-
-            if (isLeftPanel || isRightPanel) {
-                // Find the paired panel
-                const pairedPanelName = isLeftPanel
-                    ? name.replace(/windowl/i, 'windowr')
-                    : name.replace(/windowr/i, 'windowl');
-
-                const pairedPanel = this.meshes.find(m => m.name === pairedPanelName);
-                const pairedState = pairedPanel ? this.openStates.get(pairedPanel.name) : false;
-
-                const initPos = this.initialPositions.get(name);
-                if (initPos) {
-                    if (newState) {
-                        // Open: slide to the opposite side
-                        if (isLeftPanel) {
-                            // Left panel slides to right panel's position
-                            const rightPanelInitPos = pairedPanel ? this.initialPositions.get(pairedPanel.name) : null;
-                            if (rightPanelInitPos) {
-                                mesh.position.x = rightPanelInitPos.x;
-                            } else {
-                                mesh.position.x = initPos.x + 2.0; // Fallback
-                            }
-                        } else {
-                            // Right panel slides to left panel's position
-                            const leftPanelInitPos = pairedPanel ? this.initialPositions.get(pairedPanel.name) : null;
-                            if (leftPanelInitPos) {
-                                mesh.position.x = leftPanelInitPos.x;
-                            } else {
-                                mesh.position.x = initPos.x - 2.0; // Fallback
-                            }
-                        }
-                    } else {
-                        // Closed: always return to initial position
-                        mesh.position.x = initPos.x;
-                    }
-                }
-            } else {
-                // Single window panel - simple slide
-                const initPos = this.initialPositions.get(name);
-                if (initPos) {
-                    mesh.position.x = newState ? initPos.x - 1.0 : initPos.x;
-                }
-            }
+            // Windows disappear when opened
+            mesh.visible = !newState;
         } else if (type === 'light') {
             mesh.visible = newState;
             mesh.traverse((c: any) => { if (c.isMesh || c.isLight) c.visible = newState; });
