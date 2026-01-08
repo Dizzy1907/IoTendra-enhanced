@@ -1,0 +1,191 @@
+/* ============================================ */
+/* GLOBAL DESIGN TOKENS - IoTendra Theme System */
+/* ============================================ */
+
+/* Base theme is DARK (default) */
+:root,
+[data-theme="dark"] {
+    /* --- Background Layers --- */
+    --bg-base: #0f172a;
+    /* Main background */
+    --bg-surface-1: #1e293b;
+    /* Card/panel background */
+    --bg-surface-2: #334155;
+    /* Elevated surface */
+    --bg-surface-3: #475569;
+    /* Highest elevation */
+
+    /* --- Text Colors --- */
+    --text-primary: #f1f5f9;
+    /* Main text */
+    --text-secondary: #94a3b8;
+    /* Muted text (labels, descriptions) */
+    --text-tertiary: #64748b;
+    /* Very muted (timestamps, meta) */
+    --txt: var(--text-primary);
+    /* Legacy alias for compatibility */
+    --mut: var(--text-secondary);
+    /* Legacy alias for compatibility */
+
+    /* --- Borders & Dividers --- */
+    --border-subtle: rgba(255, 255, 255, 0.1);
+    --border-medium: rgba(255, 255, 255, 0.2);
+    --border-strong: rgba(255, 255, 255, 0.3);
+
+    /* --- Shadows --- */
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+    --shadow-md: 0 4px 6px rgba(0, 0, 0, 0.4);
+    --shadow-lg: 0 10px 15px rgba(0, 0, 0, 0.5);
+    --shadow-glow: 0 0 20px rgba(59, 130, 246, 0.3);
+
+    /* --- Brand Colors --- */
+    --primary: #3b82f6;
+    --primary-hover: #2563eb;
+    --primary-light: rgba(59, 130, 246, 0.1);
+    --success: #22c55e;
+    --success-light: rgba(34, 197, 94, 0.1);
+    --warning: #f59e0b;
+    --warning-light: rgba(245, 158, 11, 0.1);
+    --danger: #ef4444;
+    --danger-light: rgba(239, 68, 68, 0.1);
+    --info: #06b6d4;
+
+    /* --- Glass Effect --- */
+    --glass-bg: rgba(30, 41, 59, 0.7);
+    --glass-blur: blur(12px);
+    --glass-border: rgba(255, 255, 255, 0.1);
+
+    /* --- Spacing & Sizing --- */
+    --radius-sm: 8px;
+    --radius-md: 12px;
+    --radius-lg: 16px;
+    --radius-xl: 24px;
+
+    /* --- Card specific --- */
+    --bg-card: var(--bg-surface-1);
+    --bg-card-hover: var(--bg-surface-2);
+}
+
+/* Light theme overrides */
+[data-theme="light"] {
+    /* --- Background Layers --- */
+    --bg-base: #f8fafc;
+    --bg-surface-1: #ffffff;
+    --bg-surface-2: #f1f5f9;
+    --bg-surface-3: #e2e8f0;
+
+    /* --- Text Colors --- */
+    --text-primary: #0f172a;
+    --text-secondary: #475569;
+    --text-tertiary: #64748b;
+    --txt: var(--text-primary);
+    --mut: var(--text-secondary);
+
+    /* --- Borders & Dividers --- */
+    --border-subtle: rgba(15, 23, 42, 0.08);
+    --border-medium: rgba(15, 23, 42, 0.15);
+    --border-strong: rgba(15, 23, 42, 0.25);
+
+    /* --- Shadows --- */
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
+    --shadow-md: 0 4px 6px rgba(0, 0, 0, 0.07);
+    --shadow-lg: 0 10px 15px rgba(0, 0, 0, 0.1);
+    --shadow-glow: 0 0 20px rgba(59, 130, 246, 0.15);
+
+    /* --- Glass Effect (lighter, more transparent) --- */
+    --glass-bg: rgba(255, 255, 255, 0.8);
+    --glass-blur: blur(12px);
+    --glass-border: rgba(15, 23, 42, 0.1);
+
+    /* Brand colors stay the same but adjusted light variants */
+    --primary-hover: #1d4ed8;
+    --primary-light: rgba(59, 130, 246, 0.1);
+    --success-light: rgba(34, 197, 94, 0.1);
+    --warning-light: rgba(245, 158, 11, 0.1);
+    --danger-light: rgba(239, 68, 68, 0.1);
+
+    /* --- Card specific --- */
+    --bg-card: var(--bg-surface-1);
+    --bg-card-hover: var(--bg-surface-2);
+}
+
+/* ============================================ */
+/* COMMON UTILITY CLASSES (Optional - reusable) */
+/* ============================================ */
+
+.btn {
+    padding: 10px 20px;
+    border-radius: var(--radius-md);
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    border: 1px solid transparent;
+    font-size: 0.95rem;
+}
+
+.btn-primary {
+    background: var(--primary);
+    color: white;
+    border-color: var(--primary);
+}
+
+.btn-primary:hover {
+    background: var(--primary-hover);
+}
+
+.btn-secondary {
+    background: var(--bg-surface-2);
+    color: var(--text-primary);
+    border-color: var(--border-subtle);
+}
+
+.btn-secondary:hover {
+    background: var(--bg-surface-3);
+    border-color: var(--border-medium);
+}
+
+.card {
+    background: var(--bg-card);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-lg);
+    padding: 24px;
+    box-shadow: var(--shadow-md);
+    transition: all 0.2s ease;
+}
+
+.card:hover {
+    border-color: var(--border-medium);
+    box-shadow: var(--shadow-lg);
+}
+
+.input,
+input[type="text"],
+input[type="email"],
+input[type="password"],
+input[type="number"],
+select,
+textarea {
+    background: var(--bg-surface-2);
+    color: var(--text-primary);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-sm);
+    padding: 10px 14px;
+    font-size: 0.95rem;
+    transition: all 0.2s ease;
+}
+
+.input::placeholder,
+input::placeholder,
+textarea::placeholder {
+    color: var(--text-tertiary);
+    opacity: 0.7;
+}
+
+.input:focus,
+input:focus,
+select:focus,
+textarea:focus {
+    outline: none;
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px var(--primary-light);
+}

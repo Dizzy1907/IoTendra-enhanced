@@ -1,0 +1,236 @@
+<div class="cyber-shell">
+
+  <!-- TOAST NOTIFICATION -->
+  <div class="toast-overlay" *ngIf="toastMsg" [class.error]="toastType === 'error'">
+    {{ toastMsg }}
+  </div>
+
+  <div class="dashboard-grid">
+
+    <!-- MAIN CONTENT (Left) -->
+    <div class="main-content">
+
+      <header class="page-header">
+        <div class="titles">
+          <h1>Smart Scenes</h1>
+          <span class="subtitle">Automate your environment with intelligent templates</span>
+        </div>
+      </header>
+
+      <!-- SPLIT LAYOUT CONTAINER -->
+      <div class="scenes-layout-split">
+
+        <!-- LEFT PANEL: TEMPLATES (3x3 Grid) -->
+        <div class="sl-left">
+          <section class="section-block">
+            <h3>Start with a Template</h3>
+            <div class="scenes-row">
+              <div class="scene-card" *ngFor="let t of templates" (click)="selectTemplate(t)"
+                [style.background-image]="'url(' + getTemplateImage(t.type) + ')'">
+                <span class="s-icon">{{ getTemplateIcon(t.type) }}</span>
+                <div class="s-info">
+                  <span class="s-name">{{ getTemplateName(t.type) }}</span>
+                  <span class="s-desc">{{t.description}}</span>
+                </div>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <!-- RIGHT PANEL: ACTIVE SCENES (Vertical List) -->
+        <div class="sl-right">
+          <section class="section-block">
+            <h3>Your Active Scenes</h3>
+            <div class="scenes-grid">
+              <div class="automation-card" *ngFor="let s of smartScenes">
+                <div class="ac-img"
+                  [style.backgroundImage]="'url(' + (s.imageUrl || getTemplateImage(s.templateType)) + ')'">
+                  <button class="ac-del" (click)="deleteScene(s.id)" title="Delete Scene">✕</button>
+                  <span class="ac-badge" [class.active]="s.isEnabled" (click)="toggleScene(s); $event.stopPropagation()"
+                    title="Click to Toggle">
+                    {{ s.isEnabled ? 'ACTIVE' : 'PASSIVE' }}
+                  </span>
+                </div>
+                <div class="ac-content">
+                  <div class="ac-head">
+                    <span class="ac-name">{{s.name}}</span>
+                    <span class="ac-room">{{s.roomName}}</span>
+                  </div>
+                  <div class="ac-meta">
+                    <span class="ac-template">{{ getTemplateName(s.templateType) }} Template</span>
+                    <span class="ac-sched" *ngIf="s.cronExpression">⏰ {{s.cronExpression}}</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="empty-state" *ngIf="smartScenes.length === 0">
+                <span class="empty-icon">⚡</span>
+                <span>No active scenes yet. Click a template on the left to create!</span>
+              </div>
+            </div>
+          </section>
+        </div>
+
+      </div>
+
+      <!-- WIZARD MODAL OVERLAY -->
+      <div class="config-modal-overlay" *ngIf="activeTemplate">
+        <div class="config-panel">
+          <div class="cp-loading" *ngIf="isLoading">
+            <div class="spinner"></div>
+          </div>
+
+          <div class="cp-left">
+            <!-- Image Preview in Modal -->
+            <div class="cp-preview-img"
+              [style.backgroundImage]="'url(' + (tempImage || getTemplateImage(activeTemplate.type)) + ')'">
+              <div class="cp-preview-overlay">
+                <h3>{{ customName }}</h3>
+                <div class="steps-nav">
+                  <div class="step-dot" [class.active]="wizardStep >= 1">1. Rooms</div>
+                  <div class="step-dot" [class.active]="wizardStep >= 2">2. Sensors</div>
+                  <div class="step-dot" [class.active]="wizardStep >= 3">3. Actions</div>
+                  <div class="step-dot" [class.active]="wizardStep >= 4">4. Schedule</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="cp-right">
+            <div class="cp-header">
+              <div>
+                <h4>Configure Scene</h4>
+                <span class="scene-hint-text">Step {{wizardStep}} of 4</span>
+              </div>
+              <button class="cp-close" (click)="activeTemplate = null">×</button>
+            </div>
+
+            <div class="cp-body">
+
+              <!-- STEP 1: ROOM SELECTION -->
+              <div *ngIf="wizardStep === 1" class="wizard-step">
+                <label class="step-label">Select Target Rooms</label>
+                <div class="room-grid">
+                  <div class="room-tile" *ngFor="let r of rooms" (click)="selectRoom(r)"
+                    [class.selected]="isSelected(r)">
+                    <img [src]="r.imageUrl" alt="" onerror="this.src='assets/foto/garage-new.jpg'">
+                    <div class="rt-overlay"><span>{{r.name}}</span></div>
+                    <div class="rt-check" *ngIf="isSelected(r)">✓</div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- STEP 2: SENSOR SELECTION -->
+              <div *ngIf="wizardStep === 2" class="wizard-step">
+                <label class="step-label">Select Trigger Sensors</label>
+                <div class="scroll-area">
+                  <div *ngFor="let room of selectedRooms" class="room-group">
+                    <h5 class="room-header">{{room.name}}</h5>
+                    <div class="sensor-list">
+                      <div *ngFor="let dev of configSensors[room.name]" class="sensor-chip"
+                        [class.active]="hasTrigger(room.name, dev.name)"
+                        (click)="hasTrigger(room.name, dev.name) ? removeTrigger(room.name, dev.name) : addTrigger(room.name, dev)">
+                        <span class="chip-icon">{{getSensorIcon(dev.name)}}</span>
+                        <span class="chip-name">{{dev.name}}</span>
+                        <span class="chip-check" *ngIf="hasTrigger(room.name, dev.name)">✓</span>
+                      </div>
+                      <div *ngIf="!configSensors[room.name]?.length" class="no-sensors">
+                        No matching sensors found in this room.
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- STEP 3: EDIT ACTIONS -->
+              <div *ngIf="wizardStep === 3" class="wizard-step">
+                <label class="step-label">Configure Actions</label>
+                <div class="scroll-area">
+                  <div *ngFor="let trigger of wizardConfig.triggers" class="action-card">
+                    <!-- Trigger Header -->
+                    <div class="act-header">
+                      <span class="act-icon">⚡</span>
+                      <div>
+                        <strong>If {{trigger.sensorType}}</strong>
+                        <div class="act-sub">in {{trigger.room}} detects activity</div>
+                      </div>
+                    </div>
+                    <div class="act-arrow">⬇️</div>
+
+                    <!-- Editable Actions Grid -->
+                    <div class="action-grid">
+                      <div *ngFor="let action of trigger.actions" class="action-edit">
+                        <div class="action-device-name">
+                          <span class="action-device-icon">{{getActionIcon(action)}}</span>
+                          <strong>{{action.deviceName}}</strong>
+                        </div>
+
+                        <!-- SET_STATE: Lights/Curtains -->
+                        <div *ngIf="action.actionType === 'SET_STATE'" class="action-controls">
+                          <select [(ngModel)]="action.targetState" class="action-select">
+                            <option value="ON">Turn ON</option>
+                            <option value="OFF">Turn OFF</option>
+                            <option value="DIM">Dim / Adjust</option>
+                          </select>
+
+                          <div *ngIf="action.targetState === 'DIM'" class="dim-control">
+                            <input type="range" min="0" max="100" [(ngModel)]="action.dimPercentage" class="dim-slider">
+                            <span class="dim-value">{{action.dimPercentage}}%</span>
+                          </div>
+                        </div>
+
+                        <!-- SET_TEMPERATURE -->
+                        <div *ngIf="action.actionType === 'SET_TEMPERATURE'" class="action-controls">
+                          <label class="temp-label">Target:</label>
+                          <div class="temp-control">
+                            <input type="number" [(ngModel)]="action.targetTemperature" min="10" max="35" step="0.5"
+                              class="temp-input">
+                            <span class="temp-unit">°{{action.tempUnit}}</span>
+                          </div>
+                        </div>
+
+                        <!-- NOTIFY: Alarm sensors -->
+                        <div *ngIf="action.actionType === 'NOTIFY'" class="action-controls">
+                          <input type="text" [(ngModel)]="action.notificationMessage" placeholder="Alert message"
+                            class="notify-input">
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div *ngIf="wizardConfig.triggers.length === 0" class="empty-state-text">
+                    No triggers configured.
+                  </div>
+                </div>
+              </div>
+
+              <!-- STEP 4: SCHEDULE & NAME -->
+              <div *ngIf="wizardStep === 4 || wizardStep === 5" class="wizard-step">
+                <div class="form-group">
+                  <label>Scene Name</label>
+                  <input type="text" [(ngModel)]="customName">
+                </div>
+                <div class="form-group">
+                  <label>Schedule (Cron Definition)</label>
+                  <div class="sched-input-group">
+                    <input type="text" [(ngModel)]="cronExpression" placeholder="e.g. 0 8 * * *">
+                    <span class="sched-hint">Leave blank for event-only</span>
+                  </div>
+                </div>
+              </div>
+
+            </div>
+
+            <div class="cp-footer">
+              <button class="cp-btn outline" *ngIf="wizardStep > 1" (click)="prevStep()">Back</button>
+              <button class="cp-btn primary" *ngIf="wizardStep < 4" (click)="nextStep()">Next</button>
+              <button class="cp-btn primary" *ngIf="wizardStep >= 4" (click)="saveSmartScene()">Create Scene</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+  </div>
+</div>

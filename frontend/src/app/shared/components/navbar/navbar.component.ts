@@ -452,11 +452,6 @@ export class NavbarComponent implements OnInit {
     return this.currentUser?.role ? allowed.includes(this.currentUser.role) : false;
   }
 
-  get canViewSubAccounts(): boolean {
-    const allowed = ['Admin', 'HomeOwner', 'Adult'];
-    return this.currentUser?.role ? allowed.includes(this.currentUser.role) : false;
-  }
-
   toggleNotifications(e: Event) {
     e.stopPropagation();
     this.showNotifications = !this.showNotifications;

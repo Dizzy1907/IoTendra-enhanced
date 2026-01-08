@@ -22,6 +22,8 @@ export interface Device {
         name: string;
     };
     isUnclaimed?: boolean;
+    room?: string;
+    mqttTopic?: string;
 }
 
 export interface ClaimDeviceRequest {
@@ -41,8 +43,8 @@ export interface DeviceControlRequest {
     providedIn: 'root'
 })
 export class DeviceService {
-    private apiUrl = `${environment.apiUrl || 'http://localhost:5083/api'}/Device`;
-    // Note: Controller Route is "api/[controller]" -> "api/Device"
+    private apiUrl = `${environment.apiUrl || 'http://localhost:5083/api'}/Devices`;
+    // Note: Controller Route is "api/[controller]" -> "api/Devices"
 
     constructor(private http: HttpClient) { }
 
