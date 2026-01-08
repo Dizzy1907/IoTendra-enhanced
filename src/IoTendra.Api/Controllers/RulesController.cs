@@ -3,6 +3,7 @@ using IoTendra.Domain.Entities;
 using IoTendra.Application.Common.Interfaces;
 using IoTendra.Application.DTOs;
 using Microsoft.EntityFrameworkCore;
+using System.ComponentModel.DataAnnotations;
 
 namespace IoTendra.Api.Controllers
 {
@@ -21,6 +22,7 @@ namespace IoTendra.Api.Controllers
 
         // POST api/rules
         [HttpPost]
+        [ValidateAntiForgeryToken]
         public async Task<IActionResult> CreateRule([FromBody] CreateRuleRequest request)
         {
             if (!ModelState.IsValid) return BadRequest(ModelState);
@@ -33,15 +35,18 @@ namespace IoTendra.Api.Controllers
                 request.Action
             );
             
-            rule.Update(
-                request.Name, 
-                request.TriggerDevice ?? "System", 
-                request.Condition, 
-                request.ActionDevice, 
-                request.Action,
-                request.ActionParameters,
-                request.CooldownSeconds
-            );
+            if (!string.IsNullOrEmpty(request.ActionParameters) || request.CooldownSeconds > 0)
+            {
+                rule.Update(
+                    request.Name,
+                    request.TriggerDevice ?? "System",
+                    request.Condition,
+                    request.ActionDevice,
+                    request.Action,
+                    request.ActionParameters ?? "{}",
+                    request.CooldownSeconds
+                );
+            }
 
             _context.AutomationRules.Add(rule);
             await _context.SaveChangesAsync(System.Threading.CancellationToken.None);
@@ -58,16 +63,23 @@ namespace IoTendra.Api.Controllers
 
         // GET api/rules
         [HttpGet]
-        public async Task<IActionResult> GetRules()
+        public async Task<IActionResult> GetRules([FromQuery] int page = 1, [FromQuery] int pageSize = 50)
         {
-            var rules = await _context.AutomationRules.ToListAsync();
+            var skip = (page - 1) * pageSize;
+            var rules = await _context.AutomationRules
+                .Skip(skip)
+                .Take(pageSize)
+                .ToListAsync();
             return Ok(rules);
         }
 
         // PUT api/rules/{id}
         [HttpPut("{id}")]
+        [ValidateAntiForgeryToken]
         public async Task<IActionResult> UpdateRule(Guid id, [FromBody] UpdateRuleRequest request)
         {
+            if (!ModelState.IsValid) return BadRequest(ModelState);
+            
             var rule = await _context.AutomationRules.FindAsync(id);
 
             if (rule == null)
@@ -101,8 +113,11 @@ namespace IoTendra.Api.Controllers
 
         // DELETE api/rules/{id}
         [HttpDelete("{id}")]
+        [ValidateAntiForgeryToken]
         public async Task<IActionResult> DeleteRule(Guid id)
         {
+            if (id == Guid.Empty) return BadRequest("Invalid rule ID");
+            
             var rule = await _context.AutomationRules.FindAsync(id);
             if (rule == null) return NotFound(new { Message = "Kural bulunamadı!" });
 

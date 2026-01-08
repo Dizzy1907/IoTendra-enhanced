@@ -47,26 +47,37 @@ export class RulesComponent implements OnInit {
     const rooms = new Set<string>();
     const sensors = new Set<string>();
     
-    this.rules.forEach(rule => {
-      if (rule.actionDevice) rooms.add(rule.actionDevice);
-      if (rule.triggerDevice) sensors.add(rule.triggerDevice);
-    });
-    
-    this.roomOptions = Array.from(rooms).sort();
-    this.sensorOptions = Array.from(sensors).sort();
+    try {
+      this.rules.forEach(rule => {
+        if (rule?.actionDevice) rooms.add(rule.actionDevice);
+        if (rule?.triggerDevice) sensors.add(rule.triggerDevice);
+      });
+      
+      this.roomOptions = Array.from(rooms).sort();
+      this.sensorOptions = Array.from(sensors).sort();
+    } catch (error) {
+      console.error('Error extracting filter options:', error);
+      this.roomOptions = [];
+      this.sensorOptions = [];
+    }
   }
   
   applyFilters() {
-    this.filteredRules = this.rules.filter(rule => {
-      const statusMatch = this.statusFilter === 'all' || 
-        (this.statusFilter === 'active' && rule.isActive) ||
-        (this.statusFilter === 'inactive' && !rule.isActive);
-      
-      const roomMatch = this.roomFilter === 'all' || rule.actionDevice === this.roomFilter;
-      const sensorMatch = this.sensorFilter === 'all' || rule.triggerDevice === this.sensorFilter;
-      
-      return statusMatch && roomMatch && sensorMatch;
-    });
+    try {
+      this.filteredRules = this.rules.filter(rule => {
+        const statusMatch = this.statusFilter === 'all' || 
+          (this.statusFilter === 'active' && rule?.isActive) ||
+          (this.statusFilter === 'inactive' && !rule?.isActive);
+        
+        const roomMatch = this.roomFilter === 'all' || rule?.actionDevice === this.roomFilter;
+        const sensorMatch = this.sensorFilter === 'all' || rule?.triggerDevice === this.sensorFilter;
+        
+        return statusMatch && roomMatch && sensorMatch;
+      });
+    } catch (error) {
+      console.error('Error applying filters:', error);
+      this.filteredRules = [];
+    }
   }
   
   onFilterChange() {
@@ -75,8 +86,9 @@ export class RulesComponent implements OnInit {
   
   toggleRule(rule: AutomationRule) {
     const updatedRule = { ...rule, isActive: !rule.isActive };
-    this.rulesService.updateRule(rule.id!, updatedRule).subscribe(() => {
-      this.loadRules();
+    this.rulesService.updateRule(rule.id!, updatedRule).subscribe({
+      next: () => this.loadRules(),
+      error: (err) => console.error('Error toggling rule:', err)
     });
   }
 
@@ -86,28 +98,43 @@ export class RulesComponent implements OnInit {
   }
 
   editRule(rule: AutomationRule) {
-    this.selectedRule = { ...rule }; // Clone to avoid direct mutation
-    this.showForm = true;
+    try {
+      this.selectedRule = { ...rule };
+      this.showForm = true;
+    } catch (error) {
+      console.error('Error editing rule:', error);
+    }
   }
 
   deleteRule(id: string) {
-    if (confirm('Are you sure you want to delete this rule?')) {
-      this.rulesService.deleteRule(id).subscribe(() => {
-        this.loadRules();
-      });
+    try {
+      if (window.confirm('Are you sure you want to delete this rule?')) {
+        this.rulesService.deleteRule(id).subscribe({
+          next: () => this.loadRules(),
+          error: (err) => console.error('Error deleting rule:', err)
+        });
+      }
+    } catch (error) {
+      console.error('Error in delete confirmation:', error);
     }
   }
 
   onSave(rule: AutomationRule) {
     if (this.selectedRule && this.selectedRule.id) {
-      this.rulesService.updateRule(this.selectedRule.id, rule).subscribe(() => {
-        this.loadRules();
-        this.closeForm();
+      this.rulesService.updateRule(this.selectedRule.id, rule).subscribe({
+        next: () => {
+          this.loadRules();
+          this.closeForm();
+        },
+        error: (err) => console.error('Error updating rule:', err)
       });
     } else {
-      this.rulesService.createRule(rule).subscribe(() => {
-        this.loadRules();
-        this.closeForm();
+      this.rulesService.createRule(rule).subscribe({
+        next: () => {
+          this.loadRules();
+          this.closeForm();
+        },
+        error: (err) => console.error('Error creating rule:', err)
       });
     }
   }
