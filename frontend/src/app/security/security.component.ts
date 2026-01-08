@@ -75,7 +75,7 @@ import { AuditLogService } from '../services/audit-log.service';
                 <div class="actions">
                   <input type="text" placeholder="New Username" [(ngModel)]="newUsername" />
                   <input type="email" placeholder="New Email" [(ngModel)]="newEmail" />
-                  <select [(ngModel)]="newRole">
+                  <select [(ngModel)]="newRole" (change)="onNewRoleChange()">
                       <option value="" disabled>-- Select Role --</option>
                       <option *ngFor="let r of availableRoles" [value]="r.id">{{ r.name }}</option>
                   </select>
@@ -657,6 +657,22 @@ export class SecurityComponent implements OnInit {
     });
   }
 
+  onNewRoleChange() {
+    const role = this.availableRoles.find(r => r.id === this.newRole);
+    if (role && role.name === 'Child') {
+      // Fetch role details to get default allowed rooms
+      this.roleService.getRoleById(role.id).subscribe({
+        next: (details) => {
+          if (details.allowedRooms && details.allowedRooms.length > 0) {
+            this.newAllowedRooms = [...details.allowedRooms];
+            console.log('Applied default rooms from Child role:', this.newAllowedRooms);
+          }
+        },
+        error: (err) => console.error('Failed to fetch role defaults', err)
+      });
+    }
+  }
+
 
 
   toggleStatus(user: any) {
@@ -694,7 +710,7 @@ export class SecurityComponent implements OnInit {
           try {
             const prefs = JSON.parse(data.preferences);
             if (prefs.allowedRoomIds) allowedRooms = prefs.allowedRoomIds;
-          } catch {}
+          } catch { }
         }
 
         this.editUserForm = {
@@ -744,9 +760,9 @@ export class SecurityComponent implements OnInit {
       let currentPrefs = {};
       try {
         if (this.editingUser.preferences) {
-           currentPrefs = JSON.parse(this.editingUser.preferences);
+          currentPrefs = JSON.parse(this.editingUser.preferences);
         }
-      } catch {}
+      } catch { }
 
       const updatedPrefs = { ...currentPrefs, allowedRoomIds: this.editUserForm.allowedRoomIds };
       payload.preferences = JSON.stringify(updatedPrefs);

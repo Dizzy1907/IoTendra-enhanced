@@ -22,7 +22,6 @@ namespace IoTendra.Api.Controllers
 
         // POST api/rules
         [HttpPost]
-        [ValidateAntiForgeryToken]
         public async Task<IActionResult> CreateRule([FromBody] CreateRuleRequest request)
         {
             if (!ModelState.IsValid) return BadRequest(ModelState);
@@ -75,7 +74,6 @@ namespace IoTendra.Api.Controllers
 
         // PUT api/rules/{id}
         [HttpPut("{id}")]
-        [ValidateAntiForgeryToken]
         public async Task<IActionResult> UpdateRule(Guid id, [FromBody] UpdateRuleRequest request)
         {
             if (!ModelState.IsValid) return BadRequest(ModelState);
@@ -87,33 +85,40 @@ namespace IoTendra.Api.Controllers
                 return NotFound(new { Message = "Kural bulunamadı!" });
             }
 
-            rule.Update(
-                request.Name, 
-                request.TriggerDevice ?? "System", 
-                request.Condition, 
-                request.ActionDevice, 
-                request.Action,
-                request.ActionParameters,
-                request.CooldownSeconds
-            );
-            
-            rule.Toggle(request.IsActive);
+            try
+            {
+                rule.Update(
+                    request.Name, 
+                    request.TriggerDevice ?? "System", 
+                    request.Condition, 
+                    request.ActionDevice, 
+                    request.Action,
+                    request.ActionParameters,
+                    request.CooldownSeconds
+                );
+                
+                rule.Toggle(request.IsActive);
 
-            await _context.SaveChangesAsync(System.Threading.CancellationToken.None);
+                await _context.SaveChangesAsync(System.Threading.CancellationToken.None);
 
-            await _auditLog.InsertAsync(new AuditLog(
-                User.Identity?.Name ?? "Unknown", 
-                "RULE_UPDATED", 
-                null, 
-                $"Updated rule '{rule.Name}'"
-            ));
+                await _auditLog.InsertAsync(new AuditLog(
+                    User?.Identity?.Name ?? "Unknown", 
+                    "RULE_UPDATED", 
+                    null, 
+                    $"Updated rule '{rule.Name}'"
+                ));
 
-            return Ok(new { Message = "Kural güncellendi!", RuleId = rule.Id });
+                return Ok(new { Message = "Kural güncellendi!", RuleId = rule.Id });
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[RulesController] Error updating rule: {ex}");
+                return StatusCode(500, new { Message = "Error updating rule: " + ex.Message, StackTrace = ex.StackTrace });
+            }
         }
 
         // DELETE api/rules/{id}
         [HttpDelete("{id}")]
-        [ValidateAntiForgeryToken]
         public async Task<IActionResult> DeleteRule(Guid id)
         {
             if (id == Guid.Empty) return BadRequest("Invalid rule ID");
