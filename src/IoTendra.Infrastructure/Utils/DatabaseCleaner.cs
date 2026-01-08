@@ -8,11 +8,14 @@ namespace IoTendra.Infrastructure.Utils
     /// </summary>
     public static class DatabaseCleaner
     {
-        public static async Task RemoveSalonAndOfficeAsync(ApplicationDbContext context)
+        public static async Task CleanupLegacyRoomsAsync(ApplicationDbContext context)
         {
-            Console.WriteLine("[DatabaseCleaner] Starting removal of Salon and Office rooms...");
+            Console.WriteLine("[DatabaseCleaner] Starting removal of unwanted legacy rooms...");
             
-            var roomsToRemove = new[] { "Salon", "Office", "Offisce" }; // Include typo variant
+            var roomsToRemove = new[] { 
+                "Salon", "Office", "Offisce", 
+                "Living Room", "Bedroom", "Hallway", "Sitting Room" 
+            };
             
             // 1. Find and delete devices in these rooms
             var devicesToDelete = await context.Devices
@@ -48,9 +51,20 @@ namespace IoTendra.Infrastructure.Utils
                 context.AutomationRules.RemoveRange(rulesToDelete);
             }
             
+            // 4. Find and delete SubAccounts (Rooms) themselves
+            var roomsToDelete = await context.SubAccounts
+                .Where(s => roomsToRemove.Contains(s.Name))
+                .ToListAsync();
+
+            if (roomsToDelete.Any())
+            {
+                Console.WriteLine($"[DatabaseCleaner] Found {roomsToDelete.Count} rooms to delete");
+                context.SubAccounts.RemoveRange(roomsToDelete);
+            }
+
             await context.SaveChangesAsync();
             
-            Console.WriteLine("[DatabaseCleaner] ✅ Salon and Office rooms successfully removed from database");
+            Console.WriteLine("[DatabaseCleaner] ✅ Legacy rooms successfully removed from database");
         }
     }
 }

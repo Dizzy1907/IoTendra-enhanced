@@ -18,6 +18,7 @@ using IoTendra.Infrastructure.Persistence.Mongo;
 using IoTendra.Api.Middleware;
 using IoTendra.Domain.Entities;
 using AspNetCoreRateLimit;
+using IoTendra.Infrastructure.Utils;
 
 // Serilog Yapılandırması
 Log.Logger = new LoggerConfiguration()
@@ -192,6 +193,9 @@ using (var scope = app.Services.CreateScope())
         
         // Use migrations instead of EnsureCreated to preserve data
         await context.Database.MigrateAsync();
+
+        // 0. Cleanup Legacy Rooms (The user's requested removal)
+        await DatabaseCleaner.CleanupLegacyRoomsAsync(context);
         
         // Seed Permissions (Critical for Role Editing)
         await DatabaseSeeder.SeedPermissionsAsync(context);
