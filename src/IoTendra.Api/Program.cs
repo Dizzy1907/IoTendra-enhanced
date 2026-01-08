@@ -188,8 +188,8 @@ using (var scope = app.Services.CreateScope())
     {
         var context = services.GetRequiredService<ApplicationDbContext>();
         
-        // Simple database creation
-        await context.Database.EnsureCreatedAsync();
+        // Use migrations instead of EnsureCreated to preserve data
+        await context.Database.MigrateAsync();
         
         // Seed Permissions (Critical for Role Editing)
         await DatabaseSeeder.SeedPermissionsAsync(context);

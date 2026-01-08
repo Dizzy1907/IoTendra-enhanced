@@ -72,25 +72,32 @@ import { ThemeService } from '../services/theme.service';
                  <div class="toggle" [class.on]="settings.darkMode" (click)="toggle('darkMode')"></div>
               </div>
               <div class="setting-row">
-                 <span>{{ isChildUser ? 'Sound Effects' : 'Voice Commands' }}</span>
-                 <div class="toggle" [class.on]="settings.voiceCommands" (click)="toggle('voiceCommands')"></div>
-              </div>
-              <div class="setting-row">
                  <span>{{ isChildUser ? 'Pop-up Alerts' : 'Notifications' }}</span>
                  <div class="toggle" [class.on]="settings.notifications" (click)="toggle('notifications')"></div>
               </div>
-              <!-- Hide complex settings for child -->
+              
+              <!-- Notification Methods -->
               <div class="setting-row" *ngIf="!isChildUser">
-                 <span>Reduced Motion</span>
-                 <div class="toggle" [class.on]="!settings.animations" (click)="toggle('animations')"></div>
+                 <span>Notification Methods</span>
+                 <div class="notification-methods">
+                   <label class="checkbox-label">
+                     <input type="checkbox" [(ngModel)]="settings.notifyByEmail" (change)="saveSettings()">
+                     <span>Email</span>
+                   </label>
+                   <label class="checkbox-label">
+                     <input type="checkbox" [(ngModel)]="settings.notifyBySms" (change)="saveSettings()">
+                     <span>SMS</span>
+                   </label>
+                   <label class="checkbox-label">
+                     <input type="checkbox" [(ngModel)]="settings.notifyByWeb" (change)="saveSettings()">
+                     <span>Web Push</span>
+                   </label>
+                 </div>
               </div>
-              <div class="setting-row" *ngIf="!isChildUser">
+              
+              <div class="setting-row" *ngIf="!isChildUser" style="border-bottom:none">
                  <span>Temperature Unit</span>
                  <div class="value-toggle" (click)="toggleUnit()">{{ settings.tempUnit === 'C' ? 'Celsius (°C)' : 'Fahrenheit (°F)' }}</div>
-              </div>
-              <div class="setting-row" style="border-bottom:none" *ngIf="!isChildUser">
-                 <span>Firmware Version</span>
-                 <span class="val">v2.4.1</span>
               </div>
           </div>
 
@@ -195,6 +202,18 @@ import { ThemeService } from '../services/theme.service';
     .value-toggle:hover { background: rgba(255, 213, 79, 0.2); border-color: var(--pri); }
     .val { color: var(--mut); font-family: monospace; }
     
+    /* NOTIFICATION METHODS CHECKBOXES */
+    .notification-methods { display: flex; gap: 15px; flex-wrap: wrap; }
+    .checkbox-label { display: flex; align-items: center; gap: 6px; cursor: pointer; font-size: 0.9rem; }
+    .checkbox-label input[type="checkbox"] { 
+      width: 18px; height: 18px; cursor: pointer; 
+      accent-color: var(--pri); 
+      border: 1px solid var(--bord);
+      border-radius: 3px;
+    }
+    .checkbox-label span { color: var(--txt); }
+    .checkbox-label:hover span { color: var(--pri); }
+    
     @keyframes fadein { from { opacity: 0; } to { opacity: 1; } }
   `]
 })
@@ -210,9 +229,10 @@ export class ProfileComponent {
   // Settings State
   settings = {
     darkMode: true,
-    voiceCommands: true,
     notifications: true,
-    animations: true,
+    notifyByEmail: true,
+    notifyBySms: false,
+    notifyByWeb: true,
     tempUnit: 'C',
     gender: 'male'
   };

@@ -176,15 +176,15 @@ export interface RoomVM {
                          <div style="display:flex; justify-content:space-between; align-items:center; height:100px;">
                             <div style="text-align:center; padding:12px; background:var(--bg-card); border:2px solid #22c55e; border-radius:50%; width:60px; height:60px; display:grid; place-items:center;">
                                 <div style="font-size:0.65rem; color:#22c55e;">MIN</div>
-                                <div style="font-weight:700; font-size:0.9rem;">{{minVal | number:'1.0-1'}}</div>
+                                <div style="font-weight:700; font-size:0.9rem;">{{formatSensorValue(minVal)}}</div>
                             </div>
                             <div style="text-align:center; padding:14px; background:var(--bg-card); border:2px solid #3b82f6; border-radius:50%; width:70px; height:70px; display:grid; place-items:center;">
                                 <div style="font-size:0.65rem; color:#3b82f6;">AVG</div>
-                                <div style="font-weight:700; font-size:1rem;">{{avgVal | number:'1.0-1'}}</div>
+                                <div style="font-weight:700; font-size:1rem;">{{formatSensorValue(avgVal)}}</div>
                             </div>
                             <div style="text-align:center; padding:12px; background:var(--bg-card); border:2px solid #f97316; border-radius:50%; width:60px; height:60px; display:grid; place-items:center;">
                                 <div style="font-size:0.65rem; color:#f97316;">MAX</div>
-                                <div style="font-weight:700; font-size:0.9rem;">{{maxVal | number:'1.0-1'}}</div>
+                                <div style="font-weight:700; font-size:0.9rem;">{{formatSensorValue(maxVal)}}</div>
                             </div>
                          </div>
                      </div>
@@ -2559,6 +2559,18 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
     return Math.round(celsius) + '°C';
   }
 
+  // Helper to format sensor values (converts temperature if needed)
+  formatSensorValue(value: number | null): string {
+    if (value === null) return 'N/A';
+
+    // If showing temperature data and user prefers Fahrenheit, convert it
+    if (this.selectedHistorySensor.includes('Temperature') && this.tempUnit === 'F') {
+      return Math.round((value * 9 / 5) + 32).toString();
+    }
+
+    return value.toFixed(1);
+  }
+
   getWeatherData() {
     const url = 'https://api.open-meteo.com/v1/forecast?latitude=39.9334&longitude=32.8597&current=temperature_2m,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto';
     this.http.get(url).subscribe((data: any) => {
@@ -3407,15 +3419,25 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
     return label;
   }
 
-  get yAxisLabels(): number[] {
+  get yAxisLabels(): (number | string)[] {
     if (!this.minVal || !this.maxVal) return [];
-    const range = this.maxVal - this.minVal;
+
+    let min = this.minVal;
+    let max = this.maxVal;
+
+    // Convert to Fahrenheit if showing temperature and user prefers F
+    if (this.selectedHistorySensor.includes('Temperature') && this.tempUnit === 'F') {
+      min = (min * 9 / 5) + 32;
+      max = (max * 9 / 5) + 32;
+    }
+
+    const range = max - min;
     const step = range / 3;
     return [
-      Math.round(this.minVal),
-      Math.round(this.minVal + step),
-      Math.round(this.minVal + step * 2),
-      Math.round(this.maxVal)
+      Math.round(min),
+      Math.round(min + step),
+      Math.round(min + step * 2),
+      Math.round(max)
     ];
   }
 

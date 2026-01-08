@@ -38,8 +38,11 @@ namespace IoTendra.Api.Controllers
         /// Tüm sensör verilerini getir
         /// </summary>
         [HttpGet]
-        public async Task<ActionResult> GetAll([FromQuery] int page = 1, [FromQuery] int size = 500, [FromQuery] int minutes = 1440)
+        public async Task<ActionResult> GetAll([FromQuery] int page = 1, [FromQuery] int size = 500, [FromQuery] int minutes = 1440, [FromQuery] int? hours = null)
         {
+            // If hours provided, it takes precedence over minutes
+            if (hours.HasValue) minutes = hours.Value * 60;
+
             var to = DateTime.UtcNow;
             var from = DateTime.UtcNow.AddMinutes(-minutes);
             

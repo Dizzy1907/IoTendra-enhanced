@@ -1,5 +1,6 @@
 import { Injectable } from '@angular/core';
-import { BehaviorSubject } from 'rxjs';
+import { BehaviorSubject, filter, take } from 'rxjs';
+import { AuthService } from './auth.service';
 
 export type Theme = 'light' | 'dark';
 
@@ -10,14 +11,36 @@ export class ThemeService {
     private themeSubject = new BehaviorSubject<Theme>('dark');
     theme$ = this.themeSubject.asObservable();
 
-    constructor() {
-        // Load from local storage or default to dark
+    constructor(private authService: AuthService) {
+        // 1. Initial load from local storage (fastest)
         const saved = localStorage.getItem('app-theme') as Theme;
         if (saved) {
             this.themeSubject.next(saved);
         }
 
-        // Apply theme globally
+        // 2. Load from User Preferences (overrides local storage once user is known)
+        this.authService.currentUser$.pipe(
+            filter(user => !!user),
+            take(1)
+        ).subscribe(user => {
+            if (user?.preferences) {
+                try {
+                    const prefs = JSON.parse(user.preferences);
+                    if (prefs.theme === 'child') {
+                        // Special handling for child theme if needed, but usually controlled via class
+                        // this.setTheme('light'); 
+                    }
+                    if (prefs.darkMode !== undefined) {
+                        const theme: Theme = prefs.darkMode ? 'dark' : 'light';
+                        this.setTheme(theme);
+                    }
+                } catch (e) {
+                    console.error('Failed to parse user preferences for theme', e);
+                }
+            }
+        });
+
+        // Apply theme globally whenever it changes
         this.theme$.subscribe(theme => {
             document.documentElement.setAttribute('data-theme', theme);
         });
@@ -26,13 +49,32 @@ export class ThemeService {
     toggleTheme() {
         const current = this.themeSubject.value;
         const next = current === 'dark' ? 'light' : 'dark';
-        this.themeSubject.next(next);
-        localStorage.setItem('app-theme', next);
+        this.setTheme(next);
     }
 
     setTheme(theme: Theme) {
         this.themeSubject.next(theme);
         localStorage.setItem('app-theme', theme);
+        this.syncThemeToBackend(theme);
+    }
+
+    private syncThemeToBackend(theme: Theme) {
+        // Only sync if user is logged in
+        this.authService.currentUser$.pipe(
+            take(1),
+            filter(user => !!user)
+        ).subscribe(user => {
+            if (!user) return;
+            const currentPrefs = user.preferences ? JSON.parse(user.preferences) : {};
+            const nextPrefs = { ...currentPrefs, darkMode: theme === 'dark' };
+
+            // Avoid redundant updates if preferences already match
+            if (currentPrefs.darkMode !== nextPrefs.darkMode) {
+                this.authService.updatePreferences(nextPrefs).subscribe({
+                    error: (err) => console.warn('Failed to sync theme to backend', err)
+                });
+            }
+        });
     }
 
     get currentTheme() {

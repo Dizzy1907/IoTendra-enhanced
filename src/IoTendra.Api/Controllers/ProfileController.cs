@@ -68,54 +68,85 @@ namespace IoTendra.Api.Controllers
         [HttpPut]
         public async Task<IActionResult> UpdateProfile([FromBody] UpdateProfileRequest request)
         {
-            var user = await GetCurrentUserAsync();
-            if (user == null) return Unauthorized("User not found");
-
-            // DEBUG LOGGING
-            Console.WriteLine($"[ProfileUpdate] Request received for user {user.Id}. Url: {request.ProfilePictureUrl}, Name: {request.UserName}");
-
-            // Update fields
-            if (!string.IsNullOrWhiteSpace(request.UserName)) 
-                user.UserName = request.UserName;
-            
-            // Allow updating profile pic even if empty (to remove it)
-            if (request.ProfilePictureUrl != null)
+            try
             {
-                user.ProfilePictureUrl = request.ProfilePictureUrl;
-                Console.WriteLine($"[ProfileUpdate] Setting ProfilePictureUrl to: {request.ProfilePictureUrl}");
+                Console.WriteLine($"[ProfileUpdate] === START === Request: UserName={request.UserName}, Phone={request.PhoneNumber}, PicUrl={request.ProfilePictureUrl}");
+                
+                var user = await GetCurrentUserAsync();
+                if (user == null)
+                {
+                    Console.WriteLine("[ProfileUpdate] User not found in token");
+                    return Unauthorized("User not found");
+                }
+
+                Console.WriteLine($"[ProfileUpdate] User found: {user.Id}, Current UserName: {user.UserName}");
+
+                // Use domain method to update profile
+                user.UpdateProfile(
+                    request.UserName ?? user.UserName,
+                    request.ProfilePictureUrl,
+                    request.PhoneNumber
+                );
+                
+                Console.WriteLine($"[ProfileUpdate] UpdateProfile method called successfully");
+
+                // Update preferences json blob
+                if (request.Preferences != null)
+                {
+                    user.UpdatePreferences(request.Preferences);
+                    Console.WriteLine($"[ProfileUpdate] Preferences updated: {request.Preferences?.Substring(0, Math.Min(100, request.Preferences.Length))}...");
+                }
+
+                // Explicitly mark entity as modified using DbContext cast
+                if (_context is DbContext dbContext)
+                {
+                    dbContext.Entry(user).State = EntityState.Modified;
+                    Console.WriteLine($"[ProfileUpdate] Entity state set to Modified");
+                }
+                else
+                {
+                    Console.WriteLine("[ProfileUpdate] WARNING: _context is not DbContext, cannot set entity state");
+                }
+                
+                try 
+                {
+                    var entriesSaved = await _context.SaveChangesAsync(CancellationToken.None);
+                    Console.WriteLine($"[ProfileUpdate] SaveChangesAsync completed. Entries saved: {entriesSaved}");
+                    
+                    if (entriesSaved == 0) {
+                         Console.WriteLine("[ProfileUpdate] WARNING: 0 entries saved. Checking entity state...");
+                         if (_context is DbContext db) {
+                             Console.WriteLine($"[ProfileUpdate] Entity State: {db.Entry(user).State}");
+                         }
+                    }
+                }
+                catch(Exception ex)
+                {
+                     Console.WriteLine($"[ProfileUpdate] ERROR saving: {ex.Message}");
+                     Console.WriteLine($"[ProfileUpdate] Stack trace: {ex.StackTrace}");
+                     if (ex.InnerException != null)
+                     {
+                         Console.WriteLine($"[ProfileUpdate] Inner exception: {ex.InnerException.Message}");
+                         Console.WriteLine($"[ProfileUpdate] Inner stack trace: {ex.InnerException.StackTrace}");
+                     }
+                     return StatusCode(500, "Database save failed: " + ex.Message);
+                }
+
+                Console.WriteLine("[ProfileUpdate] === SUCCESS ===");
+                return Ok(new { message = "Profile updated successfully" });
             }
-
-            // Restore PhoneNumber update
-            if (!string.IsNullOrWhiteSpace(request.PhoneNumber))
-                user.PhoneNumber = request.PhoneNumber;
-
-            // Update preferences json blob
-            if (request.Preferences != null)
-                user.Preferences = request.Preferences;
-
-            // Note: Email updates often require verification, so we might skip or allow it carefully.
-            // For now, let's allow it if provided.
-            if (!string.IsNullOrWhiteSpace(request.Email))
-                user.Email = request.Email;
-
-            // Explicitly mark entity as modified using DbContext cast
-            if (_context is DbContext dbContext)
+            catch (Exception ex)
             {
-                dbContext.Entry(user).State = EntityState.Modified;
+                Console.WriteLine($"[ProfileUpdate] FATAL ERROR: {ex.Message}");
+                Console.WriteLine($"[ProfileUpdate] Type: {ex.GetType().Name}");
+                Console.WriteLine($"[ProfileUpdate] Stack trace: {ex.StackTrace}");
+                if (ex.InnerException != null)
+                {
+                    Console.WriteLine($"[ProfileUpdate] Inner exception: {ex.InnerException.Message}");
+                    Console.WriteLine($"[ProfileUpdate] Inner stack trace: {ex.InnerException.StackTrace}");
+                }
+                return StatusCode(500, $"Profile update failed: {ex.Message}");
             }
-            
-            try 
-            {
-                await _context.SaveChangesAsync(CancellationToken.None);
-                Console.WriteLine("[ProfileUpdate] SaveChangesAsync completed successfully.");
-            }
-            catch(Exception ex)
-            {
-                 Console.WriteLine($"[ProfileUpdate] ERROR saving: {ex.Message}");
-                 return StatusCode(500, "Database save failed: " + ex.Message);
-            }
-
-            return Ok(new { message = "Profile updated successfully" });
         }
 
         [HttpPost("upload")]
