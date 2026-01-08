@@ -2230,13 +2230,13 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
   canControlRoom(roomId: string | undefined): boolean {
     if (!roomId) return false;
     if (!this.isChildUser) return true;
-    
+
     const user = this.authService.currentUser;
     if (!user?.allowedRoomIds || user.allowedRoomIds.length === 0) {
       console.log('Child user has no allowedRoomIds');
       return false;
     }
-    
+
     const canControl = user.allowedRoomIds.includes(roomId);
     console.log(`Child user can control room ${roomId}: ${canControl}`);
     return canControl;
@@ -2366,7 +2366,7 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
   ngOnInit() {
     this.selectedRoom = null;
     this.reloadAll();
-    
+
     // Capture initial state of rooms (hardcoded templates) to prevent destructive filtering
     this.initialRooms = JSON.parse(JSON.stringify(this.rooms));
 
@@ -2378,7 +2378,7 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
       ]).subscribe(([dbRooms, user]) => {
         // Always start from the template, not the currently displayed (potentially filtered) list
         let workingRooms: RoomVM[] = JSON.parse(JSON.stringify(this.initialRooms));
-        
+
         if (!dbRooms) dbRooms = [];
 
         // 1. Update existing hardcoded rooms with Real IDs (Case Insensitive Match)
@@ -2392,7 +2392,7 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
         // 2. Add any new rooms from DB that aren't in local list
         const localNames = workingRooms.map(r => r.name.toLowerCase().trim());
         const newRooms = dbRooms.filter(r => !localNames.includes(r.name.toLowerCase().trim()));
-        
+
         newRooms.forEach(newRoom => {
           workingRooms.push({
             id: newRoom.id,
@@ -2411,7 +2411,7 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
             allowedRoomIds = user.allowedRoomIds;
           } else if (user.preferences) {
             // Fallback to preferences JSON
-            try { const prefs = JSON.parse(user.preferences); if (prefs.allowedRoomIds) allowedRoomIds = prefs.allowedRoomIds; } catch {}
+            try { const prefs = JSON.parse(user.preferences); if (prefs.allowedRoomIds) allowedRoomIds = prefs.allowedRoomIds; } catch { }
           }
         }
 
@@ -2429,7 +2429,7 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
     if (this.isChildUser) {
       this.loadChildStats();
     }
-    
+
     this.loadRecommendations();
 
     // Load Prefs
@@ -2483,14 +2483,14 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
 
     console.log('Filtering rooms for child user. Allowed rooms:', user.allowedRoomIds);
     console.log('Available rooms before filter:', this.rooms.map(r => ({ id: r.id, name: r.name })));
-    
+
     // Filter rooms to only show allowed ones
     this.rooms = this.rooms.filter(room => {
       const isAllowed = user.allowedRoomIds!.includes(room.id);
       console.log(`Room ${room.name} (${room.id}): ${isAllowed ? 'ALLOWED' : 'BLOCKED'}`);
       return isAllowed;
     });
-    
+
     console.log('Available rooms after filter:', this.rooms.map(r => ({ id: r.id, name: r.name })));
   }
 

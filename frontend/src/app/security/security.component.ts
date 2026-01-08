@@ -756,16 +756,7 @@ export class SecurityComponent implements OnInit {
 
     // Only send allowedRoomIds if Child role
     if (this.isEditUserChildRole) {
-      // Preserve existing preferences (like theme) and update allowedRoomIds
-      let currentPrefs = {};
-      try {
-        if (this.editingUser.preferences) {
-          currentPrefs = JSON.parse(this.editingUser.preferences);
-        }
-      } catch { }
-
-      const updatedPrefs = { ...currentPrefs, allowedRoomIds: this.editUserForm.allowedRoomIds };
-      payload.preferences = JSON.stringify(updatedPrefs);
+      payload.allowedRoomIds = this.editUserForm.allowedRoomIds;
     }
 
     this.http.put(`${this.apiUrl}/user/${this.editingUser.id}`, payload).subscribe({
