@@ -1,5 +1,6 @@
 import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { take } from 'rxjs/operators';
 import { SmartHomeSceneComponent } from './smart-home-scene.component';
 import { ModernApartmentViewerComponent } from './modern-apartment-viewer.component';
 import { ThemeService } from '../services/theme.service';
@@ -113,7 +114,16 @@ export class SmartHomeTourComponent implements OnInit {
    }
 
    onDeviceToggled(event: { deviceId?: string, name: string, state: boolean }) {
-      this.devices$.subscribe(devices => {
+      if (event.deviceId) {
+         this.deviceService.controlDevice(event.deviceId, 'toggle').subscribe({
+            next: () => console.log('Device toggled successfully by ID'),
+            error: (err) => console.error('Failed to toggle device by ID', err)
+         });
+         return;
+      }
+
+      // Fallback to name matching if no ID (e.g. initial meshes or unmapped)
+      this.devices$.pipe(take(1)).subscribe(devices => {
          const match = devices.find(d =>
             d.name.toLowerCase().includes(event.name.toLowerCase()) ||
             d.serialNumber.toLowerCase() === event.name.toLowerCase()
@@ -121,8 +131,8 @@ export class SmartHomeTourComponent implements OnInit {
 
          if (match) {
             this.deviceService.controlDevice(match.id, 'toggle').subscribe({
-               next: () => console.log('Device toggled successfully'),
-               error: (err) => console.error('Failed to toggle device', err)
+               next: () => console.log('Device toggled successfully by name'),
+               error: (err) => console.error('Failed to toggle device by name', err)
             });
          }
       });

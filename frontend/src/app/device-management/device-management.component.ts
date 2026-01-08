@@ -8,22 +8,10 @@ import { SubAccountService, SubAccount } from '../services/sub-account.service';
 @Component({
   selector: 'app-device-management',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink],
+  imports: [CommonModule, FormsModule],
   template: `
     <div class="management-shell">
       <!-- Header -->
-      <header class="page-header">
-        <div class="header-left">
-          <a routerLink="/home" class="back-btn">
-            <svg viewBox="0 0 24 24"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
-            Back
-          </a>
-          <div class="title-group">
-            <h1>📡 Sensor Management</h1>
-            <p class="subtitle">View and rename your IoT sensors</p>
-          </div>
-        </div>
-      </header>
 
       <!-- Stats Row -->
       <div class="stats-row">
@@ -67,7 +55,7 @@ import { SubAccountService, SubAccount } from '../services/sub-account.service';
                 <span class="status-dot" [class.online]="device.isActive"></span>
               </div>
               <div class="device-details">
-                <h3>{{device.name}} <button class="rename-btn" (click)="startRename(device)">✏️</button></h3>
+                <h3>{{device.name}} <button class="rename-btn" (click)="startEdit(device)">✏️</button></h3>
                 <p class="device-serial">SN: {{device.serialNumber}}</p>
                 <div class="device-meta">
                   <span class="device-type">{{getDeviceTypeLabel(device)}}</span>
@@ -105,7 +93,7 @@ import { SubAccountService, SubAccount } from '../services/sub-account.service';
                 <span class="status-dot" [class.online]="device.isActive"></span>
               </div>
               <div class="device-details">
-                <h3>{{device.name}} <button class="rename-btn" (click)="startRename(device)">✏️</button></h3>
+                <h3>{{device.name}} <button class="rename-btn" (click)="startEdit(device)">✏️</button></h3>
                 <p class="device-serial">Room: <strong>{{getRoomName(device.subAccountId)}}</strong></p>
                 <div class="device-meta">
                    <span class="device-serial">SN: {{device.serialNumber}}</span>
@@ -130,15 +118,28 @@ import { SubAccountService, SubAccount } from '../services/sub-account.service';
         </div>
       </div>
 
-      <!-- Rename Modal -->
-      <div class="modal-overlay" *ngIf="renameDevice" (click)="cancelRename()">
+      <!-- Edit Modal -->
+      <div class="modal-overlay" *ngIf="editDevice" (click)="cancelEdit()">
         <div class="rename-modal" (click)="$event.stopPropagation()">
-          <h3>✏️ Rename Sensor</h3>
-          <p class="modal-hint">Enter a friendly name for this sensor</p>
-          <input type="text" [(ngModel)]="newName" placeholder="e.g. Living Room Temperature" class="rename-input" autofocus>
+          <h3>✏️ Edit Device</h3>
+          <p class="modal-hint">Update device name and sensor type</p>
+          
+          <div class="form-group" style="margin-bottom: 20px;">
+            <label>Friendly Name</label>
+            <input type="text" [(ngModel)]="newName" placeholder="e.g. Kitchen Temperature" class="rename-input" autofocus>
+          </div>
+
+          <div class="form-group" *ngIf="editDevice.type === 0">
+            <label>Sensor Type</label>
+            <select class="rename-input" [(ngModel)]="selectedSensorType">
+              <option value="" disabled>Select Type...</option>
+              <option *ngFor="let t of sensorTypes" [value]="t">{{t}}</option>
+            </select>
+          </div>
+
           <div class="modal-actions">
-            <button class="btn-cancel" (click)="cancelRename()">Cancel</button>
-            <button class="btn-save" (click)="saveRename()" [disabled]="!newName.trim()">Save</button>
+            <button class="btn-cancel" (click)="cancelEdit()">Cancel</button>
+            <button class="btn-save" (click)="saveEdit()" [disabled]="!newName.trim()">Save</button>
           </div>
         </div>
       </div>
@@ -149,10 +150,10 @@ import { SubAccountService, SubAccount } from '../services/sub-account.service';
     
     :host { display: block; font-family: 'Outfit', sans-serif; min-height: 100vh; background: #0a0c12; color: #f5f5f5; }
     
-    .management-shell { padding: 30px 50px; max-width: 1400px; margin: 0 auto; }
+    .management-shell { padding: 20px 40px; max-width: 1400px; margin: 0 auto; }
     
     /* Header */
-    .page-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px; }
+    .page-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
     .header-left { display: flex; align-items: center; gap: 20px; }
     .back-btn { display: flex; align-items: center; gap: 8px; color: #94a3b8; text-decoration: none; padding: 10px 16px; border-radius: 12px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); transition: all .2s; }
     .back-btn:hover { color: #22d3ee; border-color: #22d3ee; }
@@ -161,31 +162,31 @@ import { SubAccountService, SubAccount } from '../services/sub-account.service';
     .subtitle { margin: 4px 0 0; color: #64748b; font-size: 0.95rem; }
 
     /* Stats */
-    .stats-row { display: flex; gap: 20px; margin-bottom: 30px; flex-wrap: wrap; }
-    .stat-card { display: flex; align-items: center; gap: 16px; padding: 20px 28px; border-radius: 16px; flex: 1; min-width: 180px; max-width: 280px; }
+    .stats-row { display: flex; gap: 16px; margin-bottom: 20px; flex-wrap: wrap; }
+    .stat-card { display: flex; align-items: center; gap: 14px; padding: 16px 24px; border-radius: 14px; flex: 1; min-width: 160px; max-width: 260px; }
     .stat-card.cyan { background: linear-gradient(135deg, rgba(34,211,238,0.12), rgba(56,189,248,0.06)); border: 1px solid rgba(34,211,238,0.25); }
     .stat-card.green { background: linear-gradient(135deg, rgba(34,197,94,0.12), rgba(22,163,74,0.06)); border: 1px solid rgba(34,197,94,0.25); }
     .stat-card.purple { background: linear-gradient(135deg, rgba(168,85,247,0.12), rgba(139,92,246,0.06)); border: 1px solid rgba(168,85,247,0.25); }
-    .stat-icon { font-size: 2rem; }
+    .stat-icon { font-size: 1.8rem; }
     .stat-info { display: flex; flex-direction: column; }
-    .stat-value { font-size: 1.6rem; font-weight: 700; }
+    .stat-value { font-size: 1.5rem; font-weight: 700; }
     .stat-card.cyan .stat-value { color: #22d3ee; }
     .stat-card.green .stat-value { color: #22c55e; }
     .stat-card.purple .stat-value { color: #a855f7; }
     .stat-label { font-size: 0.85rem; color: #94a3b8; }
 
     /* Cards */
-    .content-grid { display: grid; grid-template-columns: 1.4fr 1fr; gap: 30px; }
+    .content-grid { display: grid; grid-template-columns: 1.4fr 1fr; gap: 24px; }
     @media(max-width: 1000px) { .content-grid { grid-template-columns: 1fr; } }
     
-    .card { background: linear-gradient(135deg, rgba(15,23,42,0.9), rgba(30,41,59,0.7)); border: 1px solid rgba(255,255,255,0.08); border-radius: 20px; padding: 28px; backdrop-filter: blur(10px); }
-    .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; padding-bottom: 16px; border-bottom: 1px solid rgba(255,255,255,0.08); }
-    .card-header h2 { margin: 0; font-size: 1.25rem; font-weight: 600; }
-    .badge-count { background: rgba(34,211,238,0.15); color: #22d3ee; padding: 6px 12px; border-radius: 20px; font-size: 0.85rem; font-weight: 500; }
+    .card { background: linear-gradient(135deg, rgba(15,23,42,0.9), rgba(30,41,59,0.7)); border: 1px solid rgba(255,255,255,0.08); border-radius: 18px; padding: 22px; backdrop-filter: blur(10px); }
+    .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; padding-bottom: 14px; border-bottom: 1px solid rgba(255,255,255,0.08); }
+    .card-header h2 { margin: 0; font-size: 1.2rem; font-weight: 600; }
+    .badge-count { background: rgba(34,211,238,0.15); color: #22d3ee; padding: 5px 11px; border-radius: 18px; font-size: 0.85rem; font-weight: 500; }
 
     /* Devices Grid */
-    .devices-grid { display: flex; flex-direction: column; gap: 14px; max-height: 500px; overflow-y: auto; }
-    .device-card { display: flex; align-items: center; gap: 18px; padding: 20px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06); border-radius: 14px; transition: all .25s; }
+    .devices-grid { display: flex; flex-direction: column; gap: 12px; max-height: calc(100vh - 320px); overflow-y: auto; }
+    .device-card { display: flex; align-items: center; gap: 16px; padding: 16px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06); border-radius: 12px; transition: all .25s; }
     .device-card:hover { background: rgba(255,255,255,0.06); border-color: rgba(34,211,238,0.3); }
     .device-card.active { border-left: 3px solid #22c55e; }
     .device-visual { position: relative; width: 56px; height: 56px; background: linear-gradient(135deg, rgba(34,211,238,0.15), rgba(56,189,248,0.08)); border-radius: 14px; display: grid; place-items: center; }
@@ -253,9 +254,11 @@ export class DeviceManagementComponent implements OnInit {
   subAccounts: SubAccount[] = [];
   isLoading = false;
 
-  // Rename functionality
-  renameDevice: Device | null = null;
+  // Edit functionality
+  editDevice: Device | null = null;
   newName = '';
+  selectedSensorType = '';
+  sensorTypes = ['Motion', 'Heat', 'Humidity', 'Light', 'Smoke'];
 
   constructor(
     private deviceService: DeviceService,
@@ -317,6 +320,16 @@ export class DeviceManagementComponent implements OnInit {
   }
 
   getDeviceEmoji(device: Device): string {
+    if (device.sensorType) {
+      const st = device.sensorType.toLowerCase();
+      if (st.includes('motion')) return '👁️';
+      if (st.includes('heat')) return '🌡️';
+      if (st.includes('temp')) return '🌡️';
+      if (st.includes('humidity')) return '💧';
+      if (st.includes('light')) return '☀️';
+      if (st.includes('smoke') || st.includes('co2')) return '☁️';
+    }
+
     const name = device.name.toLowerCase();
     if (name.includes('light')) return '💡';
     if (name.includes('temp') || name.includes('sensor')) return '🌡️';
@@ -325,12 +338,14 @@ export class DeviceManagementComponent implements OnInit {
     if (name.includes('switch')) return '🔌';
     if (name.includes('motion')) return '👁️';
     if (name.includes('smoke') || name.includes('co2')) return '☁️';
-    if (name.includes('curtain')) return '🪟';
+    if (name.includes('curtain')) return '🌗';
+    if (name.includes('window')) return '🪟';
     if (name.includes('water')) return '💧';
-    return '📱';
+    return '🔌'; // Default to plug instead of phone
   }
 
   getDeviceTypeLabel(device: Device): string {
+    if (device.sensorType) return `📊 ${device.sensorType}`;
     // Handle both string and enum types
     const type = String(device.type || 'Unknown');
     if (type.includes('Actuator') || type === '1') return '🎮 Actuator';
@@ -384,23 +399,41 @@ export class DeviceManagementComponent implements OnInit {
     });
   }
 
-  startRename(device: Device) {
-    this.renameDevice = device;
+  startEdit(device: Device) {
+    this.editDevice = device;
     this.newName = device.name;
+    this.selectedSensorType = device.sensorType || '';
   }
 
-  cancelRename() {
-    this.renameDevice = null;
+  cancelEdit() {
+    this.editDevice = null;
     this.newName = '';
+    this.selectedSensorType = '';
   }
 
-  saveRename() {
-    if (!this.renameDevice || !this.newName.trim()) return;
+  saveEdit() {
+    if (!this.editDevice || !this.newName.trim()) return;
 
-    this.deviceService.renameDevice(this.renameDevice.id, this.newName).subscribe({
+    // 1. Rename
+    this.deviceService.renameDevice(this.editDevice.id, this.newName).subscribe({
       next: () => {
-        this.loadData();
-        this.cancelRename();
+        // 2. Update Sensor Type if changed and it's a sensor
+        if (this.editDevice!.type === 0) {
+          this.deviceService.updateSensorType(this.editDevice!.id, this.selectedSensorType).subscribe({
+            next: () => {
+              this.loadData();
+              this.cancelEdit();
+            },
+            error: (err) => {
+              console.error('Type update failed', err);
+              this.loadData(); // Still refresh rename
+              this.cancelEdit();
+            }
+          });
+        } else {
+          this.loadData();
+          this.cancelEdit();
+        }
       },
       error: (err) => console.error('Rename failed', err)
     });

@@ -31,6 +31,7 @@ namespace IoTendra.Api.Controllers
                 Name = device.Name, 
                 SerialNumber = device.SerialNumber, 
                 Type = device.Type,
+                SensorType = device.SensorType,
                 IsActive = device.IsActive,
                 MqttTopic = device.MqttTopic
             });
@@ -48,6 +49,7 @@ namespace IoTendra.Api.Controllers
                 Name = d.Name,
                 SerialNumber = d.SerialNumber,
                 Type = d.Type,
+                SensorType = d.SensorType,
                 IsActive = d.IsActive,
                 MqttTopic = d.MqttTopic
             }));
@@ -64,6 +66,7 @@ namespace IoTendra.Api.Controllers
                 Name = d.Name,
                 SerialNumber = d.SerialNumber,
                 Type = d.Type,
+                SensorType = d.SensorType,
                 IsActive = d.IsActive,
                 MqttTopic = d.MqttTopic,
                 SubAccountId = d.SubAccountId,
@@ -115,6 +118,15 @@ namespace IoTendra.Api.Controllers
             if (!success) return BadRequest("Could not rename device.");
             return Ok(new { message = "Device renamed successfully", newName = request.NewName });
         }
+
+        // Tenant Admin: Update Sensor Type
+        [HttpPut("{id}/sensor-type")]
+        public async Task<IActionResult> UpdateSensorType(Guid id, [FromBody] UpdateSensorTypeRequest request)
+        {
+            var success = await _deviceService.UpdateSensorTypeAsync(id, request.SensorType);
+            if (!success) return BadRequest("Could not update sensor type.");
+            return Ok(new { message = "Sensor type updated successfully", sensorType = request.SensorType });
+        }
     }
 
     // DTOs
@@ -124,6 +136,7 @@ namespace IoTendra.Api.Controllers
         public string SerialNumber { get; set; } = string.Empty;
         public DeviceType Type { get; set; }
         public string? MqttTopic { get; set; }
+        public string? SensorType { get; set; }
     }
 
     public class ClaimDeviceRequest
@@ -147,12 +160,18 @@ namespace IoTendra.Api.Controllers
         public string NewName { get; set; } = string.Empty;
     }
 
+    public class UpdateSensorTypeRequest
+    {
+        public string? SensorType { get; set; }
+    }
+
     public class DeviceDto
     {
         public Guid Id { get; set; }
         public string Name { get; set; } = string.Empty;
         public string SerialNumber { get; set; } = string.Empty;
         public DeviceType Type { get; set; }
+        public string? SensorType { get; set; }
         public bool IsActive { get; set; }
         public string MqttTopic { get; set; } = string.Empty;
         public Guid? SubAccountId { get; set; }

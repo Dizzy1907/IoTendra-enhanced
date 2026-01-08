@@ -13,6 +13,7 @@ export interface Device {
     name: string;
     serialNumber: string;
     type: DeviceType;
+    sensorType?: string;
     isActive: boolean;
     lastSeen?: string;
     tenantId?: string;
@@ -74,5 +75,9 @@ export class DeviceService {
 
     renameDevice(deviceId: string, newName: string): Observable<any> {
         return this.http.put(`${this.apiUrl}/${deviceId}/rename`, { newName });
+    }
+
+    updateSensorType(deviceId: string, sensorType: string | null): Observable<any> {
+        return this.http.put(`${this.apiUrl}/${deviceId}/sensor-type`, { sensorType });
     }
 }

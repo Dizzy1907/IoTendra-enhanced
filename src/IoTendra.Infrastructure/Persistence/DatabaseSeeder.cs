@@ -126,7 +126,53 @@ namespace IoTendra.Infrastructure.Persistence
             // Device definitions: (Name, SerialNumber, MqttTopic, Type, Room)
             var devicesToSeed = new (string Name, string Serial, string Topic, DeviceType Type, string Room)[]
             {
-                // Empty
+                // Kitchen (13 devices)
+                ("Window 1 - Left", "KITCH-WIN-L1", "kitchen/window/L1", DeviceType.Actuator, "Kitchen"),
+                ("Window 1 - Right", "KITCH-WIN-R1", "kitchen/window/R1", DeviceType.Actuator, "Kitchen"),
+                ("Window 2 - Left", "KITCH-WIN-L2", "kitchen/window/L2", DeviceType.Actuator, "Kitchen"),
+                ("Window 2 - Right", "KITCH-WIN-R2", "kitchen/window/R2", DeviceType.Actuator, "Kitchen"),
+                ("Window 3 - Left", "KITCH-WIN-L3", "kitchen/window/L3", DeviceType.Actuator, "Kitchen"),
+                ("Window 3 - Right", "KITCH-WIN-R3", "kitchen/window/R3", DeviceType.Actuator, "Kitchen"),
+                ("Curtain 1", "KITCH-CURT-1", "kitchen/curtain/1", DeviceType.Actuator, "Kitchen"),
+                ("Curtain 2", "KITCH-CURT-2", "kitchen/curtain/2", DeviceType.Actuator, "Kitchen"),
+                ("Curtain 3", "KITCH-CURT-3", "kitchen/curtain/3", DeviceType.Actuator, "Kitchen"),
+                ("Ceiling Light", "KITCH-LIT-1", "kitchen/light/1", DeviceType.Actuator, "Kitchen"),
+                ("Ceiling Light", "KITCH-LIT-2", "kitchen/light/2", DeviceType.Actuator, "Kitchen"),
+                ("Night Light", "KITCH-LIT-3", "kitchen/light/3", DeviceType.Actuator, "Kitchen"),
+                ("Kitchen Door", "KITCH-DOOR-1", "kitchen/door/1", DeviceType.Actuator, "Kitchen"),
+                
+                // Parent Bedroom (6 devices)
+                ("Bedroom Door", "PBEDROOM-DOOR-1", "parent_bedroom/door/1", DeviceType.Actuator, "Parent Bedroom"),
+                ("Ceiling Light", "PBEDROOM-LIT-1", "parent_bedroom/light/1", DeviceType.Actuator, "Parent Bedroom"),
+                ("Night Light", "PBEDROOM-LIT-2", "parent_bedroom/light/2", DeviceType.Actuator, "Parent Bedroom"),
+                ("Curtain 1", "PBEDROOM-CURT-1", "parent_bedroom/curtain/1", DeviceType.Actuator, "Parent Bedroom"),
+                ("Window 1 - Left", "PBEDROOM-WIN-L1", "parent_bedroom/window/L1", DeviceType.Actuator, "Parent Bedroom"),
+                ("Window 1 - Right", "PBEDROOM-WIN-R1", "parent_bedroom/window/R1", DeviceType.Actuator, "Parent Bedroom"),
+                
+                // Child Bedroom (9 devices)
+                ("Bedroom Door", "CBEDROOM-DOOR-1", "child_bedroom/door/1", DeviceType.Actuator, "Kids Room"),
+                ("Ceiling Light", "CBEDROOM-LIT-1", "child_bedroom/light/1", DeviceType.Actuator, "Kids Room"),
+                ("Night Light", "CBEDROOM-LIT-2", "child_bedroom/light/2", DeviceType.Actuator, "Kids Room"),
+                ("Curtain 1", "CBEDROOM-CURT-1", "child_bedroom/curtain/1", DeviceType.Actuator, "Kids Room"),
+                ("Curtain 2", "CBEDROOM-CURT-2", "child_bedroom/curtain/2", DeviceType.Actuator, "Kids Room"),
+                ("Window 1 - Left", "CBEDROOM-WIN-L1", "child_bedroom/window/L1", DeviceType.Actuator, "Kids Room"),
+                ("Window 1 - Right", "CBEDROOM-WIN-R1", "child_bedroom/window/R1", DeviceType.Actuator, "Kids Room"),
+                ("Window 2 - Left", "CBEDROOM-WIN-L2", "child_bedroom/window/L2", DeviceType.Actuator, "Kids Room"),
+                ("Window 2 - Right", "CBEDROOM-WIN-R2", "child_bedroom/window/R2", DeviceType.Actuator, "Kids Room"),
+                
+                // Garage (3 devices)
+                ("Main Entry", "GARAGE-DOOR-1", "garage/door/1", DeviceType.Actuator, "Garage"),
+                ("Exit Door", "GARAGE-DOOR-2", "garage/door/2", DeviceType.Actuator, "Garage"),
+                ("Ceiling Light", "GARAGE-LIT-1", "garage/light/1", DeviceType.Actuator, "Garage"),
+                
+                // Hall (3 devices)
+                ("Front Door", "HALL-DOOR-1", "hall/door/1", DeviceType.Actuator, "Hall"),
+                ("Closet Door", "HALL-DOOR-2", "hall/door/2", DeviceType.Actuator, "Hall"),
+                ("Chandelier", "HALL-LIT-1", "hall/light/1", DeviceType.Actuator, "Hall"),
+                
+                // Corridor (2 devices)
+                ("Ceiling Light", "CORRIDOR-LIT-1", "corridor/light/1", DeviceType.Actuator, "Corridor"),
+                ("Ceiling Light", "CORRIDOR-LIT-2", "corridor/light/2", DeviceType.Actuator, "Corridor")
             };
 
             // EXPLICIT REMOVAL OF DUMMY DEVICES
@@ -146,8 +192,8 @@ namespace IoTendra.Infrastructure.Persistence
             // Ensure all 8 Frontend Rooms exist in Backend
             var roomsToEnsure = new[] 
             { 
-                "Living Room", "Kitchen", "Bedroom", "Bathroom", "Hallway", // Existing
-                "Garage", "Sitting Room", "Kids Room" // New
+                "Kitchen", "Bathroom", // Existing
+                "Garage", "Kids Room", "Parent Bedroom", "Corridor", "Hall" // New
             };
 
             foreach (var roomName in roomsToEnsure)
@@ -227,6 +273,16 @@ namespace IoTendra.Infrastructure.Persistence
                    {
                        Console.WriteLine($"Failed to assign room for {serial}: {ex.Message}");
                    }
+                }
+
+                // 4. Update SensorType for sensors (Seeder logic)
+                if (device.Type == DeviceType.Sensor)
+                {
+                    if (name.Contains("Motion")) device.UpdateSensorType("Motion");
+                    else if (name.Contains("Heat") || name.Contains("Temperature")) device.UpdateSensorType("Heat");
+                    else if (name.Contains("Humidity")) device.UpdateSensorType("Humidity");
+                    else if (name.Contains("Light")) device.UpdateSensorType("Light");
+                    else if (name.Contains("Smoke")) device.UpdateSensorType("Smoke");
                 }
 
                 if (isNew)

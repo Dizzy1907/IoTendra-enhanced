@@ -197,7 +197,7 @@ export class ModernApartmentViewerComponent implements AfterViewInit, OnDestroy,
     @Input() modelUrl: string = ''; // Add model URL input
     @Output() objectsLoaded = new EventEmitter<Array<{ name: string, type: string }>>();
     @Output() meshSelected = new EventEmitter<string>();
-    @Output() deviceToggled = new EventEmitter<{ name: string, state: boolean }>();
+    @Output() deviceToggled = new EventEmitter<{ deviceId?: string, name: string, state: boolean }>();
 
     public scene!: THREE.Scene;
     private camera!: THREE.PerspectiveCamera;
@@ -265,25 +265,28 @@ export class ModernApartmentViewerComponent implements AfterViewInit, OnDestroy,
     }
 
     private syncWithDevices() {
-        console.log('Syncing 3D scene with devices:', this.devices);
-        if (!this.devices || this.devices.length === 0) return;
+        if (!this.devices || this.devices.length === 0 || this.meshes.length === 0) return;
 
-        // Iterate devices and update corresponding meshes
-        this.devices.forEach(device => {
-            // Find mesh name containing device name or serial
-            // This assumes naming convention match. Simple substring search for now.
-            // e.g. Device "Kitchen Light" -> Mesh "light_kitchen"
+        this.meshes.forEach(mesh => {
+            const displayName = this.getObjectDisplayName(mesh.name).toLowerCase();
+            const meshName = mesh.name.toLowerCase();
 
-            const targetMesh = this.meshes.find(m =>
-                m.name.toLowerCase().includes(device.name.toLowerCase()) ||
-                m.name.toLowerCase().includes(device.serialNumber.toLowerCase())
-            );
+            // Find matching device
+            const device = this.devices.find(d => {
+                const dName = d.name.toLowerCase();
+                const dSerial = d.serialNumber.toLowerCase();
+                // Match by exact name, or if name is part of display label, or serial matches
+                return dName === displayName ||
+                    displayName.includes(dName) ||
+                    dName.includes(displayName) ||
+                    meshName.includes(dSerial);
+            });
 
-            if (targetMesh) {
-                // If device.isActive != local state, toggle it
-                const isOpen = this.openStates.get(targetMesh.name) || false;
+            if (device) {
+                const isOpen = this.openStates.get(mesh.name) || false;
                 if (device.isActive !== isOpen) {
-                    this.setMeshState(targetMesh, device.isActive);
+                    console.log(`Syncing mesh ${mesh.name} state to ${device.isActive} (matched with ${device.name})`);
+                    this.setMeshState(mesh, device.isActive);
                 }
             }
         });
@@ -434,11 +437,13 @@ export class ModernApartmentViewerComponent implements AfterViewInit, OnDestroy,
 
                 this.scene.add(model);
 
-                // Set all lights to ON initially
+                // Initial states: Lights ON, Doors/Curtains CLOSED
                 this.meshes.forEach(m => {
                     const type = m.userData['type'];
                     if (type === 'light') {
                         this.setMeshState(m, true);
+                    } else if (type === 'door' || type === 'curtain' || type === 'window') {
+                        this.setMeshState(m, false);
                     }
                 });
 
@@ -694,7 +699,18 @@ export class ModernApartmentViewerComponent implements AfterViewInit, OnDestroy,
             if (oppositePanel && this.openStates.get(oppositePanelName)) {
                 // Close the opposite panel
                 this.setMeshState(oppositePanel, false);
-                this.deviceToggled.emit({ name: oppositePanelName, state: false });
+
+                // Find device ID for partner
+                let partnerDeviceId = '';
+                const partnerDisplayName = this.getObjectDisplayName(oppositePanelName).toLowerCase();
+                const partnerMatchedDevice = this.devices.find(d => {
+                    const dName = d.name.toLowerCase();
+                    const dSerial = d.serialNumber.toLowerCase();
+                    return dName === partnerDisplayName || partnerDisplayName.includes(dName) || dName.includes(partnerDisplayName) || oppositePanelName.toLowerCase().includes(dSerial);
+                });
+                if (partnerMatchedDevice) partnerDeviceId = partnerMatchedDevice.id;
+
+                this.deviceToggled.emit({ deviceId: partnerDeviceId, name: oppositePanelName, state: false });
             }
         }
 
@@ -702,8 +718,22 @@ export class ModernApartmentViewerComponent implements AfterViewInit, OnDestroy,
         this.setMeshState(mesh, newState);
         this.meshSelected.emit(mesh.name);
 
+        // Find device ID for real-world control
+        let deviceId = '';
+        const displayName = this.getObjectDisplayName(mesh.name).toLowerCase();
+        const meshName = mesh.name.toLowerCase();
+        const matchedDevice = this.devices.find(d => {
+            const dName = d.name.toLowerCase();
+            const dSerial = d.serialNumber.toLowerCase();
+            return dName === displayName || displayName.includes(dName) || dName.includes(displayName) || meshName.includes(dSerial);
+        });
+
+        if (matchedDevice) {
+            deviceId = matchedDevice.id;
+        }
+
         // Emit event for Parent to call API
-        this.deviceToggled.emit({ name: mesh.name, state: newState });
+        this.deviceToggled.emit({ deviceId, name: mesh.name, state: newState });
     }
 
     private applyStateVisuals(mesh: THREE.Mesh, newState: boolean) {

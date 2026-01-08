@@ -11,6 +11,7 @@ namespace IoTendra.Domain.Entities
         public string MqttTopic { get; private set; }
         public DeviceType Type { get; private set; }
         public string DeviceType => Type.ToString();
+        public string? SensorType { get; private set; } // Motion, Heat, Humidity, Light, Smoke
         public string? Room { get; private set; }
         public bool IsActive { get; private set; }
         
@@ -24,7 +25,7 @@ namespace IoTendra.Domain.Entities
         // Cihazın son görüldüğü zaman (Health check için kritik)
         public DateTime? LastSeen { get; private set; }
 
-        public Device(string name, string serialNumber, string mqttTopic, DeviceType type, string? room = null)
+        public Device(string name, string serialNumber, string mqttTopic, DeviceType type, string? room = null, string? sensorType = null)
         {
             if (string.IsNullOrWhiteSpace(name)) throw new ArgumentException("Cihaz adı boş olamaz.");
             if (string.IsNullOrWhiteSpace(serialNumber)) throw new ArgumentException("Seri numarası boş olamaz.");
@@ -34,6 +35,7 @@ namespace IoTendra.Domain.Entities
             MqttTopic = mqttTopic;
             Type = type;
             Room = room;
+            SensorType = sensorType;
             IsActive = true;
         }
 
@@ -74,6 +76,11 @@ namespace IoTendra.Domain.Entities
         {
             if (string.IsNullOrWhiteSpace(newName)) throw new ArgumentException("Device name cannot be empty.");
             Name = newName;
+        }
+
+        public void UpdateSensorType(string? sensorType)
+        {
+            SensorType = sensorType;
         }
     }
 

@@ -23,6 +23,7 @@ import {
   EnergyStatsDto,
   RecommendationDto,
 } from '../services/dashboard-api.service';
+import { DeviceService, Device } from '../services/device.service';
 import { ThemeService } from '../services/theme.service';
 import { AuthService } from '../services/auth.service';
 import { LiveReadingsComponent } from '../smart-home/live-readings.component';
@@ -287,17 +288,17 @@ export interface RoomVM {
                                       <svg viewBox="0 0 24 24"><path d="M12 2c-5.33 4.55-8 8.48-8 11.8 0 4.98 3.8 8.2 8 8.2s8-3.22 8-8.2c0-3.32-2.67-7.25-8-11.8z"/></svg>
                                   </span>
                               </div>
-                              <span class="rcn-icon" [class.lights-on]="r.lights">
-                                  {{r.lights ? '💡' : '🌙'}}
+                              <span class="rcn-icon" [class.lights-on]="hasAnyLightsOn(r.name)" [style.background]="hasAnyLightsOn(r.name) ? 'linear-gradient(135deg, #fbbf24, #f59e0b)' : '#1e293b'">
+                                  💡
                               </span>
                           </div>
                           <div class="rcn-bot">
                               <h4>{{r.name}}</h4>
                               <div class="rcn-info">
-                                  <span class="rcn-temp">🌡️ {{formatTemp(r.temp)}}</span>
-                                  <span class="rcn-humidity">💧 {{r.humidity}}%</span>
-                                  <span class="rcn-status" [class.locked]="r.doorLocked">
-                                      {{r.doorLocked ? '🔒' : '🔓'}}
+                                  <span class="rcn-temp">🌡️ {{getRoomTemperature(r.name)}}</span>
+                                  <span class="rcn-humidity">💧 {{getRoomHumidity(r.name)}}</span>
+                                  <span class="rcn-status" [class.locked]="hasAnyDoorsLocked(r.name)">
+                                      {{hasAnyDoorsLocked(r.name) ? '🔒' : '🔓'}}
                                   </span>
                               </div>
                           </div>
@@ -334,208 +335,200 @@ export interface RoomVM {
   </header>
 
   <div class="detail-content">
-  <!--SENSORS STACK-->
-<div class="sensor-stack" [class.disabled-control]="selectedRoom && !canControlRoom(selectedRoom.id)">
+  <!-- Organized Device Grid -->
+  <div class="device-grid" [class.disabled-control]="selectedRoom && !canControlRoom(selectedRoom.id)">
 
-<!--Light Control-Realistic Image Bulb-->
-<div class="sensor-card glass-panel interactive">
-<div class="sc-head">
-<div class="sc-icon">
-<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"> <circle cx="12" cy="12" r="5" /> <line x1="12" y1="1" x2="12" y2="3" /> <line x1="12" y1="21" x2="12" y2="23" /> <line x1="4.22" y1="4.22" x2="5.64" y2="5.64" /> <line x1="18.36" y1="18.36" x2="19.78" y2="19.78" /> <line x1="1" y1="12" x2="3" y2="12" /> <line x1="21" y1="12" x2="23" y2="12" /> <line x1="4.22" y1="19.78" x2="5.64" y2="18.36" /> <line x1="18.36" y1="5.64" x2="19.78" y2="4.22" /> </svg>
-</div>
-<span> Light Intensity </span>
-</div>
-<div class="sc-body"(mousedown)="startBrightnessDrag($event)"(touchstart)="startBrightnessDrag($event)">
-<!--Circular Control-->
-<div class="bulb-circular-control" style="position:relative;">
-<!--Ring(z-index 2) -->
-<svg viewBox="0 0 100 100" style="position:relative; z-index: 2;">
-<circle cx="50" cy="50" r="45" class="bg-ring" />
-<circle cx="50" cy="50" r="45" class="prog-ring bulb-ring"
-[attr.stroke-dasharray]="283"
-[attr.stroke-dashoffset]="283 - (283 * (lightBrightness / 100))" />
-<circle [attr.cx]="getBrightnessThumbX()" [attr.cy]="getBrightnessThumbY()" r="5" fill="white" stroke="#fbbf24" stroke-width="2" style="filter:drop-shadow(0 0 4px rgba(0,0,0,0.5)); cursor:grab" />
-</svg>
+    <!-- Lights Row -->
+    <div class="device-row" *ngIf="getLights().length > 0">
+      <ng-container *ngFor="let device of getLights()">
+        <div class="device-card compact">
+          <div class="device-header">
+            <i class="fas fa-lightbulb" [style.color]="device.isActive ? '#fbbf24' : '#64748b'"></i>
+            <span>{{device.name}}</span>
+          </div>
+          <div class="device-body">
+            <div class="device-icon-main" [style.color]="device.isActive ? '#fbbf24' : '#cbd5e1'">
+              <i class="fas fa-lightbulb"></i>
+            </div>
+            <button class="device-btn" (click)="toggleDevice(device)" [class.active]="device.isActive">
+              {{ device.isActive ? 'TURN OFF' : 'TURN ON' }}
+            </button>
+          </div>
+        </div>
+      </ng-container>
+    </div>
 
-<!--Neon Bulb Image(Holistic)-->
-<div class="bulb-neon-wrapper" style="position:absolute; top: 0; left: 0; width: 100%; height: 100%; display:flex; align-items:center; justify-content:center; z-index: 1; pointer-events:none;">
-<img src="assets/bulb-neon.png" 
-                                      alt="Smart Bulb"
-                                      style="height: 75%; width:auto; mix-blend-mode:screen; mask-image:radial-gradient(circle, black 40%, transparent 70%); -webkit-mask-image:radial-gradient(circle, black 40%, transparent 70%); transition:all 0.3s ease;"
-  [style.opacity]="0.6 + (lightBrightness/150)"
-  [style.filter]="'drop-shadow(0 0 ' + (lightBrightness/3) + 'px rgba(255, 220, 100, ' + (0.5 + lightBrightness/150) + ')) brightness(' + (0.8 + (lightBrightness/80)) + ')'">
-  </div>
-  </div>
+    <!-- Window/Curtain Groups -->
+    <ng-container *ngFor="let group of getWindowCurtainGroups()">
+      <div class="device-row">
+        <!-- Window Left -->
+        <div class="device-card compact" *ngIf="group.windowLeft">
+          <div class="device-header">
+            <i class="fas fa-window-maximize" [style.color]="group.windowLeft.isActive ? '#38bdf8' : '#64748b'"></i>
+            <span>{{group.windowLeft.name}}</span>
+          </div>
+          <div class="device-body">
+            <div class="device-icon-main" [style.color]="group.windowLeft.isActive ? '#10b981' : '#cbd5e1'">
+              <i class="fas fa-window-maximize"></i>
+            </div>
+            <div class="device-status" [style.color]="group.windowLeft.isActive ? '#10b981' : '#94a3b8'">{{group.windowLeft.isActive ? 'OPEN' : 'CLOSED'}}</div>
+            <button class="device-btn" (click)="toggleDevice(group.windowLeft)" [class.active]="group.windowLeft.isActive">
+              {{ group.windowLeft.isActive ? 'CLOSE WINDOW' : 'OPEN WINDOW' }}
+            </button>
+          </div>
+        </div>
 
-  <div class="brightness-value-center"> {{ lightBrightness | number: '1.0-0'}}% </div>
-<div class="brightness-hint"> Adjust Brightness </div>
-</div>
-</div>
+        <!-- Window Right -->
+        <div class="device-card compact" *ngIf="group.windowRight">
+          <div class="device-header">
+            <i class="fas fa-window-maximize" [style.color]="group.windowRight.isActive ? '#38bdf8' : '#64748b'"></i>
+            <span>{{group.windowRight.name}}</span>
+          </div>
+          <div class="device-body">
+            <div class="device-icon-main" [style.color]="group.windowRight.isActive ? '#10b981' : '#cbd5e1'">
+              <i class="fas fa-window-maximize"></i>
+            </div>
+            <div class="device-status" [style.color]="group.windowRight.isActive ? '#10b981' : '#94a3b8'">{{group.windowRight.isActive ? 'OPEN' : 'CLOSED'}}</div>
+            <button class="device-btn" (click)="toggleDevice(group.windowRight)" [class.active]="group.windowRight.isActive">
+              {{ group.windowRight.isActive ? 'CLOSE WINDOW' : 'OPEN WINDOW' }}
+            </button>
+          </div>
+        </div>
 
-<!--Temp Sensor-->
-<div class="sensor-card glass-panel interactive">
-<div class="sc-head">
-<div class="sc-icon">
-<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"> <path d="M14 14.76V3.5a2.5 2.5 0 0 0-5 0v11.26a4.5 4.5 0 1 0 5 0z" /> </svg>
-</div>
-<span> Temperature </span>
-</div>
-<div class="sc-body">
-<div class="video-sensor-wrapper" style="height: 160px; width: 100%; border-radius: 8px; overflow:hidden; position:relative;">
-<video 
-                               #tempVideo
-                               src="assets/temp-sensor.mp4"
-  [muted]="true"
-                               autoplay 
-                               loop 
-                               playsinline
-                               style="width: 100%; height: 100%; object-fit:cover; border-radius: 8px;">
-  </video>
-  </div>
-  <div class="temp-control-advanced">
-  <!--Min / Current / Max Labels-->
-<div class="temp-labels">
+        <!-- Curtain -->
+        <div class="device-card compact" *ngIf="group.curtain">
+          <div class="device-header">
+            <i class="fas fa-bars" [style.color]="group.curtain.isActive ? '#818cf8' : '#64748b'"></i>
+            <span>{{group.curtain.name}}</span>
+          </div>
+          <div class="device-body">
+            <div class="device-icon-main" [style.color]="group.curtain.isActive ? '#818cf8' : '#64748b'">
+              <i class="fas fa-bars"></i>
+            </div>
+            <div class="device-status" [style.color]="group.curtain.isActive ? '#818cf8' : '#64748b'">{{group.curtain.isActive ? 'OPEN' : 'CLOSED'}}</div>
+            <button class="device-btn" (click)="toggleDevice(group.curtain)" [class.active]="group.curtain.isActive">
+              {{ group.curtain.isActive ? 'CLOSE CURTAIN' : 'OPEN CURTAIN' }}
+            </button>
+          </div>
+        </div>
+      </div>
+    </ng-container>
+
+    <!-- Door Row -->
+    <div class="device-row" *ngIf="getDoors().length > 0">
+      <ng-container *ngFor="let device of getDoors()">
+        <div class="device-card compact">
+          <div class="device-header">
+            <i class="fas" [class.fa-door-open]="device.isActive" [class.fa-door-closed]="!device.isActive" [style.color]="device.isActive ? '#10b981' : '#ef4444'"></i>
+            <span>{{device.name}}</span>
+          </div>
+          <div class="device-body">
+            <div class="device-icon-main" [style.color]="device.isActive ? '#10b981' : '#ef4444'">
+              <i class="fas" [class.fa-door-open]="device.isActive" [class.fa-door-closed]="!device.isActive"></i>
+            </div>
+            <div class="device-status" [style.color]="device.isActive ? '#10b981' : '#ef4444'">{{device.isActive ? 'OPEN' : 'LOCKED'}}</div>
+            <button class="device-btn" (click)="toggleDevice(device)" [class.active]="device.isActive">
+              {{ device.isActive ? 'LOCK DOOR' : 'OPEN DOOR' }}
+            </button>
+          </div>
+        </div>
+      </ng-container>
+    </div>
+
+    <!-- Sensors Section (if any) -->
+    <ng-container *ngFor="let device of roomDevices">
+      <ng-container *ngIf="device.type === 0">
+        <!-- Temperature / Heat -->
+        <div class="sensor-card glass-panel interactive" *ngIf="device.sensorType === 'Heat' || device.name.toLowerCase().includes('temp')">
+          <div class="sc-head">
+            <div class="sc-icon">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"> <path d="M14 14.76V3.5a2.5 2.5 0 0 0-5 0v11.26a4.5 4.5 0 1 0 5 0z" /> </svg>
+            </div>
+            <span> {{device.name}} </span>
+          </div>
+          <div class="sc-body">
+            <div class="viz-icon-wrapper" style="height: 80px; display:flex; align-items:center; justify-content:center; font-size: 3rem; color: #f43f5e; margin-bottom: 10px;">
+               <i class="fas fa-thermometer-half"></i>
+            </div>
+            <div class="temp-control-advanced">
+              <div class="temp-labels">
                 <div class="temp-label-item">
-                     <div class="temp-label-title"> Min </div>
-                     <div class="temp-label-value" style="color: #3b82f6;"> {{ formatTemp(minTempProxy) }} </div>
+                  <div class="temp-label-title"> Min </div>
+                  <div class="temp-label-value" style="color: #3b82f6;"> {{ formatTemp(getTempStats(device.name).min) }} </div>
                 </div>
                 <div class="temp-label-item current">
-                     <div class="temp-label-title"> Current </div>
-                     <div class="temp-label-value-large"> {{ formatTemp(tempTarget) }}</div>
+                  <div class="temp-label-title"> Current </div>
+                  <div class="temp-label-value-large"> {{ formatTemp(getTempStats(device.name).current) }}</div>
                 </div>
                 <div class="temp-label-item">
-                     <div class="temp-label-title"> Max </div>
-                     <div class="temp-label-value" style="color: #ef4444;"> {{ formatTemp(maxTempProxy) }} </div>
+                  <div class="temp-label-title"> Max </div>
+                  <div class="temp-label-value" style="color: #ef4444;"> {{ formatTemp(getTempStats(device.name).max) }} </div>
                 </div>
-           </div>
-
-           <!--Advanced Slider-->
-           <div class="temp-slider-advanced" (mousedown)="startTempDrag($event)" (touchstart)="startTempDrag($event)" style="margin: 15px 0;">
-                <div class="temp-slider-track-advanced">
-                     <div class="temp-slider-fill-advanced" [style.width.%]="tempPercent"> </div>
-                     <div class="temp-slider-thumb-advanced" [style.left.%]="tempPercent"> </div>
-                </div>
-           </div>
-
-
-</div>
-</div>
-</div>
-
-
-<!--Curtain Control-->
-<div class="sensor-card glass-panel">
-<div class="sc-head">
-<div class="sc-icon">
-<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"> <path d="M3 3h18" /> <path d="M12 8a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2V8z" /> <path d="M22 8a2 2 0 0 0-2-2h-6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2V8z" /> </svg>
-</div>
-<span> Curtain </span>
-</div>
-
-<div class="sc-body-curtain" style="display:flex; flex-direction:column; gap: 15px;">
-<!--Video Wrapper-Fixed Height for Alignment-->
-  <div class="video-sensor-wrapper" style="height: 160px; position:relative; width: 100%; border-radius: 8px; overflow:hidden;">
-  <video 
-                                  #curtainVideo
-  [src]="curtainOpen ? 'assets/curtain-open.mp4' : 'assets/curtain-close.mp4'"
-  [muted]="true"
-autoplay
-loop
-playsinline
-style="width: 100%; height: 100%; object-fit:cover;">
-  </video>
-  </div>
-
-  <!--Bottom Controls-->
-    <div class="curtain-controls">
-      <button class="btn-act-large"(click)="toggleCurtainWithBackend()" [class.active]="curtainOpen"
-style="background:linear-gradient(135deg, rgba(59,130,246,0.8), rgba(37,99,235,0.9)); border: 1px solid rgba(255,255,255,0.1); box-shadow: 0 4px 15px rgba(37,99,235,0.3);">
-  {{ curtainOpen ? 'Close Curtain' : 'Open Curtain' }}
-</button>
-  </div>
-  </div>
-  </div>
-  <!--Water Leak Sensor-->
-    <div class="sensor-card glass-panel" [class.danger]="waterLeak">
-      <div class="sc-head">
-        <div class="sc-icon">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"> <path d="M12 2.69l5.74 5.88a6 6 0 0 1-5.74 9.17A6 6 0 0 1 6.26 8.57L12 2.69z" /> </svg>
+              </div>
             </div>
-            <span> Water Leak </span>
-              <span class="status-tag" [class.leak]="waterLeak"> {{ waterLeak ? 'LEAK!' : 'Safe' }}</span>
-                <button class="mute-btn"(click)="toggleWaterMute()" [title]="waterMuted ? 'Unmute' : 'Mute'">
-                  {{ waterMuted ? '🔇' : '🔊' }}
-</button>
-  </div>
-  <div class="viz-stage" style="padding: 0; height: 160px; position:relative;">
-    <video 
-                            #waterVideo
-    [src]="'assets/water-leak.mp4'"
-    [muted]="waterMuted || !waterLeak"
-      (loadedmetadata)="waterVideo.volume = 1; waterVideo.muted = true"
-autoplay
-loop
-playsinline
-style="width: 100%; height: 100%; object-fit:cover; border-radius: 8px;">
-  </video>
-  </div>
-  <button class="test-btn"(click)="toggleWaterLeak()"> Simulate Leak </button>
-    </div>
+          </div>
+        </div>
 
-    <!--Smoke / CO2 Sensor-->
-      <div class="sensor-card glass-panel" [class.danger]="smokeAlert">
-        <div class="sc-head">
-          <div class="sc-icon">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"> <path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z" /> </svg>
-              </div>
-              <span> CO2 / Smoke </span>
-              <span class="status-tag" [class.leak]="smokeAlert"> {{ smokeAlert ? 'ALARM!' : 'Normal' }}</span>
-                <button class="mute-btn"(click)="toggleSmokeMute()" [title]="smokeMuted ? 'Unmute' : 'Mute'">
-                  {{ smokeMuted ? '🔇' : '🔊' }}
-</button>
-  </div>
-  <div class="viz-stage" style="padding: 0; height: 160px; position:relative;">
-    <video 
-                            #smokeVideo
-    [src]="'assets/smoke-co2.mp4'"
-    [muted]="smokeMuted || !smokeAlert"
-      (loadedmetadata)="smokeVideo.volume = 1; smokeVideo.muted = true"
-autoplay
-loop
-playsinline
-style="width: 100%; height: 100%; object-fit:cover; border-radius: 8px;">
-  </video>
-  </div>
-  <button class="test-btn"(click)="toggleSmokeAlert()"> Simulate Smoke </button>
-    </div>
+        <!-- Motion -->
+        <div class="sensor-card glass-panel" *ngIf="device.sensorType === 'Motion' || device.name.toLowerCase().includes('motion')">
+          <div class="sc-head">
+            <div class="sc-icon">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"> <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" /> </svg>
+            </div>
+            <span> {{device.name}} </span>
+            <span class="status-tag"> {{ device.isActive ? 'Detected' : 'None' }}</span>
+          </div>
+          <div class="viz-stage" style="padding: 0; height: 100px; display:flex; align-items:center; justify-content:center; font-size: 3.5rem; color: #38bdf8;" [style.opacity]="device.isActive ? 1 : 0.3" [class.glow-blue]="device.isActive">
+            <i class="fas fa-running"></i>
+          </div>
+        </div>
 
-    <!--Motion Sensor-->
-      <div class="sensor-card glass-panel" [class.warn]="motionAlert" [class.alarm-active]="motionAlert">
-        <div class="sc-head">
-          <div class="sc-icon">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"> <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" /> </svg>
-              </div>
-              <span> Motion </span>
-              <span class="status-tag"> {{ motionAlert ? 'Detected' : 'None' }}</span>
-                <button class="mute-btn"(click)="toggleMotionMute()" [title]="motionMuted ? 'Unmute' : 'Mute'">
-                  {{ motionMuted ? '🔇' : '🔊' }}
-</button>
+        <!-- Smoke -->
+        <div class="sensor-card glass-panel" [class.danger]="device.isActive" *ngIf="device.sensorType === 'Smoke' || device.name.toLowerCase().includes('smoke')">
+          <div class="sc-head">
+            <div class="sc-icon">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"> <path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z" /> </svg>
+            </div>
+            <span> {{device.name}} </span>
+            <span class="status-tag" [class.leak]="device.isActive"> {{ device.isActive ? 'ALARM!' : 'Normal' }}</span>
+          </div>
+          <div class="viz-stage" style="padding: 0; height: 100px; display:flex; align-items:center; justify-content:center; font-size: 3.5rem; color: #94a3b8;" [style.color]="device.isActive ? '#f43f5e' : '#94a3b8'" [class.pulse-red]="device.isActive">
+            <i class="fas fa-smog"></i>
+          </div>
+        </div>
+
+        <!-- Humidity -->
+        <div class="sensor-card glass-panel" *ngIf="device.sensorType === 'Humidity' || device.name.toLowerCase().includes('humid')">
+          <div class="sc-head">
+            <div class="sc-icon">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"> <path d="M12 2.69l5.74 5.88a6 6 0 0 1-5.74 9.17A6 6 0 0 1 6.26 8.57L12 2.69z" /> </svg>
+            </div>
+            <span> {{device.name}} </span>
+          </div>
+          <div class="sc-body" style="padding: 20px; text-align:center;">
+             <div style="font-size: 2.5rem; font-weight: 700; color: #38bdf8;">45%</div>
+             <div style="color: #94a3b8; font-size: 0.9rem; margin-top:5px;">Relative Humidity</div>
+          </div>
+        </div>
+
+        <!-- Light Sensor -->
+        <div class="sensor-card glass-panel" *ngIf="device.sensorType === 'Light' || device.name.toLowerCase().includes('lux')">
+          <div class="sc-head">
+            <div class="sc-icon">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"> <circle cx="12" cy="12" r="5" /> <line x1="12" y1="1" x2="12" y2="3" /> <line x1="12" y1="21" x2="12" y2="23" /> </svg>
+            </div>
+            <span> {{device.name}} </span>
+          </div>
+          <div class="sc-body" style="padding: 20px; text-align:center;">
+             <div style="font-size: 2.5rem; font-weight: 700; color: #fbbf24;">450 Lx</div>
+             <div style="color: #94a3b8; font-size: 0.9rem; margin-top:5px;">Ambient Light Level</div>
+          </div>
+        </div>
+      </ng-container>
+    </ng-container>
+
   </div>
-  <div class="viz-stage" style="padding: 0; height: 160px; position:relative;">
-    <video 
-                            #motionVideo
-    [src]="getMotionVideoSource()"
-    [muted]="motionMuted || !motionAlert"
-      (loadedmetadata)="motionVideo.volume = 1; motionVideo.muted = true"
-autoplay
-loop
-playsinline
-style="width: 100%; height: 100%; object-fit:cover; border-radius: 8px;">
-  </video>
   </div>
-  <button class="test-btn"(click)="toggleMotionAlert()"> Simulate Motion </button>
-    </div>
-    </div>
     </div>
     </div>
 
@@ -623,8 +616,8 @@ style="width: 100%; height: 100%; object-fit:cover; border-radius: 8px;">
       padding: 8px 16px; /* Reduced padding */
       border-radius: 8px;
       cursor: pointer;
-      transition: all 0.2s;
       font-weight: 500;
+      transition: all 0.2s;
     }
     .back-btn:hover {
       background: rgba(59, 130, 246, 0.2);
@@ -639,8 +632,149 @@ style="width: 100%; height: 100%; object-fit:cover; border-radius: 8px;">
       stroke-width: 2;
     }
     
+    .glow-blue {
+      animation: glow-blue-pulse 2s infinite;
+    }
+    @keyframes glow-blue-pulse {
+      0%, 100% { filter: drop-shadow(0 0 5px rgba(56, 189, 248, 0.3)); }
+      50% { filter: drop-shadow(0 0 20px rgba(56, 189, 248, 0.6)); }
+    }
+    
+    .pulse-red {
+      animation: pulse-red-anim 1s infinite;
+    }
+    @keyframes pulse-red-anim {
+      0%, 100% { transform: scale(1); filter: drop-shadow(0 0 5px rgba(244, 63, 94, 0.3)); }
+      50% { transform: scale(1.1); filter: drop-shadow(0 0 20px rgba(244, 63, 94, 0.8)); }
+    }
+    
     .detail-content {
       padding: 20px; /* Reduced padding */
+    }
+
+    /* ========== COMPACT DEVICE CARDS ========== */
+    .device-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin-top: 15px;
+    }
+
+    .device-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 12px;
+    }
+
+    .device-card.compact {
+      position: relative;
+      background: rgba(255, 255, 255, 0.08);
+      backdrop-filter: blur(20px) saturate(180%);
+      -webkit-backdrop-filter: blur(20px) saturate(180%);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 16px;
+      padding: 16px;
+      transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+      box-shadow: 
+        0 4px 16px rgba(0, 0, 0, 0.3),
+        inset 0 1px 0 rgba(255, 255, 255, 0.1);
+    }
+
+    .device-card.compact:hover {
+      background: rgba(255, 255, 255, 0.12);
+      border-color: rgba(255, 255, 255, 0.25);
+      transform: translateY(-2px);
+      box-shadow: 
+        0 8px 24px rgba(0, 0, 0, 0.4),
+        inset 0 1px 0 rgba(255, 255, 255, 0.15),
+        0 0 20px rgba(59, 130, 246, 0.15);
+    }
+
+    .device-header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 12px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .device-header i {
+      font-size: 1.5rem;
+      transition: all 0.3s;
+    }
+
+    .device-header span {
+      font-size: 0.95rem;
+      font-weight: 600;
+      color: #fff;
+      flex: 1;
+    }
+
+    .device-body {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      padding: 8px 0;
+    }
+
+    .device-value {
+      font-size: 2rem;
+      font-weight: 700;
+      color: #fbbf24;
+      text-shadow: 0 0 10px rgba(251, 191, 36, 0.3);
+    }
+
+    .device-status {
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: #94a3b8;
+      background: rgba(255, 255, 255, 0.05);
+      padding: 4px 12px;
+      border-radius: 12px;
+      transition: all 0.3s;
+    }
+
+    .device-icon-main {
+      font-size: 5rem;
+      margin: 20px 0;
+      transition: all 0.3s;
+      filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.5));
+      opacity: 1;
+      display: block;
+    }
+
+    .device-icon-large {
+      font-size: 2.5rem;
+      margin: 8px 0;
+    }
+
+    .device-btn {
+      width: 100%;
+      padding: 10px 16px;
+      background: rgba(59, 130, 246, 0.15);
+      border: 1px solid rgba(59, 130, 246, 0.3);
+      border-radius: 8px;
+      color: #60a5fa;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .device-btn:hover {
+      background: rgba(59, 130, 246, 0.25);
+      border-color: rgba(59, 130, 246, 0.5);
+      transform: translateY(-1px);
+    }
+
+    .device-btn.active {
+      background: rgba(59, 130, 246, 0.3);
+      border-color: #60a5fa;
+      box-shadow: 0 0 15px rgba(59, 130, 246, 0.3);
     }
 
     /* ========== SENSOR CARDS GLASSMORPHISM ========== */
@@ -2254,6 +2388,7 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
     private elementRef: ElementRef,
     private datePipe: DatePipe,
     private subAccountService: SubAccountService,
+    private deviceService: DeviceService,
     private cdr: ChangeDetectorRef
   ) { }
 
@@ -2476,12 +2611,71 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
     // Load initial sensor history immediately
     this.fetchSensorHistory('Temperature');
 
-    // Auto-refresh sensor history every 30 seconds for real-time updates
+    this.loadDevices();
+
+    // Auto-refresh sensor data every 2 seconds
     this.historyPollingInterval = setInterval(() => {
+      this.refreshLiveReadings();
+
+      // Also update graph if a sensor is selected (every 2s is fine for live graph)
       if (this.selectedHistorySensor) {
         this.fetchSensorHistory(this.selectedHistorySensor);
       }
-    }, 30000);
+    }, 2000);
+  }
+
+  // Poll for latest sensor data (optimized for frequent updates)
+  async refreshLiveReadings() {
+    try {
+      const response = await fetch('http://localhost:5083/api/Readings/latest');
+      if (!response.ok) return;
+
+      // API returns: { deviceName: '...', value: 123, ... } (camelCase from backend)
+      const readings: Array<{ deviceName: string, value: number }> = await response.json();
+
+      readings.forEach(r => {
+        const stats = this.deviceStats.get(r.deviceName);
+        if (stats) {
+          // Update current value
+          stats.current = r.value;
+          // Simple min/max update
+          if (r.value < stats.min) stats.min = r.value;
+          if (r.value > stats.max) stats.max = r.value;
+        } else {
+          // Initialize if missing
+          this.deviceStats.set(r.deviceName, {
+            min: r.value,
+            max: r.value,
+            avg: r.value,
+            current: r.value
+          });
+        }
+      });
+    } catch (e) {
+      // Create minimal noise if polling fails
+    }
+  }
+
+  loadDevices() {
+    this.deviceService.getMyDevices().subscribe((data: Device[]) => {
+      this.devices = data;
+
+      // Fetch stats for all sensors (Temp, Humidity, etc.)
+      const sensors = data.filter(d => d.type === 0 && (
+        d.sensorType === 'Heat' ||
+        d.sensorType === 'Humidity' ||
+        d.name.toLowerCase().includes('temp') ||
+        d.name.toLowerCase().includes('humidity')
+      ));
+
+      sensors.forEach(sensor => {
+        this.fetchDeviceStats(sensor.name);
+      });
+
+      if (this.selectedRoom) {
+        this.roomDevices = this.devices.filter(d => d.subAccountId === this.selectedRoom!.id);
+      }
+    });
   }
 
   // Settings Flags
@@ -2552,11 +2746,101 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
     }
   }
 
-  formatTemp(celsius: number): string {
+  // Helper to format temperature
+  formatTemp(celsius: number | undefined | null): string {
+    if (celsius === undefined || celsius === null || isNaN(celsius)) {
+      return 'N/A';
+    }
+
     if (this.tempUnit === 'F') {
       return Math.round((celsius * 9 / 5) + 32) + '°F';
     }
     return Math.round(celsius) + '°C';
+  }
+
+  // Sensor stats per device (Temp, Humidity, etc.)
+  deviceStats: Map<string, { min: number, avg: number, max: number, current: number }> = new Map();
+
+  // Fetch sensor readings for a device (Temp or Humidity)
+  async fetchDeviceStats(deviceName: string): Promise<void> {
+    try {
+      const response = await fetch(`http://localhost:5083/api/Readings/device/${encodeURIComponent(deviceName)}?hours=24`);
+      if (!response.ok) return;
+
+      // Use any type handling or loose interface since API might return camelCase or PascalCase
+      // .NET Core default is camelCase
+      const readings: Array<{ value: number, timestamp: string }> = await response.json();
+      if (readings.length === 0) return;
+
+      // Map using lowercase 'value'
+      const values = readings.map(r => r.value);
+      const min = Math.min(...values);
+      const max = Math.max(...values);
+      const avg = values.reduce((sum, v) => sum + v, 0) / values.length;
+      const current = readings[readings.length - 1].value; // Latest reading
+
+      this.deviceStats.set(deviceName, { min, avg, max, current });
+    } catch (error) {
+      console.error(`Failed to fetch stats for ${deviceName}:`, error);
+    }
+  }
+
+  // Get stats for a device (with fallback to defaults)
+  getDeviceStats(deviceName: string): { min: number, avg: number, max: number, current: number } | undefined {
+    return this.deviceStats.get(deviceName);
+  }
+
+  // Get temperature stats for a device (wrapper)
+  getTempStats(deviceName: string): { min: number, avg: number, max: number, current: number } {
+    return this.getDeviceStats(deviceName) || { min: 18, avg: 21, max: 24, current: 21 };
+  }
+
+  // Get real room data from devices
+  getRoomTemperature(roomName: string): string {
+    const room = this.rooms.find(r => r.name === roomName);
+    if (!room) return 'N/A';
+
+    const roomDevices = this.devices.filter(d => d.subAccountId === room.id && d.type === 0);
+    const tempSensor = roomDevices.find(d => d.sensorType === 'Heat' || d.name.toLowerCase().includes('temp'));
+
+    if (!tempSensor) return 'N/A';
+
+    const stats = this.getTempStats(tempSensor.name);
+    return this.formatTemp(stats.current);
+  }
+
+  getRoomHumidity(roomName: string): string {
+    const room = this.rooms.find(r => r.name === roomName);
+    if (!room) return 'N/A';
+
+    const roomDevices = this.devices.filter(d => d.subAccountId === room.id && d.type === 0);
+    const humiditySensor = roomDevices.find(d => d.sensorType === 'Humidity' || d.name.toLowerCase().includes('humidity'));
+
+    if (!humiditySensor) return 'N/A';
+
+    const stats = this.getDeviceStats(humiditySensor.name);
+    return stats ? Math.round(stats.current) + '%' : 'N/A';
+  }
+
+  hasAnyLightsOn(roomName: string): boolean {
+    const room = this.rooms.find(r => r.name === roomName);
+    if (!room) return false;
+
+    const roomDevices = this.devices.filter(d => d.subAccountId === room.id && d.type === 1);
+    const lights = roomDevices.filter(d => d.name.toLowerCase().includes('light'));
+    return lights.some(light => light.isActive);
+  }
+
+  hasAnyDoorsLocked(roomName: string): boolean {
+    const room = this.rooms.find(r => r.name === roomName);
+    if (!room) return false;
+
+    const roomDevices = this.devices.filter(d => d.subAccountId === room.id && d.type === 1);
+    const doors = roomDevices.filter(d => d.name.toLowerCase().includes('door'));
+    // If no doors, return false (unlocked)
+    if (doors.length === 0) return false;
+    // Return true if ALL doors are locked (not active = locked)
+    return doors.every(door => !door.isActive);
   }
 
   // Helper to format sensor values (converts temperature if needed)
@@ -2625,11 +2909,7 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
     temp: 18, humidity: 40, motion: false, smoke: false, leak: false, lights: true, curtainOpen: false, doorLocked: true
   },
   {
-    id: '3', name: 'Living Room', subtitle: 'Guest & Event', imageUrl: 'https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&fit=crop&w=600&q=80',
-    temp: 24, humidity: 45, motion: false, smoke: false, leak: false, lights: true, curtainOpen: true, doorLocked: false
-  },
-  {
-    id: '2', name: 'Sitting Room', subtitle: 'Daily Life', imageUrl: 'https://images.unsplash.com/photo-1616047006789-b7af5afb8c20?auto=format&fit=crop&w=600&q=80',
+    id: '2', name: 'Corridor', subtitle: 'Daily Life', imageUrl: 'https://images.unsplash.com/photo-1616047006789-b7af5afb8c20?auto=format&fit=crop&w=600&q=80',
     temp: 23, humidity: 42, motion: false, smoke: false, leak: false, lights: true, curtainOpen: true, doorLocked: false
   },
   {
@@ -2637,7 +2917,7 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
     temp: 25, humidity: 60, motion: false, smoke: false, leak: false, lights: true, curtainOpen: true, doorLocked: false
   },
   {
-    id: '4', name: 'Bedroom', subtitle: 'Rest', imageUrl: 'https://images.unsplash.com/photo-1566665797739-1674de7a421a?auto=format&fit=crop&w=600&q=80',
+    id: '4', name: 'Parent Bedroom', subtitle: 'Rest', imageUrl: 'https://images.unsplash.com/photo-1566665797739-1674de7a421a?auto=format&fit=crop&w=600&q=80',
     temp: 21, humidity: 35, motion: false, smoke: false, leak: false, lights: false, curtainOpen: false, doorLocked: true
   },
   {
@@ -2649,13 +2929,14 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
     temp: 24, humidity: 80, motion: false, smoke: false, leak: false, lights: false, curtainOpen: false, doorLocked: false
   },
   {
-    id: '8', name: 'Hallway', subtitle: 'Passage', imageUrl: 'https://images.unsplash.com/photo-1517817748493-49ec54a32465?auto=format&fit=crop&w=600&q=80',
+    id: '8', name: 'Hall', subtitle: 'Passage', imageUrl: 'https://images.unsplash.com/photo-1517817748493-49ec54a32465?auto=format&fit=crop&w=600&q=80',
     temp: 20, humidity: 30, motion: false, smoke: false, leak: false, lights: true, curtainOpen: true, doorLocked: true
   }
   ];
 
   selectedRoom: RoomVM | null = null;
-  devices: DeviceDto[] = [];
+  devices: Device[] = [];
+  roomDevices: Device[] = [];
 
   // Charts
   @ViewChild('energyChartCanvas') energyChartCanvas?: ElementRef<HTMLCanvasElement>;
@@ -2725,6 +3006,20 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
 
   selectRoom(r: RoomVM) {
     this.selectedRoom = r;
+    this.roomDevices = this.devices.filter(d => d.subAccountId === r.id);
+
+    // Fetch stats for any sensors in this room
+    this.roomDevices.forEach(device => {
+      if (device.type === 0 && (
+        device.sensorType === 'Heat' ||
+        device.sensorType === 'Humidity' ||
+        device.name.toLowerCase().includes('temp') ||
+        device.name.toLowerCase().includes('humidity')
+      )) {
+        this.fetchDeviceStats(device.name);
+      }
+    });
+
     // Sync global vars to this room's state
     this.lightPercent = r.lights ? 80 : 0;
     this.curtainOpen = r.curtainOpen;
@@ -2733,13 +3028,63 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
     this.waterLeak = r.leak;
     this.smokeAlert = r.smoke;
     this.motionAlert = r.motion;
-    // Re-init chart?
   }
 
   clearSelection() {
     this.selectedRoom = null;
     this.generateNotifications(); // Update list on exit
     setTimeout(() => this.initEnergyChart(), 50);
+  }
+
+  // Helper methods for organized device layout
+  getLights(): Device[] {
+    return this.roomDevices
+      .filter(d => d.type === 1 && d.name.toLowerCase().includes('light'))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }
+
+  getDoors(): Device[] {
+    return this.roomDevices.filter(d => d.type === 1 && d.name.toLowerCase().includes('door'));
+  }
+
+  getWindowCurtainGroups(): Array<{ windowLeft?: Device, windowRight?: Device, curtain?: Device }> {
+    const groups: Array<{ windowLeft?: Device, windowRight?: Device, curtain?: Device }> = [];
+
+    // Extract window numbers
+    const windows = this.roomDevices.filter(d => d.type === 1 && d.name.toLowerCase().includes('window'));
+    const curtains = this.roomDevices.filter(d => d.type === 1 && d.name.toLowerCase().includes('curtain'));
+
+    // Group by window number (Window 1, Window 2, etc.)
+    const windowNumbers = new Set<number>();
+    windows.forEach(w => {
+      const match = w.name.match(/window\s*(\d+)/i);
+      if (match) windowNumbers.add(parseInt(match[1]));
+    });
+
+    // Create groups
+    Array.from(windowNumbers).sort().forEach(num => {
+      const group: { windowLeft?: Device, windowRight?: Device, curtain?: Device } = {};
+
+      group.windowLeft = windows.find(w =>
+        w.name.toLowerCase().includes(`window ${num}`) && w.name.toLowerCase().includes('left')
+      ) || windows.find(w =>
+        w.name.toLowerCase().includes(`window${num}`) && w.name.toLowerCase().includes('left')
+      );
+
+      group.windowRight = windows.find(w =>
+        w.name.toLowerCase().includes(`window ${num}`) && w.name.toLowerCase().includes('right')
+      ) || windows.find(w =>
+        w.name.toLowerCase().includes(`window${num}`) && w.name.toLowerCase().includes('right')
+      );
+
+      group.curtain = curtains.find(c =>
+        c.name.toLowerCase().includes(`curtain ${num}`) || c.name.toLowerCase().includes(`curtain${num}`)
+      );
+
+      groups.push(group);
+    });
+
+    return groups;
   }
 
   // ... reloadAll ...
@@ -2884,6 +3229,43 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
   // --- RESTORED HELPERS ---
   toggleLight() { this.lightPercent = this.lightPercent > 0 ? 0 : 100; this.lightPercentProxy = this.lightPercent; }
   toggleCurtainWithBackend() { this.curtainOpen = !this.curtainOpen; this.curtainTargetPos = this.curtainOpen ? 100 : 0; }
+
+  toggleDevice(device: Device) {
+    const isWindow = device.name.toLowerCase().startsWith('window');
+    const newStatus = !device.isActive;
+
+    if (isWindow && newStatus) {
+      // Mutual exclusion: if opening Left, close Right; if opening Right, close Left
+      const name = device.name;
+      let partnerName = '';
+      if (name.includes(' - Left')) partnerName = name.replace(' - Left', ' - Right');
+      else if (name.includes(' - Right')) partnerName = name.replace(' - Right', ' - Left');
+
+      if (partnerName) {
+        const partner = this.roomDevices.find(d => d.name === partnerName);
+        if (partner && partner.isActive) {
+          partner.isActive = false; // Optimistic update
+          this.deviceService.controlDevice(partner.id, 'toggle').subscribe({
+            next: () => console.log(`Auto-closed partner window: ${partnerName}`),
+            error: (err) => console.error(`Failed to auto-close partner window: ${partnerName}`, err)
+          });
+        }
+      }
+    }
+
+    device.isActive = newStatus; // Optimistic update
+
+    this.deviceService.controlDevice(device.id, 'toggle').subscribe({
+      next: () => {
+        this.toast(`${device.name} updated`, 'success');
+        this.loadDevices(); // Refresh state
+      },
+      error: () => {
+        device.isActive = !newStatus; // Revert
+        this.toast(`Failed to update ${device.name}`, 'error');
+      }
+    });
+  }
 
   toggleWaterMute() { this.waterMuted = !this.waterMuted; }
   toggleSmokeMute() { this.smokeMuted = !this.smokeMuted; }
@@ -3194,8 +3576,9 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
 
   startLightDrag(e: any) { this.draggingLight = true; }
   startLightSensorDrag(e: any) { this.draggingLightSensor = true; }
-  startBrightnessDrag(e: any) {
+  startBrightnessDrag(e: any, device: Device) {
     this.draggingBrightness = true;
+    this.activeDraggingDevice = device;
     e.preventDefault(); // Prevent text selection/scroll
     const target = e.currentTarget as HTMLElement;
     const rect = target.getBoundingClientRect();
@@ -3238,22 +3621,30 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
       if (angleDeg < 0) angleDeg += 360;
 
       // Map 0-360 to 0-100
-      this.lightBrightness = Math.round((angleDeg / 360) * 100);
+      const newBrightness = Math.round((angleDeg / 360) * 100);
+
+      // If we have an active device, we could set its specific brightness here
+      // But for now we use global lightBrightness for visual sync
+      this.lightBrightness = newBrightness;
 
       this.saveBrightnessToBackend(); // Save to backend with debounce
     }
   }
 
+  activeDraggingDevice: Device | null = null;
+
   // Calculate thumb position for circular slider
-  getBrightnessThumbX(): number {
-    // Radius 45 (matches SVG r=45), Center 50
-    // Angle: -90 (top) start, clockwise
-    const angleRad = (this.lightBrightness / 100) * 2 * Math.PI - (Math.PI / 2);
+  getBrightnessThumbX(device?: Device): number {
+    // We use global lightBrightness for UI consistency across all light cards for now
+    // or we could use device.brightness if added
+    const brightness = device && device.isActive ? 75 : (device ? 0 : this.lightBrightness);
+    const angleRad = (brightness / 100) * 2 * Math.PI - (Math.PI / 2);
     return 50 + 45 * Math.cos(angleRad);
   }
 
-  getBrightnessThumbY(): number {
-    const angleRad = (this.lightBrightness / 100) * 2 * Math.PI - (Math.PI / 2);
+  getBrightnessThumbY(device?: Device): number {
+    const brightness = device && device.isActive ? 75 : (device ? 0 : this.lightBrightness);
+    const angleRad = (brightness / 100) * 2 * Math.PI - (Math.PI / 2);
     return 50 + 45 * Math.sin(angleRad);
   }
 

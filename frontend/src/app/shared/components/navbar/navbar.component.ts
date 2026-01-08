@@ -20,7 +20,6 @@ import { DashboardApiService, NotificationDto } from '../../../services/dashboar
            <a class="nav-link" [routerLink]="['/' + userRole + '/scenes']" routerLinkActive="active">Scenes</a>
            <a class="nav-link" *ngIf="canViewRules" [routerLink]="['/' + userRole + '/rules']" routerLinkActive="active">Rules</a>
             <a class="nav-link" *ngIf="canViewDevices" [routerLink]="['/' + userRole + '/devices']" routerLinkActive="active">Devices</a>
-            <a class="nav-link" *ngIf="canViewSubAccounts" [routerLink]="['/' + userRole + '/sub-accounts']" routerLinkActive="active">Sub-Accounts</a>
             <a class="nav-link" *ngIf="canViewSecurity" [routerLink]="['/' + userRole + '/security']" routerLinkActive="active">Security</a>
           </div>
       </div>

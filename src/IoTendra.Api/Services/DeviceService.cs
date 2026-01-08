@@ -15,10 +15,10 @@ namespace IoTendra.Api.Services
             _tenantService = tenantService;
         }
 
-        public async Task<Device> RegisterNewDeviceAsync(string name, string serialNumber, DeviceType type, string? mqttTopic = null)
+        public async Task<Device> RegisterNewDeviceAsync(string name, string serialNumber, DeviceType type, string? mqttTopic = null, string? sensorType = null)
         {
             var topic = mqttTopic ?? $"iotendra/devices/{serialNumber}";
-            var device = new Device(name, serialNumber, topic, type);
+            var device = new Device(name, serialNumber, topic, type, sensorType: sensorType);
             
             _context.Devices.Add(device);
             await _context.SaveChangesAsync(CancellationToken.None);
@@ -121,7 +121,7 @@ namespace IoTendra.Api.Services
             // Update related automation rules to preserve logic
             var relatedRules = await _context.AutomationRules
                 .Where(r => r.TriggerDevice == oldName || r.ActionDevice == oldName 
-                    || r.ActionParameters.Contains(oldName))
+                    || r.ActionParameters! != null && r.ActionParameters.Contains(oldName))
                 .ToListAsync();
 
             foreach (var rule in relatedRules)
@@ -129,6 +129,19 @@ namespace IoTendra.Api.Services
                 rule.UpdateDeviceReference(oldName, newName);
             }
 
+            await _context.SaveChangesAsync(CancellationToken.None);
+            return true;
+        }
+
+        public async Task<bool> UpdateSensorTypeAsync(Guid deviceId, string? sensorType)
+        {
+            var tenantId = _tenantService.TenantId;
+            if (tenantId == null) return false;
+
+            var device = await _context.Devices.FirstOrDefaultAsync(d => d.Id == deviceId && d.TenantId == tenantId.Value);
+            if (device == null) return false;
+
+            device.UpdateSensorType(sensorType);
             await _context.SaveChangesAsync(CancellationToken.None);
             return true;
         }
