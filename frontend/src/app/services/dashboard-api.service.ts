@@ -201,9 +201,9 @@ export class DashboardApiService {
 
   getRoomStatuses(): Observable<RoomStatusDto[]> {
     const rooms: RoomStatusDto[] = [
-      { id: '1', name: 'Living Room', temp: 24, color: '#f43f5e', img: 'https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?w=400&q=80' },
-      { id: '2', name: 'Kitchen', temp: 26, color: '#64748b', img: 'https://images.unsplash.com/photo-1556911220-e15b29be8c8f?w=400&q=80' },
-      { id: '3', name: 'Bedroom', temp: 22, color: '#a855f7', img: 'https://images.unsplash.com/photo-1617325247661-675ab4b64ae2?w=400&q=80' }
+      { id: '5', name: 'Kids Room', temp: 24, color: '#f43f5e', img: 'https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?w=400&q=80' },
+      { id: '6', name: 'Kitchen', temp: 26, color: '#64748b', img: 'https://images.unsplash.com/photo-1556911220-e15b29be8c8f?w=400&q=80' },
+      { id: '4', name: 'Parent Bedroom', temp: 22, color: '#a855f7', img: 'https://images.unsplash.com/photo-1617325247661-675ab4b64ae2?w=400&q=80' }
     ];
     return of(rooms).pipe(delay(300));
   }

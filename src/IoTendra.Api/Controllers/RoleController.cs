@@ -309,14 +309,13 @@ namespace IoTendra.Api.Controllers
             // Standard rooms availability
             var standardRooms = new[]
             {
-                new { Name = "Garage", Icon = "🚗" },
-                new { Name = "Sitting Room", Icon = "🛋️" },
-                new { Name = "Living Room", Icon = "🛋️" },
-                new { Name = "Bedroom", Icon = "🛏️" },
-                new { Name = "Kids Room", Icon = "🧒" },
                 new { Name = "Kitchen", Icon = "🍳" },
                 new { Name = "Bathroom", Icon = "🚿" },
-                new { Name = "Hallway", Icon = "🚪" }
+                new { Name = "Garage", Icon = "🚗" },
+                new { Name = "Kids Room", Icon = "🧒" },
+                new { Name = "Parent Bedroom", Icon = "🛏️" },
+                new { Name = "Hall", Icon = "🛋️" },
+                new { Name = "Corridor", Icon = "🛋️" }
             };
 
             // Get real device counts from DB

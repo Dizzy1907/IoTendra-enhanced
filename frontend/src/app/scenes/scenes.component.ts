@@ -372,16 +372,10 @@ export class ScenesComponent implements OnInit {
          id: '1', name: 'Garage', subtitle: 'Vehicle & Door Control', imageUrl: 'https://images.unsplash.com/photo-1486006920555-c77dcf18193c?auto=format&fit=crop&w=400&q=80'
       },
       {
-         id: '3', name: 'Living Room', subtitle: 'Guest & Event', imageUrl: 'https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&fit=crop&w=400&q=80'
-      },
-      {
-         id: '2', name: 'Sitting Room', subtitle: 'Daily Life', imageUrl: 'https://images.unsplash.com/photo-1535049752-3baf525dd015?w=500&auto=format&fit=crop&q=60&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxzZWFyY2h8ODZ8fG90dXJtYSUyMG9kYXMlQzQlQjF8ZW58MHx8MHx8fDA%3D'
-      },
-      {
          id: '6', name: 'Kitchen', subtitle: 'Dining & Security', imageUrl: 'https://images.unsplash.com/photo-1556911220-e15b29be8c8f?auto=format&fit=crop&w=400&q=80'
       },
       {
-         id: '4', name: 'Bedroom', subtitle: 'Rest', imageUrl: 'https://images.unsplash.com/photo-1617325247661-675ab4b64ae2?auto=format&fit=crop&w=400&q=80'
+         id: '4', name: 'Parent Bedroom', subtitle: 'Rest', imageUrl: 'https://images.unsplash.com/photo-1617325247661-675ab4b64ae2?auto=format&fit=crop&w=400&q=80'
       },
       {
          id: '5', name: 'Kids Room', subtitle: 'Play & Sleep', imageUrl: 'https://images.unsplash.com/photo-1758790015866-eca4eead1900?w=400&auto=format&fit=crop&q=60&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxzZWFyY2h8MTZ8fCVDMyVBN29jdWslMjBvZGFzJUM0JUIxfGVufDB8fDB8fHww'
@@ -390,7 +384,10 @@ export class ScenesComponent implements OnInit {
          id: '7', name: 'Bathroom', subtitle: 'Hygiene', imageUrl: 'https://images.unsplash.com/photo-1584622650111-993a426fbf0a?auto=format&fit=crop&w=400&q=80'
       },
       {
-         id: '8', name: 'Hallway', subtitle: 'Passage', imageUrl: 'https://images.unsplash.com/photo-1599281874238-0c30e1034fb2?w=400&auto=format&fit=crop&q=60&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxzZWFyY2h8MTB8fGtvcmlkb3J8ZW58MHx8MHx8fDA%3D'
+         id: '8', name: 'Hall', subtitle: 'Passage', imageUrl: 'https://images.unsplash.com/photo-1599281874238-0c30e1034fb2?w=400&auto=format&fit=crop&q=60&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxzZWFyY2h8MTB8fGtvcmlkb3J8ZW58MHx8MHx8fDA%3D'
+      },
+      {
+         id: '2', name: 'Corridor', subtitle: 'Daily Life', imageUrl: 'https://images.unsplash.com/photo-1616047006789-b7af5afb8c20?auto=format&fit=crop&w=600&q=80'
       }
    ];
    notifications: NotificationDto[] = [];

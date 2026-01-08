@@ -58,7 +58,7 @@ namespace IoTendra.Api.Controllers.Manager
             // Mock data - replace with real implementation
             return Ok(new[]
             {
-                new { Id = Guid.NewGuid(), Name = "John Doe", Role = "Operator", Room = "Living Room" },
+                new { Id = Guid.NewGuid(), Name = "John Doe", Role = "Operator", Room = "Garage" },
                 new { Id = Guid.NewGuid(), Name = "Jane Smith", Role = "Viewer", Room = "Kitchen" },
                 new { Id = Guid.NewGuid(), Name = "Little Tom", Role = "Child", Room = "Kids Room" }
             });

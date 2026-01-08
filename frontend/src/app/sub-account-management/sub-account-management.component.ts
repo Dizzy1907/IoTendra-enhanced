@@ -90,7 +90,7 @@ import { SubAccountService, SubAccount, CreateSubAccountRequest } from '../servi
           <div class="form-content">
             <div class="form-group">
               <label>Room Name</label>
-              <input type="text" [(ngModel)]="newSubAccount.name" placeholder="e.g. Living Room, Kitchen, Garage" />
+              <input type="text" [(ngModel)]="newSubAccount.name" placeholder="e.g. Kitchen, Garage, Parent Bedroom" />
             </div>
 
             <div class="form-group">

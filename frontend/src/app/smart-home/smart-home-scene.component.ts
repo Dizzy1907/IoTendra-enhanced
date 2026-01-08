@@ -364,16 +364,16 @@ export class SmartHomeSceneComponent
 
   rooms: Room[] = [
     {
-      name: 'LIVING ROOM',
+      name: 'KITCHEN',
       bounds: { minX: -5, maxX: 3, minZ: -3, maxZ: 3 }, center: { x: -1, z: 0 },
     },
     {
-      name: 'KITCHEN',
+      name: 'DINING AREA',
       bounds: { minX: 3, maxX: 8, minZ: -3, maxZ: 3 },
       center: { x: 5, z: 0 },
     },
     {
-      name: 'BEDROOM',
+      name: 'PARENT BEDROOM',
       bounds: { minX: -6, maxX: 4, minZ: 4, maxZ: 12 },
       center: { x: -1, z: 8 },
     },

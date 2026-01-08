@@ -48,14 +48,14 @@ var rule = new AutomationRule(
     name: "Auto Lights",
     triggerDevice: "LightSensor",
     condition: "Value < 250",
-    actionDevice: "BedroomLight",
+    actionDevice: "ParentBedroomLight",
     action: "set_brightness"
 );
 rule.Update(
     name: "Auto Lights",
     triggerDevice: "LightSensor",
     condition: "Value < 250",
-    actionDevice: "BedroomLight",
+    actionDevice: "ParentBedroomLight",
     action: "set_brightness",
     actionParameters: "{\"brightness\": 80, \"color\": \"warm\"}",
     cooldownSeconds: 60
@@ -70,7 +70,7 @@ var rule = new AutomationRule(
     name: "Morning Routine",
     triggerDevice: "Schedule",
     condition: "Daily",
-    actionDevice: "BedroomLight",
+    actionDevice: "ParentBedroomLight",
     action: "turn_on"
 );
 rule.SetTimeBasedTrigger("0 7 * * *"); // 7 AM every day
@@ -78,7 +78,7 @@ rule.Update(
     name: "Morning Routine",
     triggerDevice: "Schedule",
     condition: "Daily",
-    actionDevice: "BedroomLight",
+    actionDevice: "ParentBedroomLight",
     action: "set_brightness",
     actionParameters: "{\"brightness\": 100}"
 );
@@ -90,7 +90,7 @@ var rule = new AutomationRule(
     name: "Evening Routine",
     triggerDevice: "Schedule",
     condition: "Weekdays",
-    actionDevice: "LivingRoomLight",
+    actionDevice: "KitchenLight",
     action: "turn_on"
 );
 rule.SetTimeBasedTrigger("0 18 * * 1-5"); // 6 PM Monday-Friday
@@ -116,7 +116,7 @@ var rule = new AutomationRule(
     name: "Movie Mode Lights",
     triggerDevice: "MovieMode",
     condition: "Scene Activated",
-    actionDevice: "LivingRoomLight",
+    actionDevice: "KitchenLight",
     action: "set_brightness"
 );
 rule.SetSceneTrigger("MovieMode");
@@ -124,7 +124,7 @@ rule.Update(
     name: "Movie Mode Lights",
     triggerDevice: "MovieMode",
     condition: "Scene Activated",
-    actionDevice: "LivingRoomLight",
+    actionDevice: "KitchenLight",
     action: "set_brightness",
     actionParameters: "{\"brightness\": 10, \"color\": \"red\"}"
 );
@@ -198,14 +198,14 @@ var rule = new AutomationRule(
     name: "Motion Lights",
     triggerDevice: "MotionSensor",
     condition: "Value > 0",
-    actionDevice: "HallwayLight",
+    actionDevice: "HallLight",
     action: "turn_on"
 );
 rule.Update(
     name: "Motion Lights",
     triggerDevice: "MotionSensor",
     condition: "Value > 0",
-    actionDevice: "HallwayLight",
+    actionDevice: "HallLight",
     action: "turn_on",
     cooldownSeconds: 1800 // 30 minutes
 );

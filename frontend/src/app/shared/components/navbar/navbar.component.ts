@@ -349,7 +349,6 @@ export class NavbarComponent implements OnInit {
     { label: 'Scenes', route: '/scenes', icon: 'layers' },
     { label: 'Rules', route: '/rules', icon: 'zap' },
     { label: 'Devices', route: '/devices', icon: 'cpu' },
-    { label: 'Sub-Accounts', route: '/sub-accounts', icon: 'users' },
     { label: 'Security', route: '/security', icon: 'shield', adminOnly: true }
   ];
 

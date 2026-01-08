@@ -2982,10 +2982,10 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
   historyChart?: Chart;
 
   alarmHistory = [{ time: '10:42 AM', room: 'Kitchen', type: 'Crit', alert: 'Smoke', status: 'Resolved' },
-  { time: '09:15 AM', room: 'Living Room', type: 'Warn', alert: 'Motion', status: 'Ack' },
+  { time: '09:15 AM', room: 'Kids Room', type: 'Warn', alert: 'Motion', status: 'Ack' },
   { time: 'Yesterday', room: 'Garage', type: 'Warn', alert: 'Door Unlocked', status: 'Fixed' },
   { time: 'Yesterday', room: 'Bathroom', type: 'Crit', alert: 'Water Leak', status: 'Resolved' },
-  { time: 'Mon', room: 'Bedroom', type: 'Info', alert: 'Temp> 26', status: 'Auto' },
+  { time: 'Mon', room: 'Parent Bedroom', type: 'Info', alert: 'Temp > 26', status: 'Auto' },
   ];
 
   // ... existing fields ...
