@@ -1003,12 +1003,35 @@ style="width: 100%; height: 100%; object-fit:cover; border-radius: 8px;">
 
     /* ========== NEW FULL-WIDTH DASHBOARD LAYOUT ========== */
     .main-dashboard {
-  display:flex;
-  flex-direction:column;
-  gap: 16px;
-  max-height: calc(100vh - 80px);
-  overflow: hidden;
-}
+      display:flex;
+      flex-direction:column;
+      gap: 16px;
+      max-height: calc(100vh - 80px);
+      overflow: hidden;
+      max-height: 90vh;
+      overflow-y: auto;
+      padding-bottom: 100px;
+    }
+    
+    /* Custom Scrollbar */
+    .main-dashboard::-webkit-scrollbar {
+      width: 8px;
+    }
+    
+    .main-dashboard::-webkit-scrollbar-track {
+      background: rgba(255, 255, 255, 0.05);
+      border-radius: 10px;
+    }
+    
+    .main-dashboard::-webkit-scrollbar-thumb {
+      background: var(--pri);
+      border-radius: 10px;
+      transition: background 0.3s ease;
+    }
+    
+    .main-dashboard::-webkit-scrollbar-thumb:hover {
+      background: rgba(59, 130, 246, 0.8);
+    }
 
     /* TOP WIDGETS ROW */
     .top-widgets-row {
