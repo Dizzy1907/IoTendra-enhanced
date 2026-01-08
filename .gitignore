@@ -91,7 +91,9 @@ EfCliTemp/
 .history/
 
 # 3D Models (large files)
-# *.glb <-- Keeping 3D models if they are small enough, but usually ignored. User didn't ask explicitly but might need them. Leaving ignored for now unless needed.
+frontend/src/assets/models/zort.glb
+frontend/src/assets/models/zort_compressed.glb
+frontend/src/assets/models/zort_compressed.bin
 *.gltf
 
 # Package files

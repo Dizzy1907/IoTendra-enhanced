@@ -1,12 +1,11 @@
 import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { SmartHomeSceneComponent } from './smart-home-scene.component';
-import { PhotoPlanViewComponent } from './photo-plan-view.component';
 import { ModernApartmentViewerComponent } from './modern-apartment-viewer.component';
 import { ThemeService } from '../services/theme.service';
 import { AuthService } from '../services/auth.service';
 import { DeviceService } from '../services/device.service';
-type ViewMode = '3d-house' | 'birds-eye' | 'modern-apartment';
+type ViewMode = '3d-house' | 'modern-apartment';
 
 @Component({
    selector: 'app-smart-home-tour',
@@ -14,8 +13,6 @@ type ViewMode = '3d-house' | 'birds-eye' | 'modern-apartment';
    imports: [
       CommonModule,
       SmartHomeSceneComponent,
-      PhotoPlanViewComponent,
-      ModernApartmentViewerComponent,
       ModernApartmentViewerComponent
    ],
    template: `
@@ -26,18 +23,15 @@ type ViewMode = '3d-house' | 'birds-eye' | 'modern-apartment';
       <div class="tour-container">
           
           <header class="tour-header">
-             <h1>AKILLI EV TURU</h1>
+             <h1>SMART HOME TOUR</h1>
              
              <!-- TABS -->
              <div class="view-tabs">
                 <button class="tab-btn" [class.active]="currentView === '3d-house'" (click)="switchView('3d-house')">
-                   <span class="t-icon">🏠</span> 3D Ev
-                </button>
-                <button class="tab-btn" [class.active]="currentView === 'birds-eye'" (click)="switchView('birds-eye')">
-                   <span class="t-icon">🗺️</span> Kuş Bakışı
+                   <span class="t-icon">🏠</span> 3D House
                 </button>
                 <button class="tab-btn" [class.active]="currentView === 'modern-apartment'" (click)="switchView('modern-apartment')">
-                   <span class="t-icon">🏡</span> Modern Daire
+                   <span class="t-icon">🏡</span> Modern Apartment
                 </button>
              </div>
           </header>
@@ -47,7 +41,7 @@ type ViewMode = '3d-house' | 'birds-eye' | 'modern-apartment';
               
               <div class="loader-overlay" *ngIf="isLoading">
                  <div class="spinner"></div>
-                 <div class="l-txt">Yükleniyor...</div>
+                 <div class="l-txt">Loading...</div>
               </div>
 
               <div class="scene-host" [class.hidden]="isLoading">
@@ -61,14 +55,10 @@ type ViewMode = '3d-house' | 'birds-eye' | 'modern-apartment';
                       class="scene-comp">
                     </app-smart-home-scene>
 
-                    <app-photo-plan-view
-                      *ngSwitchCase="'birds-eye'"
-                      class="scene-comp">
-                    </app-photo-plan-view>
-
                     <app-modern-apartment-viewer
                       *ngSwitchCase="'modern-apartment'"
                       class="scene-comp"
+                      [modelUrl]="modernApartmentModelUrl"
                       [devices]="(devices$ | async) || []"
                       (deviceToggled)="onDeviceToggled($event)">
                     </app-modern-apartment-viewer>
@@ -164,8 +154,8 @@ export class SmartHomeTourComponent implements OnInit {
    currentView: ViewMode = '3d-house';
    isLoading = false;
 
-   houseModelUrl = '';
-   modernApartmentModelUrl = '';
+   houseModelUrl = 'assets/models/zort.glb';
+   modernApartmentModelUrl = 'assets/models/zort.glb';
 
    devices$ = this.deviceService.getMyDevices();
 

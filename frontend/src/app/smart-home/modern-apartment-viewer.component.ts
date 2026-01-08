@@ -28,6 +28,7 @@ import { CommonModule } from '@angular/common';
 export class ModernApartmentViewerComponent implements AfterViewInit, OnDestroy, OnChanges {
     @ViewChild('rendererContainer') rendererContainer!: ElementRef;
     @Input() devices: any[] = [];
+    @Input() modelUrl: string = ''; // Add model URL input
     @Output() objectsLoaded = new EventEmitter<Array<{ name: string, type: string }>>();
     @Output() meshSelected = new EventEmitter<string>();
     @Output() deviceToggled = new EventEmitter<{ name: string, state: boolean }>();
@@ -57,6 +58,10 @@ export class ModernApartmentViewerComponent implements AfterViewInit, OnDestroy,
     ngOnChanges(changes: SimpleChanges): void {
         if (changes['devices'] && this.scene) { // Only sync if scene loaded
             this.syncWithDevices();
+        }
+        if (changes['modelUrl'] && this.scene && changes['modelUrl'].currentValue) {
+            // Reload model if URL changes
+            this.loadModel();
         }
     }
 
@@ -169,25 +174,138 @@ export class ModernApartmentViewerComponent implements AfterViewInit, OnDestroy,
     }
 
     private loadModel() {
-        console.log('Creating fallback 3D apartment scene');
-        this.createFallbackApartment();
+        if (!this.modelUrl || !this.modelUrl.trim()) {
+            console.log('Creating fallback 3D apartment scene');
+            this.createFallbackApartment();
+            return;
+        }
+
+        // Load actual model
+        console.log(`🏢 Starting to load apartment model: ${this.modelUrl}`);
+        const loader = new GLTFLoader();
+
+        loader.load(
+            this.modelUrl,
+            (gltf) => {
+                console.log('✅ Apartment model loaded successfully!');
+                const model = gltf.scene;
+
+                // Process model (same logic as the old IoTendra implementation)
+                model.traverse((child: any) => {
+                    if (child.isLight) {
+                        this.lights.push(child);
+                        child.userData['isLight'] = true;
+                    }
+
+                    if (child.isObject3D && !child.isMesh && child.name.toLowerCase().endsWith('_light')) {
+                        let hasLightChild = false;
+                        child.traverse((c: any) => { if (c.isLight) hasLightChild = true; });
+
+                        if (hasLightChild) {
+                            child.userData['type'] = 'light';
+                            child.userData['isInteractable'] = true;
+                            this.meshes.push(child as any);
+                            if (child.name.toLowerCase().includes('window')) child.userData['lightType'] = 'natural';
+                            else child.userData['lightType'] = 'bulb';
+                        }
+                    }
+
+                    if ((child as THREE.Mesh).isMesh) {
+                        const mesh = child as THREE.Mesh;
+                        const nameLower = mesh.name.toLowerCase();
+
+                        if (nameLower.includes('ctrl') || nameLower.includes('cutter') || nameLower.includes('hole')) {
+                            mesh.visible = false;
+                            return;
+                        }
+
+                        this.meshes.push(mesh);
+                        this.initialRotations.set(mesh.name, mesh.rotation.clone());
+                        this.initialPositions.set(mesh.name, mesh.position.clone());
+                        this.initialScales.set(mesh.name, mesh.scale.clone());
+
+                        let isInteractable = false;
+                        if ((nameLower === 'door' || /^door\d+$/.test(nameLower)) && !nameLower.includes('frame')) {
+                            mesh.userData['type'] = 'door';
+                            isInteractable = true;
+                        } else if (/^window[lr]\d*$/.test(nameLower)) {
+                            mesh.userData['type'] = 'window';
+                            isInteractable = true;
+                        } else if (nameLower.endsWith('_panel')) {
+                            mesh.userData['type'] = 'curtain';
+                            isInteractable = true;
+                        } else {
+                            mesh.userData['type'] = 'static';
+                        }
+
+                        if (mesh.material) {
+                            const mat = mesh.material as THREE.MeshStandardMaterial;
+                            mat.side = THREE.DoubleSide;
+                            const isGlass = nameLower.includes('window') || nameLower.includes('cam') || mat.name.toLowerCase().includes('glass');
+                            if (isGlass) {
+                                mesh.material = new THREE.MeshStandardMaterial({
+                                    color: 0xaaddff, metalness: 0.1, roughness: 0.05,
+                                    transparent: true, opacity: 0.15, side: THREE.DoubleSide, depthWrite: false
+                                });
+                            } else {
+                                mat.transparent = false;
+                                mat.opacity = 1.0;
+                            }
+                        }
+                        mesh.userData['isInteractable'] = isInteractable;
+                    }
+                });
+
+                // Link curtains to lights
+                this.meshes.forEach(m => {
+                    if (m.userData['type'] === 'curtain') this.linkCurtainToLights(m);
+                });
+
+                // Center model
+                const box = new THREE.Box3().setFromObject(model);
+                const center = box.getCenter(new THREE.Vector3());
+                model.position.sub(center);
+
+                this.scene.add(model);
+
+                const interactables = this.meshes.filter(m => m.userData['isInteractable']).map(m => ({ name: m.name, type: m.userData['type'] }));
+                this.objectsLoaded.emit(interactables);
+
+                this.syncWithDevices();
+            },
+            (progressEvent) => {
+                if (progressEvent.lengthComputable) {
+                    const percentComplete = (progressEvent.loaded / progressEvent.total) * 100;
+                    const loadedMB = (progressEvent.loaded / 1024 / 1024).toFixed(2);
+                    const totalMB = (progressEvent.total / 1024 / 1024).toFixed(2);
+                    console.log(`📥 Loading apartment model: ${percentComplete.toFixed(1)}% (${loadedMB}MB / ${totalMB}MB)`);
+                } else {
+                    const loadedMB = (progressEvent.loaded / 1024 / 1024).toFixed(2);
+                    console.log(`📥 Loading apartment model: ${loadedMB}MB downloaded...`);
+                }
+            },
+            (err) => {
+                console.error('❌ Error loading apartment model:', err);
+                this.createFallbackApartment();
+            }
+        );
     }
 
     private createFallbackApartment() {
         // Create a simple apartment layout
         const apartmentGroup = new THREE.Group();
-        
+
         // Floor
         const floorGeometry = new THREE.PlaneGeometry(20, 20);
         const floorMaterial = new THREE.MeshStandardMaterial({ color: 0xf5f5dc });
         const floor = new THREE.Mesh(floorGeometry, floorMaterial);
         floor.rotation.x = -Math.PI / 2;
         apartmentGroup.add(floor);
-        
+
         // Walls
         const wallHeight = 3;
         const wallMaterial = new THREE.MeshStandardMaterial({ color: 0xe6e6fa });
-        
+
         // Create some simple interactable objects
         const doorGeometry = new THREE.BoxGeometry(1.5, 2.5, 0.1);
         const doorMaterial = new THREE.MeshStandardMaterial({ color: 0x8b4513 });
@@ -196,23 +314,23 @@ export class ModernApartmentViewerComponent implements AfterViewInit, OnDestroy,
         door.name = 'door';
         door.userData = { type: 'door', isInteractable: true };
         apartmentGroup.add(door);
-        
+
         // Window
         const windowGeometry = new THREE.BoxGeometry(2, 1.5, 0.1);
-        const windowMaterial = new THREE.MeshStandardMaterial({ 
-            color: 0xaaddff, 
-            transparent: true, 
-            opacity: 0.3 
+        const windowMaterial = new THREE.MeshStandardMaterial({
+            color: 0xaaddff,
+            transparent: true,
+            opacity: 0.3
         });
         const window1 = new THREE.Mesh(windowGeometry, windowMaterial);
         window1.position.set(-5, 1.5, 0);
         window1.name = 'windowl1';
         window1.userData = { type: 'window', isInteractable: true };
         apartmentGroup.add(window1);
-        
+
         // Light fixture
         const lightGeometry = new THREE.SphereGeometry(0.3);
-        const lightMaterial = new THREE.MeshStandardMaterial({ 
+        const lightMaterial = new THREE.MeshStandardMaterial({
             color: 0xffffff,
             emissive: 0xffff00,
             emissiveIntensity: 0.5
@@ -222,25 +340,25 @@ export class ModernApartmentViewerComponent implements AfterViewInit, OnDestroy,
         lightFixture.name = 'ceiling_light';
         lightFixture.userData = { type: 'light', isInteractable: true };
         apartmentGroup.add(lightFixture);
-        
+
         // Store meshes for interaction
         this.meshes = [door, window1, lightFixture];
-        
+
         // Store initial states
         this.meshes.forEach(mesh => {
             this.initialRotations.set(mesh.name, mesh.rotation.clone());
             this.initialPositions.set(mesh.name, mesh.position.clone());
             this.initialScales.set(mesh.name, mesh.scale.clone());
         });
-        
+
         this.scene.add(apartmentGroup);
-        
+
         // Emit interactable objects
         const interactables = this.meshes
             .filter(m => m.userData['isInteractable'])
             .map(m => ({ name: m.name, type: m.userData['type'] }));
         this.objectsLoaded.emit(interactables);
-        
+
         // Sync with devices if available
         this.syncWithDevices();
     }
@@ -280,8 +398,16 @@ export class ModernApartmentViewerComponent implements AfterViewInit, OnDestroy,
         const type = mesh.userData['type'];
 
         if (type === 'curtain') {
+            // Curtains scale on X-axis (open = narrow, closed = full width)
             const initScale = this.initialScales.get(name) || mesh.scale.clone();
-            mesh.scale.z = newState ? initScale.z * 1.0 : initScale.z * 0.25;
+
+            if (newState) {
+                // Open: reduce X scale to pull curtain to the side
+                mesh.scale.x = initScale.x * 0.1;
+            } else {
+                // Closed: full X scale
+                mesh.scale.x = initScale.x;
+            }
 
             // Auto-lights
             const lights = this.curtainToLightMap.get(name);
@@ -294,9 +420,52 @@ export class ModernApartmentViewerComponent implements AfterViewInit, OnDestroy,
                 });
             }
         } else if (type === 'window') {
-            const initPos = this.initialPositions.get(name);
-            if (initPos) {
-                mesh.position.x = newState ? initPos.x - 1.0 : initPos.x;
+            // Window panels slide to meet each other
+            const nameLower = name.toLowerCase();
+            const isLeftPanel = nameLower.includes('windowl');
+            const isRightPanel = nameLower.includes('windowr');
+
+            if (isLeftPanel || isRightPanel) {
+                // Find the paired panel
+                const pairedPanelName = isLeftPanel
+                    ? name.replace(/windowl/i, 'windowr')
+                    : name.replace(/windowr/i, 'windowl');
+
+                const pairedPanel = this.meshes.find(m => m.name === pairedPanelName);
+                const pairedState = pairedPanel ? this.openStates.get(pairedPanel.name) : false;
+
+                const initPos = this.initialPositions.get(name);
+                if (initPos) {
+                    if (newState) {
+                        // Open: slide to the opposite side
+                        if (isLeftPanel) {
+                            // Left panel slides to right panel's position
+                            const rightPanelInitPos = pairedPanel ? this.initialPositions.get(pairedPanel.name) : null;
+                            if (rightPanelInitPos) {
+                                mesh.position.x = rightPanelInitPos.x;
+                            } else {
+                                mesh.position.x = initPos.x + 2.0; // Fallback
+                            }
+                        } else {
+                            // Right panel slides to left panel's position
+                            const leftPanelInitPos = pairedPanel ? this.initialPositions.get(pairedPanel.name) : null;
+                            if (leftPanelInitPos) {
+                                mesh.position.x = leftPanelInitPos.x;
+                            } else {
+                                mesh.position.x = initPos.x - 2.0; // Fallback
+                            }
+                        }
+                    } else {
+                        // Closed: always return to initial position
+                        mesh.position.x = initPos.x;
+                    }
+                }
+            } else {
+                // Single window panel - simple slide
+                const initPos = this.initialPositions.get(name);
+                if (initPos) {
+                    mesh.position.x = newState ? initPos.x - 1.0 : initPos.x;
+                }
             }
         } else if (type === 'light') {
             mesh.visible = newState;

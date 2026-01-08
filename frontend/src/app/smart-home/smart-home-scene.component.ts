@@ -12,6 +12,7 @@ import {
 import { CommonModule } from '@angular/common';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import {
   SensorStateService,
   SensorInstance,
@@ -54,15 +55,16 @@ type WalkButtonDirection =
         {{ currentRoomLabel }}
       </div>
 
-      <!-- Kontrol bilgisi -->
+      <!-- Controls info -->
       <div class="controls-hint">
         <span *ngIf="viewMode === 'exterior'">
-          3D Ev Görünümü · Mouse: Orbit · Scroll: Zoom        </span>
+          3D House View · Mouse: Orbit · Scroll: Zoom
+        </span>
         <span *ngIf="viewMode === 'interiorTop'">
-          Modern Daire · Kuş Bakışı · Mouse: Pan/Zoom · V: Dış görünüm
+          Modern Apartment · Bird's Eye · Mouse: Pan/Zoom · V: Switch to Exterior
         </span>
         <span *ngIf="viewMode === 'interiorWalk'">
-          Modern Daire İçi · WASD: Hareket · Çif Tıkla: İlerle · Mouse (basılı tut): Bakış · V: Kuş          bakışı
+          Interior View · WASD: Move · Double Click: Step Forward · Mouse (hold): Look · V: Bird's Eye
         </span>
       </div>
 
@@ -362,31 +364,31 @@ export class SmartHomeSceneComponent
 
   rooms: Room[] = [
     {
-      name: 'SALON',
-      bounds: { minX: -5, maxX: 3, minZ: -3, maxZ: 3 },      center: { x: -1, z: 0 },
+      name: 'LIVING ROOM',
+      bounds: { minX: -5, maxX: 3, minZ: -3, maxZ: 3 }, center: { x: -1, z: 0 },
     },
     {
-      name: 'MUTFAK',
+      name: 'KITCHEN',
       bounds: { minX: 3, maxX: 8, minZ: -3, maxZ: 3 },
       center: { x: 5, z: 0 },
     },
     {
-      name: 'YATAK ODASI',
+      name: 'BEDROOM',
       bounds: { minX: -6, maxX: 4, minZ: 4, maxZ: 12 },
       center: { x: -1, z: 8 },
     },
     {
-      name: 'BANYO',
+      name: 'BATHROOM',
       bounds: { minX: 4, maxX: 8, minZ: 3, maxZ: 8 },
       center: { x: 6, z: 5.5 },
     },
     {
-      name: 'KORIDOR',
+      name: 'CORRIDOR',
       bounds: { minX: -2, maxX: 2, minZ: 2, maxZ: 6 },
       center: { x: 0, z: 4 },
     },
     {
-      name: 'BALKON',
+      name: 'BALCONY',
       bounds: { minX: -8, maxX: -6, minZ: -3, maxZ: 5 },
       center: { x: -7, z: 1 },
     },
@@ -624,11 +626,19 @@ export class SmartHomeSceneComponent
   private loadModels(): void {
     const loader = new GLTFLoader();
 
+    // Configure DRACOLoader for compressed models
+    const dracoLoader = new DRACOLoader();
+    dracoLoader.setDecoderPath('https://www.gstatic.com/draco/versioned/decoders/1.5.6/');
+    loader.setDRACOLoader(dracoLoader);
+
     // Load exterior model only if URL is provided
     if (this.exteriorModelUrl && this.exteriorModelUrl.trim()) {
+      console.log(`🏠 Starting to load exterior model: ${this.exteriorModelUrl}`);
+
       loader.load(
         this.exteriorModelUrl,
         (gltf) => {
+          console.log('✅ Exterior model loaded successfully!');
           if (this.exteriorModel) {
             this.exteriorGroup.remove(this.exteriorModel);
           }
@@ -637,9 +647,19 @@ export class SmartHomeSceneComponent
           this.exteriorModel.position.set(0, 0, 0);
           this.exteriorGroup.add(this.exteriorModel);
         },
-        undefined,
+        (progressEvent) => {
+          if (progressEvent.lengthComputable) {
+            const percentComplete = (progressEvent.loaded / progressEvent.total) * 100;
+            const loadedMB = (progressEvent.loaded / 1024 / 1024).toFixed(2);
+            const totalMB = (progressEvent.total / 1024 / 1024).toFixed(2);
+            console.log(`📥 Loading exterior model: ${percentComplete.toFixed(1)}% (${loadedMB}MB / ${totalMB}MB)`);
+          } else {
+            const loadedMB = (progressEvent.loaded / 1024 / 1024).toFixed(2);
+            console.log(`📥 Loading exterior model: ${loadedMB}MB downloaded...`);
+          }
+        },
         (err) => {
-          console.warn('Error loading exterior model:', err);
+          console.error('❌ Error loading exterior model:', err);
           this.createFallbackExterior();
         }
       );
@@ -649,9 +669,12 @@ export class SmartHomeSceneComponent
 
     // Load interior model only if URL is provided
     if (this.interiorModelUrl && this.interiorModelUrl.trim()) {
+      console.log(`🏢 Starting to load interior model: ${this.interiorModelUrl}`);
+
       loader.load(
         this.interiorModelUrl,
         (gltf) => {
+          console.log('✅ Interior model loaded successfully!');
           if (this.modernApartmentModel) {
             this.interiorGroup.remove(this.modernApartmentModel);
           }
@@ -662,9 +685,19 @@ export class SmartHomeSceneComponent
           this.processInteriorModel();
           this.interiorGroup.add(this.modernApartmentModel);
         },
-        undefined,
+        (progressEvent) => {
+          if (progressEvent.lengthComputable) {
+            const percentComplete = (progressEvent.loaded / progressEvent.total) * 100;
+            const loadedMB = (progressEvent.loaded / 1024 / 1024).toFixed(2);
+            const totalMB = (progressEvent.total / 1024 / 1024).toFixed(2);
+            console.log(`📥 Loading interior model: ${percentComplete.toFixed(1)}% (${loadedMB}MB / ${totalMB}MB)`);
+          } else {
+            const loadedMB = (progressEvent.loaded / 1024 / 1024).toFixed(2);
+            console.log(`📥 Loading interior model: ${loadedMB}MB downloaded...`);
+          }
+        },
         (err) => {
-          console.warn('Error loading interior model:', err);
+          console.error('❌ Error loading interior model:', err);
           this.createFallbackInterior();
         }
       );
@@ -676,14 +709,14 @@ export class SmartHomeSceneComponent
   private createFallbackExterior(): void {
     // Simple house shape
     const houseGroup = new THREE.Group();
-    
+
     // House base
     const houseGeometry = new THREE.BoxGeometry(8, 6, 8);
     const houseMaterial = new THREE.MeshStandardMaterial({ color: 0xffffff });
     const house = new THREE.Mesh(houseGeometry, houseMaterial);
     house.position.y = 3;
     houseGroup.add(house);
-    
+
     // Roof
     const roofGeometry = new THREE.ConeGeometry(6, 3, 4);
     const roofMaterial = new THREE.MeshStandardMaterial({ color: 0x8b4513 });
@@ -691,14 +724,14 @@ export class SmartHomeSceneComponent
     roof.position.y = 7.5;
     roof.rotation.y = Math.PI / 4;
     houseGroup.add(roof);
-    
+
     // Door
     const doorGeometry = new THREE.BoxGeometry(1.5, 3, 0.2);
     const doorMaterial = new THREE.MeshStandardMaterial({ color: 0x654321 });
     const door = new THREE.Mesh(doorGeometry, doorMaterial);
     door.position.set(0, 1.5, 4.1);
     houseGroup.add(door);
-    
+
     this.exteriorModel = houseGroup;
     this.exteriorGroup.add(this.exteriorModel);
   }
@@ -706,54 +739,54 @@ export class SmartHomeSceneComponent
   private createFallbackInterior(): void {
     // Simple room layout
     const interiorGroup = new THREE.Group();
-    
+
     // Floor
     const floorGeometry = new THREE.PlaneGeometry(16, 16);
     const floorMaterial = new THREE.MeshStandardMaterial({ color: 0xf5f5dc });
     const floor = new THREE.Mesh(floorGeometry, floorMaterial);
     floor.rotation.x = -Math.PI / 2;
     interiorGroup.add(floor);
-    
+
     // Walls
     const wallHeight = 3;
     const wallThickness = 0.2;
     const wallMaterial = new THREE.MeshStandardMaterial({ color: 0xe6e6fa });
-    
+
     // North wall
     const northWall = new THREE.Mesh(
       new THREE.BoxGeometry(16, wallHeight, wallThickness),
       wallMaterial
     );
-    northWall.position.set(0, wallHeight/2, -8);
+    northWall.position.set(0, wallHeight / 2, -8);
     interiorGroup.add(northWall);
-    
+
     // South wall
     const southWall = new THREE.Mesh(
       new THREE.BoxGeometry(16, wallHeight, wallThickness),
       wallMaterial
     );
-    southWall.position.set(0, wallHeight/2, 8);
+    southWall.position.set(0, wallHeight / 2, 8);
     interiorGroup.add(southWall);
-    
+
     // East wall
     const eastWall = new THREE.Mesh(
       new THREE.BoxGeometry(wallThickness, wallHeight, 16),
       wallMaterial
     );
-    eastWall.position.set(8, wallHeight/2, 0);
+    eastWall.position.set(8, wallHeight / 2, 0);
     interiorGroup.add(eastWall);
-    
+
     // West wall
     const westWall = new THREE.Mesh(
       new THREE.BoxGeometry(wallThickness, wallHeight, 16),
       wallMaterial
     );
-    westWall.position.set(-8, wallHeight/2, 0);
+    westWall.position.set(-8, wallHeight / 2, 0);
     interiorGroup.add(westWall);
-    
+
     this.modernApartmentModel = interiorGroup;
     this.interiorGroup.add(this.modernApartmentModel);
-    
+
     // Initialize empty arrays for fallback
     this.meshes = [];
     this.lights = [];
@@ -761,7 +794,7 @@ export class SmartHomeSceneComponent
 
   private processInteriorModel(): void {
     if (!this.modernApartmentModel) return;
-    
+
     // --- PROCESSING INTERACTABLES (Ported) ---
     this.meshes = [];
     this.lights = [];
@@ -923,7 +956,7 @@ export class SmartHomeSceneComponent
   private updateWalkMovement(): void {
     const { w: forward, a: left, s: back, d: right } = this.keys;
     const { forward: btnForward, back: btnBack, left: btnLeft, right: btnRight, turnLeft, turnRight } = this.walkButtonState;
-    
+
     let moveX = 0;
     let moveZ = 0;
 
@@ -1249,7 +1282,7 @@ export class SmartHomeSceneComponent
     const raycaster = new THREE.Raycaster();
     raycaster.setFromCamera(this.mouse, this.camera);
 
-    const intersects = raycaster.intersectObjects(      this.interiorGroup.children,
+    const intersects = raycaster.intersectObjects(this.interiorGroup.children,
       true
     );
 
@@ -1423,6 +1456,7 @@ export class SmartHomeSceneComponent
       document.body.style.cursor = 'pointer';
     } else {
       this.hoveredSensor = null;
-      document.body.style.cursor = 'default';    }
+      document.body.style.cursor = 'default';
+    }
   }
 }
