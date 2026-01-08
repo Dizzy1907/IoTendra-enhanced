@@ -9,14 +9,42 @@
     </button>
   </div>
 
-  <!-- GRID LAYOUT -->
-  <div class="rules-grid" *ngIf="rules.length > 0; else emptyState">
+  <!-- FILTER SECTION -->
+  <div class="filter-section" *ngIf="rules.length > 0">
+    <div class="filter-group">
+      <label>Status:</label>
+      <select [(ngModel)]="statusFilter" (change)="onFilterChange()" class="filter-select">
+        <option value="all">All Rules</option>
+        <option value="active">Active</option>
+        <option value="inactive">Inactive</option>
+      </select>
+    </div>
     
-    <div class="rule-card" *ngFor="let rule of rules" [class.inactive]="!rule.isActive">
-      <!-- Active Status Indicator -->
-      <div class="status-badge" [class.active]="rule.isActive">
-        <span class="dot"></span>
-        {{ rule.isActive ? 'RUNNING' : 'PAUSED' }}
+    <div class="filter-group">
+      <label>Room:</label>
+      <select [(ngModel)]="roomFilter" (change)="onFilterChange()" class="filter-select">
+        <option value="all">All Rooms</option>
+        <option *ngFor="let room of roomOptions" [value]="room">{{room}}</option>
+      </select>
+    </div>
+    
+    <div class="filter-group">
+      <label>Sensor:</label>
+      <select [(ngModel)]="sensorFilter" (change)="onFilterChange()" class="filter-select">
+        <option value="all">All Sensors</option>
+        <option *ngFor="let sensor of sensorOptions" [value]="sensor">{{sensor}}</option>
+      </select>
+    </div>
+  </div>
+
+  <!-- GRID LAYOUT -->
+  <div class="rules-grid" *ngIf="filteredRules.length > 0; else emptyState">
+    
+    <div class="rule-card" *ngFor="let rule of filteredRules" [class.inactive]="!rule.isActive">
+      <!-- Toggle Switch -->
+      <div class="toggle-switch" (click)="toggleRule(rule)">
+        <input type="checkbox" [checked]="rule.isActive" readonly>
+        <span class="slider"></span>
       </div>
 
       <div class="card-content">
