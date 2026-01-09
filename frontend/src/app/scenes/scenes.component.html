@@ -90,7 +90,8 @@
                   <div class="step-dot" [class.active]="wizardStep >= 1">1. Rooms</div>
                   <div class="step-dot" [class.active]="wizardStep >= 2">2. Sensors</div>
                   <div class="step-dot" [class.active]="wizardStep >= 3">3. Actions</div>
-                  <div class="step-dot" [class.active]="wizardStep >= 4">4. Schedule</div>
+                  <div class="step-dot" [class.active]="wizardStep >= 4">4. Roles</div>
+                  <div class="step-dot" [class.active]="wizardStep >= 5">5. Schedule</div>
                 </div>
               </div>
             </div>
@@ -100,7 +101,7 @@
             <div class="cp-header">
               <div>
                 <h4>Configure Scene</h4>
-                <span class="scene-hint-text">Step {{wizardStep}} of 4</span>
+                <span class="scene-hint-text">Step {{wizardStep}} of 5</span>
               </div>
               <button class="cp-close" (click)="activeTemplate = null">×</button>
             </div>
@@ -204,8 +205,28 @@
                 </div>
               </div>
 
-              <!-- STEP 4: SCHEDULE & NAME -->
-              <div *ngIf="wizardStep === 4 || wizardStep === 5" class="wizard-step">
+              <!-- STEP 4: ROLE SELECTION -->
+              <div *ngIf="wizardStep === 4" class="wizard-step">
+                <label class="step-label">Select Roles That Can See This Scene</label>
+                <div class="role-grid">
+                  <div class="role-card" *ngFor="let role of availableRoles" 
+                       (click)="toggleRole(role.id)"
+                       [class.selected]="isRoleSelected(role.id)">
+                    <div class="role-icon">👤</div>
+                    <div class="role-info">
+                      <span class="role-name">{{role.name}}</span>
+                      <span class="role-desc">{{role.description}}</span>
+                    </div>
+                    <div class="role-check" *ngIf="isRoleSelected(role.id)">✓</div>
+                  </div>
+                </div>
+                <div class="role-hint">
+                  Only users with selected roles will be able to see and use this scene.
+                </div>
+              </div>
+
+              <!-- STEP 5: SCHEDULE & NAME -->
+              <div *ngIf="wizardStep === 5 || wizardStep === 6" class="wizard-step">
                 <div class="form-group">
                   <label>Scene Name</label>
                   <input type="text" [(ngModel)]="customName">
@@ -223,8 +244,8 @@
 
             <div class="cp-footer">
               <button class="cp-btn outline" *ngIf="wizardStep > 1" (click)="prevStep()">Back</button>
-              <button class="cp-btn primary" *ngIf="wizardStep < 4" (click)="nextStep()">Next</button>
-              <button class="cp-btn primary" *ngIf="wizardStep >= 4" (click)="saveSmartScene()">Create Scene</button>
+              <button class="cp-btn primary" *ngIf="wizardStep < 5" (click)="nextStep()">Next</button>
+              <button class="cp-btn primary" *ngIf="wizardStep >= 5" (click)="saveSmartScene()">Create Scene</button>
             </div>
           </div>
         </div>

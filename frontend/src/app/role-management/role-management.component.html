@@ -6,15 +6,21 @@
   <div class="roles-container" *ngIf="!selectedRole && !creatingRole">
     <div class="roles-grid">
       <!-- Existing Roles -->
-      <div class="role-card" *ngFor="let role of roles" (click)="onRoleClick(role)" [attr.data-role-id]="role.id">
+      <div class="role-card" *ngFor="let role of roles" (click)="onRoleClick(role)" [attr.data-role-id]="role.id"
+           [class.system-role]="role.isSystemRole" [class.locked]="role.isSystemRole">
         <div class="role-header">
           <div class="role-icon">{{role.icon || '👤'}}</div>
           <div class="role-info">
-            <h3>{{role.name}}</h3>
+            <h3>{{role.name}} 
+              <span class="system-badge" *ngIf="role.isSystemRole">🔒 SYSTEM</span>
+            </h3>
             <div class="user-count">{{role.userCount || 0}} users</div>
           </div>
         </div>
         <p class="role-description">{{role.description}}</p>
+        <div class="hardcoded-notice" *ngIf="role.isSystemRole">
+          Permissions are hardcoded and cannot be modified
+        </div>
       </div>
 
       <!-- Create New Role Card -->
@@ -29,7 +35,7 @@
   <div class="role-editor" *ngIf="selectedRole">
     <div class="editor-header">
       <h2>Edit {{selectedRole.name}} Role</h2>
-      <button class="btn-delete-role" *ngIf="selectedRole.name !== 'Admin' && (selectedRole.userCount || 0) === 0"
+      <button class="btn-delete-role" *ngIf="!selectedRole.isSystemRole && (selectedRole.userCount || 0) === 0"
         (click)="deleteRole(selectedRole)">
         🗑️ Delete Role
       </button>
@@ -41,46 +47,44 @@
         <h3>Basic Information</h3>
         <div class="form-group">
           <label>Role Name</label>
-          <input type="text" [(ngModel)]="editForm.name" [disabled]="selectedRole.name === 'Admin'" />
+          <input type="text" [(ngModel)]="editForm.name" [disabled]="selectedRole.isSystemRole ?? false" />
         </div>
         <div class="form-group">
           <label>Description</label>
-          <input type="text" [(ngModel)]="editForm.description" [disabled]="selectedRole.name === 'Admin'" />
+          <input type="text" [(ngModel)]="editForm.description" [disabled]="selectedRole.isSystemRole ?? false" />
+        </div>
+        <div class="system-role-notice" *ngIf="selectedRole.isSystemRole">
+          🔒 This is a system role with hardcoded permissions that cannot be modified.
         </div>
       </div>
 
-      <!-- Permissions -->
+      <!-- Permissions (Read-only notice) -->
       <div class="section">
         <h3>Permissions</h3>
-        <div class="permissions-grid">
-          <label class="permission-item">
-            <input type="checkbox" [(ngModel)]="editForm.permissions.canManageUsers"
-              [disabled]="selectedRole.name === 'Admin'" />
+        <p class="info-text">Permissions for this role are hardcoded and cannot be modified.</p>
+        <div class="permissions-grid readonly">
+          <label class="permission-item disabled" style="opacity: 0.7; pointer-events: none;">
+            <input type="checkbox" [checked]="editForm.permissions.canManageUsers" disabled />
             <span>👥 Manage Users</span>
           </label>
-          <label class="permission-item">
-            <input type="checkbox" [(ngModel)]="editForm.permissions.canManageRoles"
-              [disabled]="selectedRole.name === 'Admin'" />
+          <label class="permission-item disabled" style="opacity: 0.7; pointer-events: none;">
+            <input type="checkbox" [checked]="editForm.permissions.canManageRoles" disabled />
             <span>🛡️ Manage Roles</span>
           </label>
-          <label class="permission-item">
-            <input type="checkbox" [(ngModel)]="editForm.permissions.canManageDevices"
-              [disabled]="selectedRole.name === 'Admin'" />
+          <label class="permission-item disabled" style="opacity: 0.7; pointer-events: none;">
+            <input type="checkbox" [checked]="editForm.permissions.canManageDevices" disabled />
             <span>📱 Manage Devices</span>
           </label>
-          <label class="permission-item">
-            <input type="checkbox" [(ngModel)]="editForm.permissions.canManageRooms"
-              [disabled]="selectedRole.name === 'Admin'" />
+          <label class="permission-item disabled" style="opacity: 0.7; pointer-events: none;">
+            <input type="checkbox" [checked]="editForm.permissions.canManageRooms" disabled />
             <span>🏠 Manage Rooms</span>
           </label>
-          <label class="permission-item">
-            <input type="checkbox" [(ngModel)]="editForm.permissions.canViewReports"
-              [disabled]="selectedRole.name === 'Admin'" />
+          <label class="permission-item disabled" style="opacity: 0.7; pointer-events: none;">
+            <input type="checkbox" [checked]="editForm.permissions.canViewReports" disabled />
             <span>📊 View Reports</span>
           </label>
-          <label class="permission-item">
-            <input type="checkbox" [(ngModel)]="editForm.permissions.canManageSystem"
-              [disabled]="selectedRole.name === 'Admin'" />
+          <label class="permission-item disabled" style="opacity: 0.7; pointer-events: none;">
+            <input type="checkbox" [checked]="editForm.permissions.canManageSystem" disabled />
             <span>⚙️ System Management</span>
           </label>
         </div>
@@ -92,19 +96,20 @@
         <div class="access-grid">
           <label class="access-item" *ngFor="let room of availableRooms">
             <input type="checkbox" [checked]="editForm.allowedRooms.includes(room.id)"
-              (change)="toggleRoomAccess(room.id)" [disabled]="selectedRole.name === 'Admin'" />
+              (change)="toggleRoomAccess(room.id)" [disabled]="selectedRole.isSystemRole ?? false" />
             <span>🏠 {{room.name}} ({{room.deviceCount}} devices)</span>
           </label>
         </div>
       </div>
 
-      <!-- Device Access -->
+      <!-- Device Access (Sensors Only) -->
       <div class="section">
-        <h3>Device Access</h3>
+        <h3>Sensor Access</h3>
+        <p class="info-text">Only sensors that send data are shown here</p>
         <div class="access-grid">
           <label class="access-item" *ngFor="let device of availableDevices">
             <input type="checkbox" [checked]="editForm.allowedDevices.includes(device.id)"
-              (change)="toggleDeviceAccess(device.id)" [disabled]="selectedRole.name === 'Admin'" />
+              (change)="toggleDeviceAccess(device.id)" [disabled]="selectedRole.isSystemRole ?? false" />
             <span>{{getDeviceIcon(device.type)}} {{device.name}}</span>
           </label>
         </div>
@@ -113,7 +118,7 @@
       <!-- Actions -->
       <div class="actions">
         <button class="btn-secondary" (click)="closeEditor()">Cancel</button>
-        <button class="btn-primary" (click)="saveRole()" [disabled]="selectedRole.name === 'Admin'">Save
+        <button class="btn-primary" (click)="saveRole()" [disabled]="selectedRole.isSystemRole ?? false">Save
           Changes</button>
       </div>
     </div>
@@ -141,38 +146,38 @@
           <label>Base Role (copy permissions from)</label>
           <select [(ngModel)]="selectedBaseRoleId" (change)="onBaseRoleChange()">
             <option value="">-- Select a base role --</option>
-            <option *ngFor="let role of roles" [value]="role.id" [hidden]="role.name === 'Admin'">{{role.name}}</option>
+            <option *ngFor="let role of roles" [value]="role.id" [hidden]="role.isSystemRole">{{role.name}}</option>
           </select>
         </div>
       </div>
 
-      <!-- Permissions (can only remove, not add) -->
+      <!-- Permissions (Read-only notice for new roles) -->
       <div class="section" *ngIf="selectedBaseRoleId">
-        <h3>Permissions (uncheck to remove)</h3>
-        <p class="info-text">You can only remove permissions from the base role, not add new ones.</p>
-        <div class="permissions-grid">
-          <label class="permission-item" *ngIf="baseRolePermissions.canManageUsers">
-            <input type="checkbox" [(ngModel)]="createForm.permissions.canManageUsers" />
+        <h3>Permissions</h3>
+        <p class="info-text">New roles will inherit permissions from their base role. Individual permissions cannot be customized.</p>
+        <div class="permissions-grid readonly">
+          <label class="permission-item disabled" *ngIf="baseRolePermissions.canManageUsers" style="opacity: 0.7; pointer-events: none;">
+            <input type="checkbox" checked disabled />
             <span>👥 Manage Users</span>
           </label>
-          <label class="permission-item" *ngIf="baseRolePermissions.canManageRoles">
-            <input type="checkbox" [(ngModel)]="createForm.permissions.canManageRoles" />
+          <label class="permission-item disabled" *ngIf="baseRolePermissions.canManageRoles" style="opacity: 0.7; pointer-events: none;">
+            <input type="checkbox" checked disabled />
             <span>🛡️ Manage Roles</span>
           </label>
-          <label class="permission-item" *ngIf="baseRolePermissions.canManageDevices">
-            <input type="checkbox" [(ngModel)]="createForm.permissions.canManageDevices" />
+          <label class="permission-item disabled" *ngIf="baseRolePermissions.canManageDevices" style="opacity: 0.7; pointer-events: none;">
+            <input type="checkbox" checked disabled />
             <span>📱 Manage Devices</span>
           </label>
-          <label class="permission-item" *ngIf="baseRolePermissions.canManageRooms">
-            <input type="checkbox" [(ngModel)]="createForm.permissions.canManageRooms" />
+          <label class="permission-item disabled" *ngIf="baseRolePermissions.canManageRooms" style="opacity: 0.7; pointer-events: none;">
+            <input type="checkbox" checked disabled />
             <span>🏠 Manage Rooms</span>
           </label>
-          <label class="permission-item" *ngIf="baseRolePermissions.canViewReports">
-            <input type="checkbox" [(ngModel)]="createForm.permissions.canViewReports" />
+          <label class="permission-item disabled" *ngIf="baseRolePermissions.canViewReports" style="opacity: 0.7; pointer-events: none;">
+            <input type="checkbox" checked disabled />
             <span>📊 View Reports</span>
           </label>
-          <label class="permission-item" *ngIf="baseRolePermissions.canManageSystem">
-            <input type="checkbox" [(ngModel)]="createForm.permissions.canManageSystem" />
+          <label class="permission-item disabled" *ngIf="baseRolePermissions.canManageSystem" style="opacity: 0.7; pointer-events: none;">
+            <input type="checkbox" checked disabled />
             <span>⚙️ System Management</span>
           </label>
         </div>

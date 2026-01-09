@@ -6,6 +6,7 @@ import { AuthService } from '../services/auth.service';
 import { SmartSceneService } from '../core/services/smart-scene.service';
 import { SmartScene, SceneTemplate, SceneTemplateType, CreateSmartSceneRequest, SmartSceneConfig, SceneTrigger, SceneAction } from '../core/models/smart-scene.model';
 import { DeviceService, Device, DeviceType } from '../services/device.service';
+import { RoleService, Role } from '../services/role.service';
 
 interface RoomVM {
    name: string;
@@ -41,6 +42,10 @@ export class ScenesComponent implements OnInit {
    customName: string = '';
    cronExpression: string = '';
    tempImage: string | null = null;
+   selectedRoles: string[] = []; // New field for role selection
+
+   // Available roles for selection
+   availableRoles: Role[] = [];
 
    // UI Flags
    isLoading: boolean = false;
@@ -62,6 +67,7 @@ export class ScenesComponent implements OnInit {
       private api: DashboardApiService,
       private smartSceneService: SmartSceneService,
       private deviceService: DeviceService,
+      private roleService: RoleService,
       private auth: AuthService
    ) { }
 
@@ -71,6 +77,7 @@ export class ScenesComponent implements OnInit {
 
    loadData() {
       this.smartSceneService.getTemplates().subscribe(t => this.templates = t);
+      this.roleService.getRoles().subscribe(roles => this.availableRoles = roles);
       this.refreshScenes();
       this.deviceService.getMyDevices().subscribe(devs => {
          this.devices = devs;
@@ -116,7 +123,21 @@ export class ScenesComponent implements OnInit {
    }
 
    refreshScenes() {
-      this.smartSceneService.getAll().subscribe(s => this.smartScenes = s);
+      this.smartSceneService.getAll().subscribe(scenes => {
+         // Filter scenes based on user role permissions
+         this.smartScenes = scenes.filter(scene => this.canViewScene(scene));
+      });
+   }
+
+   canViewScene(scene: SmartScene): boolean {
+      // If no role restrictions, everyone can see it
+      if (!scene.allowedRoleIds || scene.allowedRoleIds.length === 0) {
+         return true;
+      }
+
+      // Check if user's role is in allowed roles
+      const userRoleId = this.auth.getUserRoleId();
+      return scene.allowedRoleIds.includes(userRoleId || '');
    }
 
    // HELPERS
@@ -143,6 +164,8 @@ export class ScenesComponent implements OnInit {
    startWizard(t: SceneTemplate) {
       this.activeTemplate = t;
       this.selectedRooms = [];
+      // Default to all roles initially
+      this.selectedRoles = this.availableRoles.map(r => r.id);
       this.wizardConfig = { roomNames: [], triggers: [], schedule: { cron: '', days: [], time: '' } };
       this.customName = `${this.getTemplateName(t.type)} Routine`;
       this.cronExpression = '';
@@ -166,9 +189,15 @@ export class ScenesComponent implements OnInit {
          this.wizardStep = 3; // Actions
       } else if (this.wizardStep === 3) { // Actions
          // Actions are auto-filled, user can edit. Proceeds.
-         this.wizardStep = 4; // Schedule
-      } else if (this.wizardStep === 4) { // Schedule
-         this.wizardStep = 5; // Review
+         this.wizardStep = 4; // Role Selection
+      } else if (this.wizardStep === 4) { // Role Selection
+         if (this.selectedRoles.length === 0) {
+            this.showToast('Select at least one role', 'error');
+            return;
+         }
+         this.wizardStep = 5; // Schedule
+      } else if (this.wizardStep === 5) { // Schedule
+         this.wizardStep = 6; // Review
       }
    }
 
@@ -331,6 +360,20 @@ export class ScenesComponent implements OnInit {
       return this.selectedRooms.some(sr => sr.name === r.name);
    }
 
+   // Role selection methods
+   toggleRole(roleId: string) {
+      const index = this.selectedRoles.indexOf(roleId);
+      if (index > -1) {
+         this.selectedRoles.splice(index, 1);
+      } else {
+         this.selectedRoles.push(roleId);
+      }
+   }
+
+   isRoleSelected(roleId: string): boolean {
+      return this.selectedRoles.includes(roleId);
+   }
+
    // Visual Helpers
    getTemplateImage(type: any): string {
       // Return a nice background image for the template card
@@ -383,6 +426,7 @@ export class ScenesComponent implements OnInit {
          cronExpression: this.cronExpression,
          imageUrl: this.tempImage || this.getTemplateImage(this.activeTemplate.type),
          description: this.activeTemplate.description,
+         allowedRoleIds: this.selectedRoles, // Add role restrictions
          // Send Complex Config
          config: this.wizardConfig
       };

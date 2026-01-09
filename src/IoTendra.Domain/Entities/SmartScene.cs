@@ -21,6 +21,9 @@ namespace IoTendra.Domain.Entities
         public bool IsEnabled { get; private set; }
         public DateTime? LastRunAt { get; private set; }
 
+        // Role-based access control (JSON array of Role IDs)
+        public string? AllowedRoleIds { get; private set; }
+
         public SmartScene(string name, string roomName, SceneTemplateType templateType, Guid targetDeviceId, string actionCommand, string cronExpression)
         {
             Name = name;
@@ -59,6 +62,37 @@ namespace IoTendra.Domain.Entities
         public void MarkAsRun()
         {
             LastRunAt = DateTime.UtcNow;
+        }
+
+        /// <summary>
+        /// Update which roles can see and activate this scene.
+        /// Pass null or empty array to allow all roles.
+        /// </summary>
+        public void UpdateAllowedRoles(Guid[]? roleIds)
+        {
+            AllowedRoleIds = roleIds != null && roleIds.Length > 0
+                ? System.Text.Json.JsonSerializer.Serialize(roleIds)
+                : null;
+        }
+
+        /// <summary>
+        /// Get the list of role IDs that can access this scene.
+        /// </summary>
+        public Guid[] GetAllowedRoleIds()
+        {
+            if (string.IsNullOrEmpty(AllowedRoleIds)) return Array.Empty<Guid>();
+            return System.Text.Json.JsonSerializer.Deserialize<Guid[]>(AllowedRoleIds) ?? Array.Empty<Guid>();
+        }
+
+        /// <summary>
+        /// Check if a specific role can access this scene.
+        /// If no roles are specified, all roles can access.
+        /// </summary>
+        public bool CanBeAccessedByRole(Guid roleId)
+        {
+            if (string.IsNullOrEmpty(AllowedRoleIds)) return true; // No restriction
+            var allowedRoles = GetAllowedRoleIds();
+            return allowedRoles.Contains(roleId);
         }
     }
 

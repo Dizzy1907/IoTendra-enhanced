@@ -19,6 +19,7 @@ export interface SmartScene {
     isEnabled: boolean;
     lastRunAt?: Date;
     nextRun?: Date; // Computed on frontend if needed or returned
+    allowedRoleIds?: string[]; // New field for role restrictions
 }
 
 export interface CreateSmartSceneRequest {
@@ -31,6 +32,7 @@ export interface CreateSmartSceneRequest {
     cronExpression?: string;
     imageUrl?: string;
     description?: string;
+    allowedRoleIds?: string[]; // New field for role restrictions
 }
 
 export interface UpdateSmartSceneRequest {
@@ -40,6 +42,7 @@ export interface UpdateSmartSceneRequest {
     cronExpression?: string;
     isEnabled: boolean;
     config?: SmartSceneConfig;
+    allowedRoleIds?: string[];
 }
 
 export interface SmartSceneConfig {

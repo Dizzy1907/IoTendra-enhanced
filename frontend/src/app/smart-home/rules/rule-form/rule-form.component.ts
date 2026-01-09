@@ -2,6 +2,7 @@ import { Component, EventEmitter, Input, Output, OnInit, OnChanges } from '@angu
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { AutomationRule, RulesService, RuleDevice, RuleType, Operator, NotificationMethod } from '../../../services/rules.service';
+import { AuthService } from '../../../services/auth.service';
 
 @Component({
   selector: 'app-rule-form',
@@ -58,7 +59,7 @@ export class RuleFormComponent implements OnInit, OnChanges {
     isActive: true
   };
 
-  constructor(private rulesService: RulesService) { }
+  constructor(private rulesService: RulesService, private authService: AuthService) { }
 
   ngOnInit() {
     this.loadDevices();
@@ -85,7 +86,11 @@ export class RuleFormComponent implements OnInit, OnChanges {
     this.rulesService.getDevices().subscribe({
       next: (devices) => {
         try {
-          this.devices = devices?.filter(d => d?.isActive) || [];
+          // Filter devices based on user permissions
+          const activeDevices = devices?.filter(d => d?.isActive) || [];
+          this.devices = activeDevices.filter(device => 
+            this.authService.canControlDevice(device.id, device.subAccountId)
+          );
         } catch (error) {
           console.error('Error filtering devices:', error);
           this.devices = [];
@@ -128,6 +133,13 @@ export class RuleFormComponent implements OnInit, OnChanges {
   }
 
   onSubmit() {
+    // Validate device access before saving
+    const triggerDevice = this.devices.find(d => d.id === this.formData.triggerDevice);
+    if (triggerDevice && !this.authService.canControlDevice(triggerDevice.id, triggerDevice.subAccountId)) {
+      alert('You do not have permission to create rules for this device.');
+      return;
+    }
+
     const condition = this.rulesService.buildCondition(
       this.formData.ruleType,
       this.formData.operator,

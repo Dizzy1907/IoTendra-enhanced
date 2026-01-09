@@ -8,6 +8,7 @@ export interface Role {
     name: string;
     description: string;
     isActive: boolean;
+    isSystemRole?: boolean;
     icon?: string;
     category?: string;
     userCount?: number;

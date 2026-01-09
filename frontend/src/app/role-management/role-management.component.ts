@@ -86,7 +86,10 @@ export class RoleManagementComponent implements OnInit {
 
   loadDevices() {
     this.roleService.getAvailableDevices().subscribe({
-      next: (devices) => this.availableDevices = devices,
+      next: (devices) => {
+        // Only show sensors (devices that send messages/read data)
+        this.availableDevices = devices.filter(device => device.type === 'Sensor');
+      },
       error: (err) => console.error('Failed to load devices', err)
     });
   }
@@ -96,7 +99,9 @@ export class RoleManagementComponent implements OnInit {
   }
 
   selectRole(role: Role) {
-    if (!role.isEditable) {
+    // Prevent editing system roles (Admin, HomeOwner, Adult, Child)
+    if (role.isSystemRole) {
+      alert(`The ${role.name} role has hardcoded permissions that cannot be modified.`);
       return;
     }
 
@@ -164,17 +169,18 @@ export class RoleManagementComponent implements OnInit {
   }
 
   getDeviceIcon(type: string): string {
-    const icons: Record<string, string> = {
-      'sensor': '📡',
-      'safety': '🚨',
-      'security': '🔒',
-      'control': '🎛️'
-    };
-    return icons[type] || '📱';
+    // Since we're only showing sensors, use sensor-specific icons
+    return '📡'; // Sensor icon
   }
 
   saveRole() {
     if (!this.selectedRole) return;
+
+    // Prevent saving system roles
+    if (this.selectedRole.isSystemRole) {
+      alert('System roles cannot be modified.');
+      return;
+    }
 
     this.roleService.updateRole(this.selectedRole.id, this.editForm).subscribe({
       next: () => {
@@ -186,9 +192,9 @@ export class RoleManagementComponent implements OnInit {
   }
 
   deleteRole(role: Role) {
-    // Prevent deletion of Admin role
-    if (role.name === 'Admin') {
-      alert('The Admin role cannot be deleted.');
+    // Prevent deletion of system roles (Admin, HomeOwner, Adult, Child)
+    if (role.isSystemRole) {
+      alert(`The ${role.name} role is a system role and cannot be deleted.`);
       return;
     }
 
@@ -238,10 +244,10 @@ export class RoleManagementComponent implements OnInit {
     const baseRole = this.roles.find(r => r.id === this.selectedBaseRoleId);
     if (!baseRole) return;
 
-    // Load base role details to get permissions
+    // Load base role details to get permissions for display
     this.roleService.getRoleById(baseRole.id).subscribe({
       next: (roleDetails) => {
-        // Copy permissions from base role
+        // Copy permissions from base role for display only
         this.baseRolePermissions = { ...roleDetails.permissions };
         this.createForm.permissions = { ...roleDetails.permissions };
       },

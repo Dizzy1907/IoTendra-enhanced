@@ -192,28 +192,35 @@ using (var scope = app.Services.CreateScope())
         var context = services.GetRequiredService<ApplicationDbContext>();
         
         // Use migrations instead of EnsureCreated to preserve data
-        await context.Database.MigrateAsync();
+        try { await context.Database.MigrateAsync(); } catch (Exception ex) { Console.WriteLine($"Migration error: {ex.Message}"); }
 
-        // 0. Cleanup Legacy Rooms (The user's requested removal)
-        await DatabaseCleaner.CleanupLegacyRoomsAsync(context);
+        // 0. Cleanup Legacy Rooms
+        try { await DatabaseCleaner.CleanupLegacyRoomsAsync(context); } catch (Exception ex) { Console.WriteLine($"Cleanup error: {ex.Message}"); }
         
         // Seed Permissions (Critical for Role Editing)
-        await DatabaseSeeder.SeedPermissionsAsync(context);
+        try { await DatabaseSeeder.SeedPermissionsAsync(context); } catch (Exception ex) { Console.WriteLine($"SeedPermissions error: {ex.Message}"); }
 
         // Seed system roles if none exist
-        var roleService = services.GetRequiredService<IRoleService>();
-        await roleService.InitializeSystemRolesAsync();
+        try { 
+            var roleService = services.GetRequiredService<IRoleService>();
+            await roleService.InitializeSystemRolesAsync();
+        } catch (Exception ex) { Console.WriteLine($"InitializeSystemRoles error: {ex.Message}"); }
         
         // Seed system tenant and admin user
-        await DatabaseSeeder.SeedAdminUserAsync(context);
+        try { await DatabaseSeeder.SeedAdminUserAsync(context); } catch (Exception ex) { Console.WriteLine($"SeedAdminUser error: {ex.Message}"); }
+
+        // Seed role permissions based on hardcoded rules
+        try { await DatabaseSeeder.SeedRolePermissionsAsync(context); } catch (Exception ex) { Console.WriteLine($"SeedRolePermissions error: {ex.Message}"); }
 
         // Seed Devices and Mock Readings
-        await DatabaseSeeder.SeedDevicesAsync(context);
+        try { await DatabaseSeeder.SeedDevicesAsync(context); } catch (Exception ex) { Console.WriteLine($"SeedDevices error: {ex.Message}"); }
 
-        var sensorRepo = services.GetRequiredService<ISensorReadingRepository>();
-        await DatabaseSeeder.SeedReadingsAsync(context, sensorRepo);
+        try {
+            var sensorRepo = services.GetRequiredService<ISensorReadingRepository>();
+            await DatabaseSeeder.SeedReadingsAsync(context, sensorRepo);
+        } catch (Exception ex) { Console.WriteLine($"SeedReadings error: {ex.Message}"); }
         
-        Console.WriteLine("Database initialized successfully");
+        Console.WriteLine("Database initialization check completed");
     }
     catch (Exception ex)
     {

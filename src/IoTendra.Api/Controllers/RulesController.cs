@@ -26,6 +26,35 @@ namespace IoTendra.Api.Controllers
         {
             if (!ModelState.IsValid) return BadRequest(ModelState);
 
+            // Get current user and permission service
+            var userId = Guid.Parse(User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? Guid.Empty.ToString());
+            var permissionService = HttpContext.RequestServices.GetRequiredService<IPermissionService>();
+
+            // Validate trigger device access (if specified)
+            if (!string.IsNullOrEmpty(request.TriggerDevice) && request.TriggerDevice != "System")
+            {
+                var triggerDevice = await _context.Devices.FirstOrDefaultAsync(d => d.Name == request.TriggerDevice);
+                if (triggerDevice != null)
+                {
+                    var canAccessTrigger = await permissionService.CanAccessDeviceAsync(userId, triggerDevice.Id);
+                    if (!canAccessTrigger)
+                    {
+                        return Forbid($"You do not have access to trigger device '{request.TriggerDevice}'");
+                    }
+                }
+            }
+
+            // Validate action device access
+            var actionDevice = await _context.Devices.FirstOrDefaultAsync(d => d.Name == request.ActionDevice);
+            if (actionDevice != null)
+            {
+                var canAccessAction = await permissionService.CanAccessDeviceAsync(userId, actionDevice.Id);
+                if (!canAccessAction)
+                {
+                    return Forbid($"You do not have access to action device '{request.ActionDevice}'");
+                }
+            }
+
             var rule = new AutomationRule(
                 request.Name, 
                 request.TriggerDevice ?? "System", 

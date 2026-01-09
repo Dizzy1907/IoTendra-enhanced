@@ -32,5 +32,15 @@ namespace IoTendra.Application.Common.Interfaces
         Task<Permission?> GetPermissionByNameAsync(string name);
         Task<Permission> CreatePermissionAsync(string name, PermissionCategory category, string? description = null);
         Task InitializeSystemPermissionsAsync();
+        
+        // New: Hardcoded permission checking methods
+        Task<bool> HasPermissionAsync(Guid userId, string permissionName);
+        Task<bool> CanAccessRoomAsync(Guid userId, Guid roomId);
+        Task<bool> CanAccessDeviceAsync(Guid userId, Guid deviceId);
+        Task<bool> CanAccessSceneAsync(Guid userId, Guid sceneId);
+        Task<List<Guid>> GetAccessibleRoomIdsAsync(Guid userId);
+        Task<List<Guid>> GetAccessibleDeviceIdsAsync(Guid userId);
+        Task<RoleType?> GetUserRoleTypeAsync(Guid userId);
+        Task<string[]> GetUserPermissionsAsync(Guid userId);
     }
 }

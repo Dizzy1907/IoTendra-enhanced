@@ -1,7 +1,7 @@
 import { Injectable, InjectionToken, Optional, Inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Router } from '@angular/router';
-import { BehaviorSubject, Observable, tap } from 'rxjs';
+import { BehaviorSubject, Observable, tap, map } from 'rxjs';
 
 export const API_BASE_URL = new InjectionToken<string>('API_BASE_URL');
 
@@ -10,6 +10,7 @@ export interface User {
   userName: string;
   email: string;
   role: string;
+  roleId?: string;
   profilePictureUrl?: string;
   phoneNumber?: string;
   preferences?: string; // JSON string
@@ -62,6 +63,7 @@ export type AuthResponse = {
   userName?: string;
   email?: string;
   role?: string;
+  roleId?: string;
   accessToken?: string;
   preferences?: string;
 };
@@ -193,6 +195,149 @@ export class AuthService {
     }));
   }
 
+  // ===== Permission Checking Methods =====
+
+  /**
+   * Get all permissions for the current user from the backend
+   */
+  getUserPermissions(): Observable<string[]> {
+    const userId = this.currentUserSubject.value?.id;
+    if (!userId) return new Observable(obs => obs.error('No user logged in'));
+
+    const url = this.authRoot.replace('/auth', '/api/permissions/user');
+    return this.http.get<string[]>(`${url}/${userId}`);
+  }
+
+  /**
+   * Check if the current user has a specific permission
+   */
+  hasPermission(permissionName: string): Observable<boolean> {
+    return this.getUserPermissions().pipe(
+      map(permissions => permissions.includes(permissionName)),
+      tap(hasIt => console.log(`Permission check: ${permissionName} = ${hasIt}`))
+    );
+  }
+
+  /**
+   * Get the current user's role type
+   */
+  getUserRole(): string | null {
+    return this.currentUserSubject.value?.role || null;
+  }
+
+  /**
+   * Get the current user's role ID
+   */
+  getUserRoleId(): string | null {
+    return this.currentUserSubject.value?.roleId || null;
+  }
+
+  /**
+   * Check if user is Admin
+   */
+  isAdmin(): boolean {
+    return this.getUserRole() === 'Admin';
+  }
+
+  /**
+   * Check if user is Home Owner
+   */
+  isHomeOwner(): boolean {
+    return this.getUserRole() === 'HomeOwner' || this.getUserRole() === 'Home Owner';
+  }
+
+  /**
+   * Check if user is Adult
+   */
+  isAdult(): boolean {
+    return this.getUserRole() === 'Adult';
+  }
+
+  /**
+   * Check if user is Child
+   */
+  isChild(): boolean {
+    return this.getUserRole() === 'Child';
+  }
+
+  /**
+   * Check if user can access a specific room
+   */
+  canAccessRoom(roomId: string): boolean {
+    const user = this.currentUserSubject.value;
+    if (!user) return false;
+
+    // Admin and HomeOwner can access all rooms
+    if (this.isAdmin() || this.isHomeOwner()) return true;
+
+    // Adult can access all rooms except restricted ones (if any)
+    if (this.isAdult()) return true;
+
+    // Child can only access allowed rooms
+    if (this.isChild()) {
+      if (!user.allowedRoomIds || user.allowedRoomIds.length === 0) {
+        return false;
+      }
+      return user.allowedRoomIds.includes(roomId);
+    }
+
+    return false;
+  }
+
+  /**
+   * Check if user can control a specific device
+   */
+  canControlDevice(deviceId: string, roomId?: string): boolean {
+    const user = this.currentUserSubject.value;
+    if (!user) return false;
+
+    // Admin and HomeOwner can control all devices
+    if (this.isAdmin() || this.isHomeOwner()) return true;
+
+    // Adult can control all devices
+    if (this.isAdult()) return true;
+
+    // Child can only control devices in allowed rooms
+    if (this.isChild() && roomId) {
+      return this.canAccessRoom(roomId);
+    }
+
+    return false;
+  }
+
+  /**
+   * Check if user can manage roles and users
+   */
+  canManageUsers(): boolean {
+    return this.isAdmin() || this.isHomeOwner();
+  }
+
+  /**
+   * Check if user can manage devices and rooms
+   */
+  canManageDevices(): boolean {
+    return this.isAdmin() || this.isHomeOwner() || this.isAdult();
+  }
+
+  /**
+   * Get filtered rooms based on user permissions
+   */
+  getAccessibleRooms(allRooms: any[]): any[] {
+    if (this.isAdmin() || this.isHomeOwner() || this.isAdult()) {
+      return allRooms;
+    }
+
+    if (this.isChild()) {
+      const user = this.currentUserSubject.value;
+      if (!user?.allowedRoomIds || user.allowedRoomIds.length === 0) {
+        return [];
+      }
+      return allRooms.filter(room => user.allowedRoomIds!.includes(room.id));
+    }
+
+    return [];
+  }
+
   logout(): void {
     localStorage.removeItem(this.STORAGE_USER);
     localStorage.removeItem(this.STORAGE_TOKEN);
@@ -243,6 +388,7 @@ export class AuthService {
       userName: res.userName,
       email: res.email,
       role: res.role || 'User',
+      roleId: res.roleId,
       profilePictureUrl: (res as any).profilePictureUrl,
       phoneNumber: (res as any).phoneNumber,
       preferences: res.preferences,

@@ -97,5 +97,135 @@ namespace IoTendra.Infrastructure.Services
 
             await _context.SaveChangesAsync(CancellationToken.None);
         }
+
+        // ===== NEW: Hardcoded Permission Checking =====
+
+        public async Task<bool> HasPermissionAsync(Guid userId, string permissionName)
+        {
+            var roleType = await GetUserRoleTypeAsync(userId);
+            if (roleType == null) return false;
+
+            return Domain.Constants.PermissionConstants.RoleHasPermission(roleType.Value, permissionName);
+        }
+
+        public async Task<bool> CanAccessRoomAsync(Guid userId, Guid roomId)
+        {
+            var user = await _context.Users
+                .Include(u => u.UserRole)
+                .FirstOrDefaultAsync(u => u.Id == userId);
+
+            if (user?.UserRole == null) return false;
+
+            // Admin and HomeOwner have access to all rooms
+            if (user.UserRole.Type == RoleType.Admin || user.UserRole.Type == RoleType.HomeOwner)
+                return true;
+
+            // Check if room is in the allowed list
+            var allowedRoomIds = user.UserRole.GetAllowedRoomIds();
+            if (allowedRoomIds.Length == 0) return false; // No rooms assigned
+
+            return allowedRoomIds.Contains(roomId.ToString());
+        }
+
+        public async Task<bool> CanAccessDeviceAsync(Guid userId, Guid deviceId)
+        {
+            var user = await _context.Users
+                .Include(u => u.UserRole)
+                .FirstOrDefaultAsync(u => u.Id == userId);
+
+            if (user?.UserRole == null) return false;
+
+            // Admin and HomeOwner have access to all devices
+            if (user.UserRole.Type == RoleType.Admin || user.UserRole.Type == RoleType.HomeOwner)
+                return true;
+
+            // Check if device is in the allowed list
+            var allowedDeviceIds = user.UserRole.GetAllowedDeviceIds();
+            if (allowedDeviceIds.Length == 0) return false; // No devices assigned
+
+            return allowedDeviceIds.Contains(deviceId.ToString());
+        }
+
+        public async Task<bool> CanAccessSceneAsync(Guid userId, Guid sceneId)
+        {
+            var user = await _context.Users
+                .Include(u => u.UserRole)
+                .FirstOrDefaultAsync(u => u.Id == userId);
+
+            if (user?.UserRole == null) return false;
+
+            var scene = await _context.SmartScenes.FirstOrDefaultAsync(s => s.Id == sceneId);
+            if (scene == null) return false;
+
+            // Check if user's role is in the allowed roles for this scene
+            return scene.CanBeAccessedByRole(user.RoleId);
+        }
+
+        public async Task<List<Guid>> GetAccessibleRoomIdsAsync(Guid userId)
+        {
+            var user = await _context.Users
+                .Include(u => u.UserRole)
+                .FirstOrDefaultAsync(u => u.Id == userId);
+
+            if (user?.UserRole == null) return new List<Guid>();
+
+            // Admin and HomeOwner have access to all rooms
+            if (user.UserRole.Type == RoleType.Admin || user.UserRole.Type == RoleType.HomeOwner)
+            {
+                return await _context.SubAccounts
+                    .Where(s => s.TenantId == user.TenantId)
+                    .Select(s => s.Id)
+                    .ToListAsync();
+            }
+
+            // Parse allowed room IDs from role
+            var allowedRoomIds = user.UserRole.GetAllowedRoomIds();
+            return allowedRoomIds
+                .Select(id => Guid.TryParse(id, out var guid) ? guid : Guid.Empty)
+                .Where(id => id != Guid.Empty)
+                .ToList();
+        }
+
+        public async Task<List<Guid>> GetAccessibleDeviceIdsAsync(Guid userId)
+        {
+            var user = await _context.Users
+                .Include(u => u.UserRole)
+                .FirstOrDefaultAsync(u => u.Id == userId);
+
+            if (user?.UserRole == null) return new List<Guid>();
+
+            // Admin and HomeOwner have access to all devices
+            if (user.UserRole.Type == RoleType.Admin || user.UserRole.Type == RoleType.HomeOwner)
+            {
+                return await _context.Devices
+                    .Where(d => d.TenantId == user.TenantId)
+                    .Select(d => d.Id)
+                    .ToListAsync();
+            }
+
+            // Parse allowed device IDs from role
+            var allowedDeviceIds = user.UserRole.GetAllowedDeviceIds();
+            return allowedDeviceIds
+                .Select(id => Guid.TryParse(id, out var guid) ? guid : Guid.Empty)
+                .Where(id => id != Guid.Empty)
+                .ToList();
+        }
+
+        public async Task<RoleType?> GetUserRoleTypeAsync(Guid userId)
+        {
+            var user = await _context.Users
+                .Include(u => u.UserRole)
+                .FirstOrDefaultAsync(u => u.Id == userId);
+
+            return user?.UserRole?.Type;
+        }
+
+        public async Task<string[]> GetUserPermissionsAsync(Guid userId)
+        {
+            var roleType = await GetUserRoleTypeAsync(userId);
+            if (roleType == null) return Array.Empty<string>();
+
+            return Domain.Constants.PermissionConstants.GetPermissionsForRole(roleType.Value);
+        }
     }
 }

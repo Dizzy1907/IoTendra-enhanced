@@ -18,10 +18,21 @@ namespace IoTendra.Api.Controllers
         }
 
         [HttpGet]
-        public async Task<ActionResult<List<SmartScene>>> GetAll()
-        {
-            return await _context.SmartScenes.ToListAsync();
-        }
+    public async Task<ActionResult<List<SmartScene>>> GetAll()
+    {
+        // Get current user's role
+        var userId = Guid.Parse(User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? Guid.Empty.ToString());
+        var user = await _context.Users.Include(u => u.UserRole).FirstOrDefaultAsync(u => u.Id == userId);
+        
+        if (user?.UserRole == null) return Unauthorized();
+
+        var allScenes = await _context.SmartScenes.ToListAsync();
+        
+        // Filter scenes based on role access
+        var accessibleScenes = allScenes.Where(scene => scene.CanBeAccessedByRole(user.RoleId)).ToList();
+        
+        return accessibleScenes;
+    }    
 
         [HttpGet("rooms")]
         public async Task<ActionResult<List<string>>> GetRooms()
@@ -89,6 +100,10 @@ namespace IoTendra.Api.Controllers
                 }
                 
                 scene.UpdateConfig(json);
+                if (request.AllowedRoleIds != null && request.AllowedRoleIds.Any())
+                {
+                    scene.UpdateAllowedRoles(request.AllowedRoleIds);
+                }
                 _context.SmartScenes.Add(scene);
                 createdIds.Add(scene.Id);
             }
@@ -141,6 +156,11 @@ namespace IoTendra.Api.Controllers
                     if (!string.IsNullOrEmpty(request.ImageUrl))
                         scene.UpdateDetails(request.Name, request.Description ?? "", request.ImageUrl);
 
+                    if (request.AllowedRoleIds != null && request.AllowedRoleIds.Any())
+                    {
+                        scene.UpdateAllowedRoles(request.AllowedRoleIds);
+                    }
+
                     _context.SmartScenes.Add(scene);
                     createdIds.Add(scene.Id);
                 }
@@ -165,6 +185,11 @@ namespace IoTendra.Api.Controllers
             {
                 var json = System.Text.Json.JsonSerializer.Serialize(request.Config);
                 scene.UpdateConfig(json);
+            }
+
+            if (request.AllowedRoleIds != null)
+            {
+                scene.UpdateAllowedRoles(request.AllowedRoleIds);
             }
 
             await _context.SaveChangesAsync(CancellationToken.None);
@@ -194,6 +219,19 @@ namespace IoTendra.Api.Controllers
             return Ok(new { id = scene.Id, isEnabled = scene.IsEnabled });
         }
 
+        [HttpPatch("{id}/role-access")]
+        public async Task<ActionResult> UpdateRoleAccess(Guid id, [FromBody] UpdateSceneRoleAccessRequest request)
+        {
+            var scene = await _context.SmartScenes.FindAsync(id);
+            if (scene == null) return NotFound();
+
+            // Update allowed roles (null or empty array means all roles can access)
+            scene.UpdateAllowedRoles(request.AllowedRoleIds);
+            await _context.SaveChangesAsync(CancellationToken.None);
+            
+            return Ok(new { id = scene.Id, allowedRoleIds = scene.GetAllowedRoleIds() });
+        }
+
     }
 
     public class CreateSmartSceneRequest
@@ -209,6 +247,9 @@ namespace IoTendra.Api.Controllers
         
         // NEW: Complex Config
         public IoTendra.Application.DTOs.SmartSceneConfig? Config { get; set; }
+
+        // NEW: Role Access
+        public Guid[]? AllowedRoleIds { get; set; }
     }
 
     public class UpdateSmartSceneRequest
@@ -219,10 +260,16 @@ namespace IoTendra.Api.Controllers
         public string? CronExpression { get; set; }
         public bool IsEnabled { get; set; }
         public IoTendra.Application.DTOs.SmartSceneConfig? Config { get; set; }
+        public Guid[]? AllowedRoleIds { get; set; }
     }
 
     public class ToggleSmartSceneRequest
     {
         public bool IsEnabled { get; set; }
+    }
+
+    public class UpdateSceneRoleAccessRequest
+    {
+        public Guid[]? AllowedRoleIds { get; set; }
     }
 }

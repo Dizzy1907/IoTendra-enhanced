@@ -101,6 +101,19 @@ namespace IoTendra.Api.Controllers
         [HttpPost]
         public async Task<IActionResult> CreateRole([FromBody] CreateRoleRequest request)
         {
+            // SECURITY: Prevent creation of Admin roles - Admin role is system-only
+            if (request.Name?.ToLower().Contains("admin") == true)
+            {
+                await _auditLog.InsertAsync(new AuditLog(
+                    HttpContext.User.Identity?.Name ?? "Unknown",
+                    "SECURITY_VIOLATION",
+                    request.Name,
+                    "Attempted to create Admin role (blocked - Admin role is system-only)"
+                ));
+                
+                return BadRequest(new { message = "Cannot create Admin roles. The Admin role is system-managed and cannot be created or deleted." });
+            }
+
             // Validate role name
             if (string.IsNullOrWhiteSpace(request.Name) || request.Name.Length < 2 || request.Name.Length > 50)
             {
@@ -114,7 +127,8 @@ namespace IoTendra.Api.Controllers
                 return BadRequest(new { message = "A role with this name already exists" });
             }
 
-            // Create new role (always as non-system role)
+            // Create new role (always as non-system role with Adult type as default)
+            // Note: Permissions are hardcoded based on RoleType and cannot be customized.
             var newRole = new Domain.Entities.Role(
                 request.Name,
                 Domain.Entities.RoleType.Adult, // Default to Adult type for custom roles
@@ -124,6 +138,19 @@ namespace IoTendra.Api.Controllers
             );
 
             _context.Roles.Add(newRole);
+            
+            // Explicitly sync role permissions in DB to match hardcoded ones
+            var allPerms = await _context.Permissions.ToListAsync();
+            var hardcodedPerms = newRole.GetHardcodedPermissions();
+            foreach (var permName in hardcodedPerms)
+            {
+                var perm = allPerms.FirstOrDefault(p => p.Name == permName);
+                if (perm != null)
+                {
+                    _context.RolePermissions.Add(new RolePermission(newRole.Id, perm.Id, true));
+                }
+            }
+
             await _context.SaveChangesAsync(CancellationToken.None);
 
             // Log the creation
@@ -132,7 +159,7 @@ namespace IoTendra.Api.Controllers
                 adminUser,
                 "ROLE_CREATED",
                 newRole.Name,
-                $"New custom role created"
+                $"New custom role created with default Adult permissions"
             ));
 
             return Ok(new { message = "Role created successfully", roleId = newRole.Id });
@@ -147,87 +174,26 @@ namespace IoTendra.Api.Controllers
             
             if (role == null) return NotFound();
             
-            // SECURITY: Prevent modifying system roles
-            // EXCEPTION: Child and Adult roles are system roles but we allow customizing them
-            bool isProtected = (role.IsSystemRole && role.Type != Domain.Entities.RoleType.Child && role.Type != Domain.Entities.RoleType.Adult) || 
-                                role.Type == Domain.Entities.RoleType.Admin || 
-                                role.Type == Domain.Entities.RoleType.HomeOwner;
-
-            if (isProtected)
+            // SECURITY: System roles have HARDCODED permissions that cannot be changed
+            if (role.IsSystemRole)
             {
                 await _auditLog.InsertAsync(new AuditLog(
                     HttpContext.User.Identity?.Name ?? "Unknown",
                     "SECURITY_VIOLATION",
                     role.Name,
-                    $"Attempted to modify system role {role.Name} (blocked)"
+                    $"Attempted to modify system role {role.Name} permissions (blocked - permissions are hardcoded)"
                 ));
                 
-                Console.WriteLine($"[SECURITY] Blocked attempt to modify system role {role.Name}");
+                Console.WriteLine($"[SECURITY] Blocked attempt to modify system role {role.Name} - permissions are hardcoded");
                 
-                return BadRequest(new { message = "Cannot modify system roles (Admin/HomeOwner). This attempt has been logged." });
+                return BadRequest(new { 
+                    message = $"Cannot modify {role.Name} role permissions. System roles have hardcoded permissions based on role type.",
+                    hardcodedPermissions = role.GetHardcodedPermissions()
+                });
             }
-            
-            // ADMIN PROTECTION: Cannot edit Admin role
-            if (role.Type == Domain.Entities.RoleType.Admin)
-            {
-                return BadRequest(new { message = "The Admin role cannot be modified" });
-            }
-            
-            // Allow Child/Adult to pass this check too
-            if (role.IsSystemRole && role.Type != Domain.Entities.RoleType.Child && role.Type != Domain.Entities.RoleType.Adult) 
-                 return BadRequest(new { message = "System roles cannot be modified" });
 
-            // Update basic details
+            // For custom roles (non-system), allow updating details and access lists
             role.UpdateDetails(request.Name ?? role.Name, request.Description);
-            
-            // Update permissions
-            var permissionMappings = new Dictionary<string, string>
-            {
-                { "canManageUsers", "User.Manage" },
-                { "canManageRoles", "Role.Manage" },
-                { "canManageDevices", "Device.Manage" },
-                { "canManageRooms", "Room.Manage" },
-                { "canViewReports", "Report.View" },
-                { "canManageSystem", "System.Manage" }
-            };
-
-            var requestedPerms = new Dictionary<string, bool>
-            {
-                { "User.Manage", request.Permissions?.CanManageUsers ?? false },
-                { "Role.Manage", request.Permissions?.CanManageRoles ?? false },
-                { "Device.Manage", request.Permissions?.CanManageDevices ?? false },
-                { "Room.Manage", request.Permissions?.CanManageRooms ?? false },
-                { "Report.View", request.Permissions?.CanViewReports ?? false },
-                { "System.Manage", request.Permissions?.CanManageSystem ?? false }
-            };
-
-            // Get all permissions from DB
-            var allPermissions = await _context.Permissions.ToListAsync();
-            
-            foreach (var (permName, shouldHave) in requestedPerms)
-            {
-                var permission = allPermissions.FirstOrDefault(p => p.Name == permName);
-                if (permission == null) continue;
-
-                var existingRolePerm = role.Permissions.FirstOrDefault(rp => rp.PermissionId == permission.Id);
-
-                if (shouldHave && existingRolePerm == null)
-                {
-                    // Add permission
-                    var newRolePerm = new Domain.Entities.RolePermission(role.Id, permission.Id, true);
-                    _context.RolePermissions.Add(newRolePerm);
-                }
-                else if (!shouldHave && existingRolePerm != null)
-                {
-                    // Remove permission
-                    _context.RolePermissions.Remove(existingRolePerm);
-                }
-                else if (shouldHave && existingRolePerm != null && !existingRolePerm.IsGranted)
-                {
-                    // Re-enable permission
-                    existingRolePerm.TogglePermission(true);
-                }
-            }
             
             // Update allowed rooms and devices
             role.UpdateAccessLists(request.AllowedRooms, request.AllowedDevices);
@@ -256,10 +222,7 @@ namespace IoTendra.Api.Controllers
             if (role == null) return NotFound(new { message = "Role not found" });
             
             // SECURITY: Prevent deletion of system roles
-            if (role.IsSystemRole || role.Type == Domain.Entities.RoleType.Admin || 
-                role.Type == Domain.Entities.RoleType.HomeOwner || 
-                role.Type == Domain.Entities.RoleType.Adult || 
-                role.Type == Domain.Entities.RoleType.Child)
+            if (role.IsSystemRole || role.Type == Domain.Entities.RoleType.Admin)
             {
                 await _auditLog.InsertAsync(new AuditLog(
                     HttpContext.User.Identity?.Name ?? "Unknown",

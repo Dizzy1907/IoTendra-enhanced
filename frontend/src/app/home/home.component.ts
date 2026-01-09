@@ -2364,17 +2364,7 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
 
   canControlRoom(roomId: string | undefined): boolean {
     if (!roomId) return false;
-    if (!this.isChildUser) return true;
-
-    const user = this.authService.currentUser;
-    if (!user?.allowedRoomIds || user.allowedRoomIds.length === 0) {
-      console.log('Child user has no allowedRoomIds');
-      return false;
-    }
-
-    const canControl = user.allowedRoomIds.includes(roomId);
-    console.log(`Child user can control room ${roomId}: ${canControl}`);
-    return canControl;
+    return this.authService.canAccessRoom(roomId);
   }
 
   // Child Stats Persistence
@@ -2538,24 +2528,8 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
           });
         });
 
-        // 3. Filter for Child User (Robust Check)
-        let allowedRoomIds: string[] = [];
-        if (user?.role === 'Child') {
-          // Check root property first
-          if (user.allowedRoomIds && user.allowedRoomIds.length > 0) {
-            allowedRoomIds = user.allowedRoomIds;
-          } else if (user.preferences) {
-            // Fallback to preferences JSON
-            try { const prefs = JSON.parse(user.preferences); if (prefs.allowedRoomIds) allowedRoomIds = prefs.allowedRoomIds; } catch { }
-          }
-        }
-
-        if (user?.role === 'Child' && allowedRoomIds.length > 0) {
-          console.log('Filtering rooms for child:', allowedRoomIds);
-          this.rooms = workingRooms.filter(r => allowedRoomIds.includes(r.id));
-        } else {
-          this.rooms = workingRooms;
-        }
+        // 3. Filter for Child User (Use AuthService method)
+        this.rooms = this.authService.getAccessibleRooms(workingRooms);
       })
     );
 
@@ -3241,6 +3215,12 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
   toggleCurtainWithBackend() { this.curtainOpen = !this.curtainOpen; this.curtainTargetPos = this.curtainOpen ? 100 : 0; }
 
   toggleDevice(device: Device) {
+    // Check if user can control this device
+    if (!this.authService.canControlDevice(device.id, device.subAccountId)) {
+      this.toast('You do not have permission to control this device', 'error');
+      return;
+    }
+
     const isWindow = device.name.toLowerCase().startsWith('window');
     const newStatus = !device.isActive;
 

@@ -8,7 +8,40 @@ namespace IoTendra.Infrastructure.Persistence
 {
     public static class DatabaseSeeder
     {
-        
+        public static async Task SeedSystemRolesAsync(ApplicationDbContext context)
+        {
+            Console.WriteLine("--- SEEDING SYSTEM ROLES ---");
+
+            var systemRoles = new List<Role>
+            {
+                new Role("Admin", RoleType.Admin, "admin", "Full system access", true),
+                new Role("HomeOwner", RoleType.HomeOwner, "homeowner", "Home owner with full management", true),
+                new Role("Adult", RoleType.Adult, "adult", "Full control over devices and rooms", true),
+                new Role("Child", RoleType.Child, "child", "Limited access to devices", true)
+            };
+
+            foreach (var role in systemRoles)
+            {
+                // Match by both Name and Type to ensure we only upgrade the intended system roles
+                if (!await context.Roles.AnyAsync(r => r.Name == role.Name && r.Type == role.Type))
+                {
+                    context.Roles.Add(role);
+                    Console.WriteLine($"Seeded System Role: {role.Name}");
+                }
+                else
+                {
+                    // Update existing role ONLY if both Name and Type match
+                    var existingRole = await context.Roles.FirstAsync(r => r.Name == role.Name && r.Type == role.Type);
+                    if (!existingRole.IsSystemRole)
+                    {
+                        typeof(Role).GetProperty(nameof(Role.IsSystemRole))?.SetValue(existingRole, true);
+                        Console.WriteLine($"Updated role {existingRole.Name} to be a System Role.");
+                    }
+                }
+            }
+
+            await context.SaveChangesAsync();
+        }
         public static async Task SeedPermissionsAsync(ApplicationDbContext context)
         {
             Console.WriteLine("--- SEEDING PERMISSIONS ---");
@@ -16,27 +49,27 @@ namespace IoTendra.Infrastructure.Persistence
             var permissions = new List<Permission>
             {
                 // User Management
-                new Permission("User.View", PermissionCategory.User, "View users"),
-                new Permission("User.Create", PermissionCategory.User, "Create new users"),
-                new Permission("User.Edit", PermissionCategory.User, "Edit user details"),
-                new Permission("User.Delete", PermissionCategory.User, "Delete users"),
-                new Permission("User.Manage", PermissionCategory.User, "Full user management"),
+                new Permission("User.View", PermissionCategory.User, "View users", true),
+                new Permission("User.Create", PermissionCategory.User, "Create new users", true),
+                new Permission("User.Edit", PermissionCategory.User, "Edit user details", true),
+                new Permission("User.Delete", PermissionCategory.User, "Delete users", true),
+                new Permission("User.Manage", PermissionCategory.User, "Full user management", true),
 
                 // Role Management
-                new Permission("Role.View", PermissionCategory.User, "View roles"),
-                new Permission("Role.Manage", PermissionCategory.User, "Create and edit roles"),
+                new Permission("Role.View", PermissionCategory.User, "View roles", true),
+                new Permission("Role.Manage", PermissionCategory.User, "Create and edit roles", true),
 
                 // Device Management
-                new Permission("Device.View", PermissionCategory.Device, "View devices"),
-                new Permission("Device.Control", PermissionCategory.Device, "Control devices"),
-                new Permission("Device.Manage", PermissionCategory.Device, "Add/Remove devices"),
+                new Permission("Device.View", PermissionCategory.Device, "View devices", true),
+                new Permission("Device.Control", PermissionCategory.Device, "Control devices", true),
+                new Permission("Device.Manage", PermissionCategory.Device, "Add/Remove devices", true),
                 
                 // System & Reports
-                new Permission("System.Manage", PermissionCategory.System, "System configuration"),
-                new Permission("Report.View", PermissionCategory.Report, "View system reports"),
+                new Permission("System.Manage", PermissionCategory.System, "System configuration", true),
+                new Permission("Report.View", PermissionCategory.Report, "View system reports", true),
                 
                 // Room
-                new Permission("Room.Manage", PermissionCategory.System, "Manage rooms")
+                new Permission("Room.Manage", PermissionCategory.System, "Manage rooms", true)
             };
 
             foreach (var p in permissions)
@@ -70,15 +103,9 @@ namespace IoTendra.Infrastructure.Persistence
                 await context.SaveChangesAsync(); // Save to get Id
             }
 
-            // 2. Ensure System Admin Role Exists (look for role created by InitializeSystemRolesAsync)
-            var systemAdminRole = await context.Roles.FirstOrDefaultAsync(r => r.Type == RoleType.Admin);
-            if (systemAdminRole == null)
-            {
-                // If InitializeSystemRolesAsync hasn't run yet, create it here
-                systemAdminRole = new Role("Admin", RoleType.Admin, "admin", "Full system access", true);
-                context.Roles.Add(systemAdminRole);
-                await context.SaveChangesAsync();
-            }
+            // 2. Ensure System Admin Role Exists
+            await SeedSystemRolesAsync(context);
+            var systemAdminRole = await context.Roles.FirstAsync(r => r.Type == RoleType.Admin);
 
             // 3. Ensure Admin User Exists
             var adminUser = await context.Users.FirstOrDefaultAsync(u => u.UserName == "admin");
@@ -114,6 +141,45 @@ namespace IoTendra.Infrastructure.Persistence
             }
             
             await context.SaveChangesAsync();
+        }
+
+        public static async Task SeedRolePermissionsAsync(ApplicationDbContext context)
+        {
+            Console.WriteLine("--- SEEDING ROLE PERMISSIONS (HARDCODED) ---");
+
+            // Get all roles
+            var roles = await context.Roles.ToListAsync();
+            var allPermissions = await context.Permissions.ToListAsync();
+
+            foreach (var role in roles)
+            {
+                // Get hardcoded permissions for this role type
+                var permissionNames = role.GetHardcodedPermissions();
+
+                foreach (var permName in permissionNames)
+                {
+                    var permission = allPermissions.FirstOrDefault(p => p.Name == permName);
+                    if (permission == null)
+                    {
+                        Console.WriteLine($"Warning: Permission '{permName}' not found for role '{role.Name}'");
+                        continue;
+                    }
+
+                    // Check if role-permission mapping already exists
+                    var exists = await context.RolePermissions
+                        .AnyAsync(rp => rp.RoleId == role.Id && rp.PermissionId == permission.Id);
+
+                    if (!exists)
+                    {
+                        var rolePermission = new RolePermission(role.Id, permission.Id, true);
+                        context.RolePermissions.Add(rolePermission);
+                        Console.WriteLine($"Assigned '{permName}' to '{role.Name}'");
+                    }
+                }
+            }
+
+            await context.SaveChangesAsync();
+            Console.WriteLine("Role permissions seeded successfully.");
         }
 
         public static async Task SeedDevicesAsync(ApplicationDbContext context)

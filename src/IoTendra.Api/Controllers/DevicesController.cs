@@ -21,12 +21,21 @@ namespace IoTendra.Api.Controllers
         }
 
         /// <summary>
-        /// Tüm cihazları getir
+        /// Tüm cihazları getir (filtered by user permissions)
         /// </summary>
         [HttpGet]
         public async Task<ActionResult> GetAll()
         {
-            var devices = await _context.Devices.ToListAsync();
+            // Get current user and check permissions
+            var userId = Guid.Parse(User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? Guid.Empty.ToString());
+            var permissionService = HttpContext.RequestServices.GetRequiredService<IPermissionService>();
+            
+            // Get accessible device IDs for this user
+            var accessibleDeviceIds = await permissionService.GetAccessibleDeviceIdsAsync(userId);
+            
+            var devices = await _context.Devices
+                .Where(d => accessibleDeviceIds.Contains(d.Id))
+                .ToListAsync();
             
             var result = new List<object>();
             foreach (var d in devices)

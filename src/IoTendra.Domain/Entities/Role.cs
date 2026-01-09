@@ -83,5 +83,31 @@ namespace IoTendra.Domain.Entities
             if (!IsSystemRole) // Sistem rolleri devre dışı bırakılamaz
                 IsActive = isActive;
         }
+
+        /// <summary>
+        /// Get hardcoded permissions for this role based on RoleType.
+        /// These permissions are immutable and cannot be changed.
+        /// </summary>
+        public string[] GetHardcodedPermissions()
+        {
+            return Constants.PermissionConstants.GetPermissionsForRole(Type);
+        }
+
+        /// <summary>
+        /// Check if this role has a specific permission based on hardcoded rules.
+        /// </summary>
+        public bool HasPermission(string permissionName)
+        {
+            return Constants.PermissionConstants.RoleHasPermission(Type, permissionName);
+        }
+
+        /// <summary>
+        /// Validate if this role can be deleted.
+        /// Admin roles cannot be deleted.
+        /// </summary>
+        public bool CanBeDeleted()
+        {
+            return Type != RoleType.Admin;
+        }
     }
 }

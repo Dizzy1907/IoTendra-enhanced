@@ -233,6 +233,7 @@ namespace IoTendra.Api.Controllers
                     userName = user.UserName,
                     email = user.Email,
                     role = user.UserRole?.Name ?? "Unknown",
+                    roleId = user.RoleId,
                     profilePictureUrl = user.ProfilePictureUrl,
                     phoneNumber = user.PhoneNumber,
                     preferences = user.Preferences,

@@ -27,8 +27,15 @@ namespace IoTendra.Api.Controllers
             var tenantId = _tenantService.TenantId;
             if (tenantId == null) return Unauthorized();
 
+            // Get current user to check permissions
+            var userId = Guid.Parse(User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? Guid.Empty.ToString());
+            var permissionService = HttpContext.RequestServices.GetRequiredService<IPermissionService>();
+            
+            // Get accessible room IDs for this user
+            var accessibleRoomIds = await permissionService.GetAccessibleRoomIdsAsync(userId);
+
             var subAccounts = await _context.SubAccounts
-                .Where(s => s.TenantId == tenantId.Value)
+                .Where(s => s.TenantId == tenantId.Value && accessibleRoomIds.Contains(s.Id))
                 .Select(s => new 
                 {
                     s.Id,

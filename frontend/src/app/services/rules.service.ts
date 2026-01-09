@@ -29,6 +29,7 @@ export interface RuleDevice {
     name: string;
     type: string;
     isActive: boolean;
+    subAccountId?: string;
 }
 
 @Injectable({
