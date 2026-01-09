@@ -1,8 +1,22 @@
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Authorization;
+using MediatR;
+using IoTendra.Application.DTOs;
+using IoTendra.Application.Features.Devices.Queries.GetDevices;
+using IoTendra.Application.Features.Devices.Queries.GetActiveDevices;
+using IoTendra.Application.Features.Devices.Queries.GetDeviceById;
+using IoTendra.Application.Features.Devices.Queries.GetInventory;
+using IoTendra.Application.Features.Devices.Commands.RegisterDevice;
+using IoTendra.Application.Features.Devices.Commands.ClaimDevice;
+using IoTendra.Application.Features.Devices.Commands.AssignDevice;
+using IoTendra.Application.Features.Devices.Commands.UnassignDevice;
+using IoTendra.Application.Features.Devices.Commands.ControlDevice;
+using IoTendra.Application.Features.Devices.Commands.RenameDevice;
+using IoTendra.Application.Features.Devices.Commands.UpdateSensorType;
 using IoTendra.Application.Common.Interfaces;
-using Microsoft.EntityFrameworkCore;
-using IoTendra.Domain.Entities;
+using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
+using Microsoft.AspNetCore.Authorization;
 
 namespace IoTendra.Api.Controllers
 {
@@ -11,116 +25,117 @@ namespace IoTendra.Api.Controllers
     [Authorize]
     public class DevicesController : ControllerBase
     {
-        private readonly IApplicationDbContext _context;
-        private readonly ISensorReadingRepository _sensorRepository;
+        private readonly IMediator _mediator;
+        private readonly ITenantService _tenantService;
 
-        public DevicesController(IApplicationDbContext context, ISensorReadingRepository sensorRepository)
+        public DevicesController(IMediator mediator, ITenantService tenantService)
         {
-            _context = context;
-            _sensorRepository = sensorRepository;
+            _mediator = mediator;
+            _tenantService = tenantService;
         }
 
-        /// <summary>
-        /// Tüm cihazları getir (filtered by user permissions)
-        /// </summary>
         [HttpGet]
-        public async Task<ActionResult> GetAll()
+        public async Task<ActionResult<IEnumerable<DeviceDto>>> GetAll()
         {
-            // Get current user and check permissions
-            var userId = Guid.Parse(User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? Guid.Empty.ToString());
-            var permissionService = HttpContext.RequestServices.GetRequiredService<IPermissionService>();
-            
-            // Get accessible device IDs for this user
-            var accessibleDeviceIds = await permissionService.GetAccessibleDeviceIdsAsync(userId);
-            
-            var devices = await _context.Devices
-                .Where(d => accessibleDeviceIds.Contains(d.Id))
-                .ToListAsync();
-            
-            var result = new List<object>();
-            foreach (var d in devices)
-            {
-                var readingCount = await _sensorRepository.CountByDeviceAsync(d.Id);
-                result.Add(new {
-                    d.Id,
-                    d.Name,
-                    d.Type,
-                    d.MqttTopic,
-                    d.IsActive,
-                    d.LastSeen,
-                    d.SerialNumber,
-                    d.TenantId,
-                    d.SubAccountId,
-                    d.Room,
-                    ReadingCount = readingCount
-                });
-            }
-
+            var result = await _mediator.Send(new GetDevicesQuery(Guid.Empty));
             return Ok(result);
         }
 
-        /// <summary>
-        /// Aktif cihazları getir
-        /// </summary>
         [HttpGet("active")]
-        public async Task<ActionResult> GetActive()
+        public async Task<ActionResult<IEnumerable<DeviceDto>>> GetActive()
         {
-            var activeDevices = await _context.Devices
-                .Where(d => d.IsActive)
-                .ToListAsync();
-            
-            var result = new List<object>();
-            foreach (var d in activeDevices)
-            {
-                var lastReading = await _sensorRepository.GetLatestByDeviceAsync(d.Id);
-                result.Add(new {
-                    d.Id,
-                    d.Name,
-                    d.Type,
-                    d.LastSeen,
-                    d.SerialNumber,
-                    LastReading = lastReading != null ? new { 
-                        lastReading.Value, 
-                        lastReading.Unit, 
-                        lastReading.Timestamp 
-                    } : null
-                });
-            }
-
+            var result = await _mediator.Send(new GetActiveDevicesQuery(Guid.Empty));
             return Ok(result);
         }
 
-        /// <summary>
-        /// Cihaz detayını getir
-        /// </summary>
         [HttpGet("{id}")]
-        public async Task<ActionResult> GetById(Guid id)
+        public async Task<ActionResult<DeviceDetailDto>> GetById(Guid id)
         {
-            var device = await _context.Devices
-                .FirstOrDefaultAsync(d => d.Id == id);
+            var result = await _mediator.Send(new GetDeviceByIdQuery(id, Guid.Empty));
+            if (result == null) return NotFound();
+            return Ok(result);
+        }
 
-            if (device == null)
-                return NotFound();
+        [HttpPost]
+        public async Task<ActionResult<DeviceDto>> Register([FromBody] RegisterDeviceRequestDto request)
+        {
+            var result = await _mediator.Send(new RegisterDeviceCommand(request.Name, request.SerialNumber, request.Type, request.MqttTopic, request.SensorType));
+            return CreatedAtAction(nameof(GetById), new { id = result.Id }, result);
+        }
 
-            var recentReadings = await _sensorRepository.GetByDeviceAsync(id, 10);
+        [HttpGet("inventory")]
+        public async Task<ActionResult<IEnumerable<DeviceDto>>> GetInventory()
+        {
+            var result = await _mediator.Send(new GetInventoryQuery());
+            return Ok(result);
+        }
 
-            return Ok(new {
-                device.Id,
-                device.Name,
-                device.Type,
-                device.MqttTopic,
-                device.IsActive,
-                device.LastSeen,
-                device.SerialNumber,
-                device.TenantId,
-                device.SubAccountId,
-                device.Room,
-                RecentReadings = recentReadings.Select(r => new { 
-                    r.Value, 
-                    r.Unit, 
-                    r.Timestamp 
-                }).ToList()
-            });
+        [HttpPost("claim")]
+        public async Task<ActionResult> Claim([FromBody] ClaimDeviceRequestDto request)
+        {
+            var tenantId = _tenantService.TenantId;
+            if (tenantId == null) return Unauthorized("Tenant ID not found");
+
+            var success = await _mediator.Send(new ClaimDeviceCommand(request.SerialNumber, tenantId.Value));
+            if (!success) return BadRequest("Could not claim device. Invalid serial number or already claimed.");
+            
+            return Ok(new { message = "Device claimed successfully" });
+        }
+
+        [HttpPut("{id}/assign")]
+        public async Task<ActionResult> Assign(Guid id, [FromBody] AssignDeviceRequestDto request)
+        {
+            var tenantId = _tenantService.TenantId;
+            if (tenantId == null) return Unauthorized();
+
+            var success = await _mediator.Send(new AssignDeviceCommand(id, request.SubAccountId, tenantId.Value));
+            if (!success) return BadRequest("Assignment failed.");
+            
+            return Ok(new { message = "Device assigned successfully" });
+        }
+
+        [HttpPut("{id}/unassign")]
+        public async Task<ActionResult> Unassign(Guid id)
+        {
+            var tenantId = _tenantService.TenantId;
+            if (tenantId == null) return Unauthorized();
+
+            var success = await _mediator.Send(new UnassignDeviceCommand(id, tenantId.Value));
+            if (!success) return BadRequest("Unassignment failed.");
+            
+            return Ok(new { message = "Device unassigned successfully" });
+        }
+
+        [HttpPost("{id}/control")]
+        public async Task<ActionResult> Control(Guid id, [FromBody] DeviceControlRequestDto request)
+        {
+            var tenantId = _tenantService.TenantId;
+            if (tenantId == null) return Unauthorized();
+
+            var success = await _mediator.Send(new ControlDeviceCommand(id, request.Command, request.Value, tenantId.Value));
+            if (!success) return BadRequest("Control command failed.");
+            
+            return Ok(new { success = true, command = request.Command });
+        }
+
+        [HttpPut("{id}/rename")]
+        public async Task<ActionResult> Rename(Guid id, [FromBody] RenameDeviceRequestDto request)
+        {
+            var tenantId = _tenantService.TenantId;
+            var success = await _mediator.Send(new RenameDeviceCommand(id, request.NewName, tenantId));
+            if (!success) return BadRequest("Could not rename device.");
+            
+            return Ok(new { message = "Device renamed successfully" });
+        }
+
+        [HttpPut("{id}/sensor-type")]
+        public async Task<ActionResult> UpdateSensorType(Guid id, [FromBody] UpdateSensorTypeRequestDto request)
+        {
+            var tenantId = _tenantService.TenantId;
+            var success = await _mediator.Send(new UpdateSensorTypeCommand(id, request.SensorType, tenantId));
+            if (!success) return BadRequest("Could not update sensor type.");
+            
+            return Ok(new { message = "Sensor type updated successfully" });
         }
     }
 }

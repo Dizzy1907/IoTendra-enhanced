@@ -30,9 +30,9 @@ namespace IoTendra.Infrastructure.Services
 
                 if (string.IsNullOrEmpty(fromEmail) || string.IsNullOrEmpty(fromPassword))
                 {
-                    _logger.LogWarning("Email configuration missing, falling back to console");
-                    LogToConsole(email, userName, activationCode);
-                    return;
+                    _logger.LogWarning("Email configuration missing - activation code cannot be sent");
+                    // SECURITY: Never log activation codes, even in development
+                    throw new InvalidOperationException("Email service not configured");
                 }
 
                 using var client = new SmtpClient(smtpHost, smtpPort)
@@ -62,31 +62,15 @@ namespace IoTendra.Infrastructure.Services
                 };
 
                 mailMessage.To.Add(email);
-                
-                Console.WriteLine($"\n[EMAIL] ==========================================");
-                Console.WriteLine($"[EMAIL] Attempting to send activation code");
-                Console.WriteLine($"[EMAIL] To: {email}");
-                Console.WriteLine($"[EMAIL] From: {fromEmail}");
-                Console.WriteLine($"[EMAIL] SMTP: {smtpHost}:{smtpPort}");
-                Console.WriteLine($"[EMAIL] SSL Enabled: {enableSsl}");
-                Console.WriteLine($"[EMAIL] ==========================================\n");
 
                 await client.SendMailAsync(mailMessage);
                 
-                Console.WriteLine($"[EMAIL] ✅ SUCCESS - Email sent to {email}");
-                _logger.LogInformation($"Activation email sent successfully to {email}");
+                _logger.LogInformation("Activation email sent successfully");
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"\n[EMAIL ERROR] ==========================================");
-                Console.WriteLine($"[EMAIL ERROR] ❌ Failed to send email");
-                Console.WriteLine($"[EMAIL ERROR] To: {email}");
-                Console.WriteLine($"[EMAIL ERROR] Error: {ex.Message}");
-                Console.WriteLine($"[EMAIL ERROR] Stack: {ex.StackTrace}");
-                Console.WriteLine($"[EMAIL ERROR] ==========================================\n");
-                
-                _logger.LogError(ex, $"Failed to send activation email to {email}");
-                LogToConsole(email, userName, activationCode);
+                _logger.LogError(ex, "Failed to send activation email");
+                throw;
             }
         }
 
@@ -103,14 +87,8 @@ namespace IoTendra.Infrastructure.Services
 
                 if (string.IsNullOrEmpty(fromEmail) || string.IsNullOrEmpty(fromPassword))
                 {
-                    _logger.LogWarning("Email configuration missing, logging support ticket to console");
-                    Console.WriteLine($"\n[SUPPORT TICKET] ========================");
-                    Console.WriteLine($"From: {userEmail}");
-                    Console.WriteLine($"To: {supportRecipient}");
-                    Console.WriteLine($"Title: {title}");
-                    Console.WriteLine($"Message: {message}");
-                    Console.WriteLine($"==========================================\n");
-                    return;
+                    _logger.LogWarning("Email configuration missing - support ticket cannot be sent");
+                    throw new InvalidOperationException("Email service not configured");
                 }
 
                 using var client = new SmtpClient(smtpHost, smtpPort)
@@ -145,7 +123,7 @@ namespace IoTendra.Infrastructure.Services
                 mailMessage.ReplyToList.Add(new MailAddress(userEmail));
 
                 await client.SendMailAsync(mailMessage);
-                _logger.LogInformation($"Support email from {userEmail} sent successfully to {supportRecipient}");
+                _logger.LogInformation("Support email sent successfully");
 
                 // 2. Send Confirmation to User
                 var confirmationMessage = new MailMessage
@@ -181,28 +159,13 @@ namespace IoTendra.Infrastructure.Services
                 };
                 confirmationMessage.To.Add(userEmail);
                 await client.SendMailAsync(confirmationMessage);
-                _logger.LogInformation($"Confirmation email sent to {userEmail}");
+                _logger.LogInformation("Confirmation email sent to user");
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, $"Failed to send support email from {userEmail}");
-                // Fallback to console
-                Console.WriteLine($"\n[SUPPORT TICKET FALLBACK] ========================");
-                Console.WriteLine($"From: {userEmail}");
-                Console.WriteLine($"Title: {title}");
-                Console.WriteLine($"Message: {message}");
-                Console.WriteLine($"Error: {ex.Message}");
-                Console.WriteLine($"==================================================\n");
+                _logger.LogError(ex, "Failed to send support email");
+                throw;
             }
-        }
-
-        private void LogToConsole(string email, string userName, string activationCode)
-        {
-            Console.WriteLine($"\n[ACTIVATION CODE] ========================");
-            Console.WriteLine($"To: {email}");
-            Console.WriteLine($"User: {userName}");
-            Console.WriteLine($"Code: {activationCode}");
-            Console.WriteLine($"==========================================\n");
         }
     }
 }

@@ -1,7 +1,8 @@
 // frontend/src/app/services/live-readings.service.ts
-import { Injectable, OnDestroy } from '@angular/core';
+import { Injectable, OnDestroy, signal, computed } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { BehaviorSubject, interval, Subscription, catchError, of } from 'rxjs';
+import { interval, Subscription, catchError, of } from 'rxjs';
+import { toObservable as fromSignal } from '@angular/core/rxjs-interop';
 import { environment } from '../../environments/environment';
 
 export interface SensorReading {
@@ -14,11 +15,13 @@ export interface SensorReading {
 
 @Injectable({ providedIn: 'root' })
 export class LiveReadingsService implements OnDestroy {
-    private readingsSubject = new BehaviorSubject<SensorReading[]>([]);
-    readonly readings$ = this.readingsSubject.asObservable();
+    private _readings = signal<SensorReading[]>([]);
+    readonly readings = this._readings.asReadonly();
+    readonly readings$ = fromSignal(this._readings);
 
-    private pollingEnabled = new BehaviorSubject<boolean>(false);
-    readonly pollingEnabled$ = this.pollingEnabled.asObservable();
+    private _pollingEnabled = signal<boolean>(false);
+    readonly pollingEnabled = this._pollingEnabled.asReadonly();
+    readonly pollingEnabled$ = fromSignal(this._pollingEnabled);
 
     private pollingSub?: Subscription;
     private apiUrl = environment.apiUrl;
@@ -29,7 +32,7 @@ export class LiveReadingsService implements OnDestroy {
         if (this.pollingSub) {
             this.pollingSub.unsubscribe();
         }
-        this.pollingEnabled.next(true);
+        this._pollingEnabled.set(true);
 
         // Fetch immediately, then poll
         this.fetchLatestReadings();
@@ -44,7 +47,7 @@ export class LiveReadingsService implements OnDestroy {
             this.pollingSub.unsubscribe();
             this.pollingSub = undefined;
         }
-        this.pollingEnabled.next(false);
+        this._pollingEnabled.set(false);
     }
 
     fetchLatestReadings(): void {
@@ -56,7 +59,7 @@ export class LiveReadingsService implements OnDestroy {
                 })
             )
             .subscribe(readings => {
-                this.readingsSubject.next(readings);
+                this._readings.set(readings);
             });
     }
 
@@ -69,7 +72,7 @@ export class LiveReadingsService implements OnDestroy {
                 })
             )
             .subscribe(readings => {
-                this.readingsSubject.next(readings);
+                this._readings.set(readings);
             });
     }
 

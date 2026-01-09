@@ -2,6 +2,8 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using IoTendra.Application.Common.Interfaces;
 using System.Security.Claims;
+using System.Linq;
+using System.Threading.Tasks;
 
 namespace IoTendra.Api.Controllers.Manager
 {
@@ -11,14 +13,11 @@ namespace IoTendra.Api.Controllers.Manager
     public class HomeController : ControllerBase
     {
         private readonly IoTendra.Application.Common.Interfaces.IAuthorizationService _authorizationService;
-        private readonly IDeviceService _deviceService;
 
         public HomeController(
-            IoTendra.Application.Common.Interfaces.IAuthorizationService authorizationService,
-            IDeviceService deviceService)
+            IoTendra.Application.Common.Interfaces.IAuthorizationService authorizationService)
         {
             _authorizationService = authorizationService;
-            _deviceService = deviceService;
         }
 
         [HttpGet("dashboard")]

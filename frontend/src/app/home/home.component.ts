@@ -7,8 +7,13 @@ import {
   OnDestroy,
   HostListener,
   NgZone,
-  ChangeDetectorRef,
+  inject,
+  ChangeDetectionStrategy,
+  signal,
+  computed,
+  effect,
 } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { CommonModule, DatePipe } from '@angular/common';
 import { RouterLink, ActivatedRoute, Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
@@ -64,14 +69,14 @@ export interface RoomVM {
           <div *ngIf="isChildUser" class="child-header">
              <div class="gamification-card">
                <svg class="star-icon" viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
-               <span>{{ childStats.stars }} Stars Today!</span>
+               <span>{{ childStats().stars }} Stars Today!</span>
              </div>
              
              <!-- TIMER WIDGET -->
-             <div class="gamification-card study-timer" [class.active]="isStudyMode">
+             <div class="gamification-card study-timer" [class.active]="isStudyMode()">
                <div class="timer-display" *ngIf="isStudyMode">
-                  <div class="timer-kpi">{{ formatTime(timeLeft) }}</div>
-                  <div class="timer-label">Focusing on: {{ activeTask?.text }}</div>
+                  <div class="timer-kpi">{{ formatTime(timeLeft()) }}</div>
+                  <div class="timer-label">Focusing on: {{ activeTask()?.text }}</div>
                   <button class="stop-btn" (click)="stopTimer()">⏸ Pause / Stop</button>
                </div>
                <div class="timer-placeholder" *ngIf="!isStudyMode">
@@ -83,7 +88,7 @@ export interface RoomVM {
              <div class="gamification-card tasks-card">
                 <h3>📝 My Missions</h3>
                 <div class="task-list">
-                  <div *ngFor="let t of childStats.tasks" class="task-item" [class.approved]="t.status==='approved'">
+                  <div *ngFor="let t of childStats().tasks" class="task-item" [class.approved]="t.status==='approved'">
                     <!-- Checkbox for manual quick complete or status indicator -->
                     <div class="status-indicator">
                         <span *ngIf="t.status==='todo'" (click)="startTaskTimer(t)" title="Start Timer">▶️</span>
@@ -113,15 +118,15 @@ export interface RoomVM {
               <div class="widget-card quick-action-widget">
                   <div class="qa-content">
                       <div class="qa-weather">
-                         <span class="icon">{{currentWeather?.icon || '☀️'}}</span>
+                         <span class="icon">{{currentWeather()?.icon || '☀️'}}</span>
                          <div class="info">
-                            <span class="deg">{{formatTemp(currentWeather?.temp || 0)}}</span>
-                            <span class="cond">{{currentWeather?.desc || 'Loading...'}}</span>
+                            <span class="deg">{{formatTemp(currentWeather()?.temp || 0)}}</span>
+                            <span class="cond">{{currentWeather()?.desc || 'Loading...'}}</span>
                          </div>
                       </div>
                       <!-- 7-Day Forecast Mini Row -->
                       <div class="weather-row" *ngIf="weather7Days.length> 0">
-                          <div class="wr-item" *ngFor="let d of weather7Days">
+                          <div class="wr-item" *ngFor="let d of weather7Days()">
                               <span class="wr-d">{{d.day}}</span>
                               <span class="wr-i">{{d.icon}}</span>
                               <span class="wr-t">{{formatTemp(d.temp)}}</span>
@@ -132,9 +137,9 @@ export interface RoomVM {
                               <div class="icon-circle"><svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></div>
                               <span>Support</span>
                           </button>
-                          <button class="act-btn" [class.active]="moodLighting" (click)="triggerScene('Mood'); playClickSound()">
+                          <button class="act-btn" [class.active]="moodLighting()" (click)="triggerScene('Mood'); playClickSound()">
                               <div class="icon-circle"><svg viewBox="0 0 24 24"><path d="M12 2v8"/><path d="m4.93 4.93 1.41 1.41"/><path d="M2 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="M12 18v4"/><path d="m17.66 17.66 1.41 1.41"/><path d="M20 12h2"/><path d="m19.07 4.93-1.41 1.41"/></svg></div>
-                              <span>{{moodLighting ? 'Mood Active' : 'Set Mood Lighting'}}</span>
+                              <span>{{moodLighting() ? 'Mood Active' : 'Set Mood Lighting'}}</span>
                           </button>
                       </div>
                   </div>
@@ -145,18 +150,18 @@ export interface RoomVM {
                  <div class="sa-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:20px;">
                      <h4 style="margin:0;">Sensor History & Alarms</h4>
                      <div class="sa-sensor-selector" style="display:flex; gap:10px; flex-wrap:wrap;">
-                         <button class="filter-btn" [class.active]="selectedHistorySensor.includes('Temperature')" (click)="fetchSensorHistory('Temperature')">Temp</button>
-                         <button class="filter-btn" [class.active]="selectedHistorySensor.includes('Humidity')" (click)="fetchSensorHistory('Humidity')">Humidity</button>
-                         <button class="filter-btn" [class.active]="selectedHistorySensor.includes('Light')" (click)="fetchSensorHistory('Light')">Light</button>
-                         <button class="filter-btn" [class.active]="selectedHistorySensor.includes('Motion')" (click)="fetchSensorHistory('Motion')">Motion</button>
+                         <button class="filter-btn" [class.active]="selectedHistorySensor().includes('Temperature')" (click)="fetchSensorHistory('Temperature')">Temp</button>
+                         <button class="filter-btn" [class.active]="selectedHistorySensor().includes('Humidity')" (click)="fetchSensorHistory('Humidity')">Humidity</button>
+                         <button class="filter-btn" [class.active]="selectedHistorySensor().includes('Light')" (click)="fetchSensorHistory('Light')">Light</button>
+                         <button class="filter-btn" [class.active]="selectedHistorySensor().includes('Motion')" (click)="fetchSensorHistory('Motion')">Motion</button>
                      </div>
                      <div class="sa-filters" style="display:flex; gap:6px;">
-                         <button class="filter-btn" [class.active]="selectedTimeRange==='10m'" (click)="fetchSensorHistory(selectedHistorySensor, '10m')">10m</button>
-                         <button class="filter-btn" [class.active]="selectedTimeRange==='1h'" (click)="fetchSensorHistory(selectedHistorySensor, '1h')">1h</button>
-                         <button class="filter-btn" [class.active]="selectedTimeRange==='6h'" (click)="fetchSensorHistory(selectedHistorySensor, '6h')">6h</button>
-                         <button class="filter-btn" [class.active]="selectedTimeRange==='12h'" (click)="fetchSensorHistory(selectedHistorySensor, '12h')">12h</button>
-                         <button class="filter-btn" [class.active]="selectedTimeRange==='24h'" (click)="fetchSensorHistory(selectedHistorySensor, '24h')">24h</button>
-                         <button class="filter-btn" [class.active]="selectedTimeRange==='1w'" (click)="fetchSensorHistory(selectedHistorySensor, '1w')">1w</button>
+                         <button class="filter-btn" [class.active]="selectedTimeRange()==='10m'" (click)="selectTimeRange('10m')">10m</button>
+                         <button class="filter-btn" [class.active]="selectedTimeRange()==='1h'" (click)="selectTimeRange('1h')">1h</button>
+                         <button class="filter-btn" [class.active]="selectedTimeRange()==='6h'" (click)="selectTimeRange('6h')">6h</button>
+                         <button class="filter-btn" [class.active]="selectedTimeRange()==='12h'" (click)="selectTimeRange('12h')">12h</button>
+                         <button class="filter-btn" [class.active]="selectedTimeRange()==='24h'" (click)="selectTimeRange('24h')">24h</button>
+                         <button class="filter-btn" [class.active]="selectedTimeRange()==='1w'" (click)="selectTimeRange('1w')">1w</button>
                      </div>
                  </div>
                  
@@ -170,22 +175,22 @@ export interface RoomVM {
                  </div>
                  
                  <!-- DATA VISUALIZATION -->
-                 <div class="sa-content" *ngIf="historyData && historyData.length > 0" style="display:grid; grid-template-columns: 1fr 2fr; gap:20px; min-height: 200px;">
+                 <div class="sa-content" *ngIf="historyData() && historyData().length > 0" style="display:grid; grid-template-columns: 1fr 2fr; gap:20px; min-height: 200px;">
                      <!-- STATUS FLOW (Left) -->
                      <div style="background:rgba(255,255,255,0.03); border-radius:12px; padding:16px;">
-                         <h5 style="margin:0 0 16px; color:var(--mut); font-size:0.85rem;">{{selectedHistorySensor}} Status</h5>
+                         <h5 style="margin:0 0 16px; color:var(--mut); font-size:0.85rem;">{{selectedHistorySensor()}} Status</h5>
                          <div style="display:flex; justify-content:space-between; align-items:center; height:100px;">
                             <div style="text-align:center; padding:12px; background:var(--bg-card); border:2px solid #22c55e; border-radius:50%; width:60px; height:60px; display:grid; place-items:center;">
                                 <div style="font-size:0.65rem; color:#22c55e;">MIN</div>
-                                <div style="font-weight:700; font-size:0.9rem;">{{formatSensorValue(minVal)}}</div>
+                                <div style="font-weight:700; font-size:0.9rem;">{{formatSensorValue(minVal())}}</div>
                             </div>
                             <div style="text-align:center; padding:14px; background:var(--bg-card); border:2px solid #3b82f6; border-radius:50%; width:70px; height:70px; display:grid; place-items:center;">
                                 <div style="font-size:0.65rem; color:#3b82f6;">AVG</div>
-                                <div style="font-weight:700; font-size:1rem;">{{formatSensorValue(avgVal)}}</div>
+                                <div style="font-weight:700; font-size:1rem;">{{formatSensorValue(avgVal())}}</div>
                             </div>
                             <div style="text-align:center; padding:12px; background:var(--bg-card); border:2px solid #f97316; border-radius:50%; width:60px; height:60px; display:grid; place-items:center;">
                                 <div style="font-size:0.65rem; color:#f97316;">MAX</div>
-                                <div style="font-weight:700; font-size:0.9rem;">{{formatSensorValue(maxVal)}}</div>
+                                <div style="font-weight:700; font-size:0.9rem;">{{formatSensorValue(maxVal())}}</div>
                             </div>
                          </div>
                      </div>
@@ -197,7 +202,7 @@ export interface RoomVM {
                                 <span *ngFor="let label of yAxisLabels">{{label}}</span>
                              </div>
                              <!-- Chart -->
-                             <svg [attr.data-key]="chartUpdateKey" viewBox="0 0 800 180" preserveAspectRatio="none" style="width:100%; height:100%;">
+                             <svg [attr.data-key]="chartUpdateKey()" viewBox="0 0 800 180" preserveAspectRatio="none" style="width:100%; height:100%;">
                                 <defs>
                                    <linearGradient id="chartFill2" x1="0" x2="0" y1="0" y2="1">
                                       <stop offset="0%" stop-color="#3b82f6" stop-opacity="0.4"/>
@@ -271,7 +276,7 @@ export interface RoomVM {
                   <button class="nav-icon-btn small"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg></button>
               </div>
               <div class="rooms-grid-4col">
-                  <div class="room-card-new" *ngFor="let r of rooms" (click)="selectRoom(r)" 
+                  <div class="room-card-new" *ngFor="let r of rooms()" (click)="selectRoom(r)" 
                        [class.has-alert]="r.smoke || r.leak"
                        [class.disabled-room]="isChildUser && !canControlRoom(r.id)">
                       <div class="rcn-bg" [style.backgroundImage]="'url(' + r.imageUrl + ')'"></div>
@@ -337,7 +342,7 @@ export interface RoomVM {
 
   <div class="detail-content">
   <!-- Organized Device Grid -->
-  <div class="device-grid" [class.disabled-control]="selectedRoom && !canControlRoom(selectedRoom.id)">
+  <div class="device-grid" [class.disabled-control]="selectedRoom() && !canControlRoom(selectedRoom()!.id)">
 
     <!-- Lights Row -->
     <div class="device-row" *ngIf="getLights().length > 0">
@@ -437,7 +442,7 @@ export interface RoomVM {
     </div>
 
     <!-- Sensors Section (if any) -->
-    <ng-container *ngFor="let device of roomDevices">
+    <ng-container *ngFor="let device of roomDevices()">
       <ng-container *ngIf="device.type === 0">
         <!-- Temperature / Heat -->
         <div class="sensor-card glass-panel interactive" *ngIf="device.sensorType === 'Heat' || device.name.toLowerCase().includes('temp')">
@@ -2295,70 +2300,74 @@ input:checked + .slider:before { transform:translateX(20px); }
 `]
 })
 export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
-  isStudyMode = false;
-  theme$ = this.themeService.theme$;
-  loading = false;
-  currentDate = new Date();
-  tempUnit: 'C' | 'F' = 'C';
+  isStudyMode = signal(false);
+  loading = signal(false);
+  currentDate = signal(new Date());
+  tempUnit = signal<'C' | 'F'>('C');
 
   // Cyber States
-  securityArmed = false;
-  ovenActive = false;
-  evCharging = false;
-  goodMode = false;
-  cinemaMode = false;
+  securityArmed = signal(false);
+  ovenActive = signal(false);
+  evCharging = signal(false);
+  goodMode = signal(false);
+  cinemaMode = signal(false);
 
-  moodLighting = false;
-  expandedNotifId: string | null = null;
-  isListening = false;
-  showVoiceModal = false;
+  moodLighting = signal(false);
+  expandedNotifId = signal<string | null>(null);
+  isListening = signal(false);
+  showVoiceModal = signal(false);
 
   // DASHBOARD DATA
-  notifications: NotificationDto[] = [];
-  energyStats: EnergyStatsDto[] = [];
-  recommendations: RecommendationDto[] = [];
-  weather7Days: any[] = [];
-  currentWeather: any = { icon: '☀️', temp: 0, desc: 'Loading' };
+  notifications = signal<NotificationDto[]>([]);
+  energyStats = signal<EnergyStatsDto[]>([]);
+  recommendations = signal<RecommendationDto[]>([]);
+  weather7Days = signal<any[]>([]);
+  currentWeather = signal<any>({ icon: '☀️', temp: 0, desc: 'Loading' });
 
   // Sensor Analytics
-  historyData: any[] = [];
+  historyData = signal<any[]>([]);
   private _cachedHistoryPath: string = '';
   private _cachedHistoryGradientPath: string = '';
-  selectedHistorySensor: string = 'Temperature Sensor';
-  selectedTimeRange: string = '1h';
-  sensorFlowData: any[] = [];
-  minVal: number | null = null;
-  maxVal: number | null = null;
-  avgVal: number | null = null;
-  chartUpdateKey: number = 0; // Force SVG re-render
+  selectedHistorySensor = signal<string>('Temperature Sensor');
+  selectedTimeRange = signal<string>('1h');
+  sensorFlowData = signal<any[]>([]);
+  minVal = signal<number | null>(null);
+  maxVal = signal<number | null>(null);
+  avgVal = signal<number | null>(null);
+  chartUpdateKey = signal(0); // Force SVG re-render
 
-  // Rooms and Sensor States have been moved below to support Smart Notification logic
+  // CHILD STATS
+  childStats = signal({
+    stars: 0,
+    studyTime: 0,
+    tasks: [] as any[],
+    mood: 'happy'
+  });
+
+  // Dependencies
+  public api = inject(DashboardApiService);
+  public themeService = inject(ThemeService);
+  private route = inject(ActivatedRoute);
+  private ngZone = inject(NgZone);
+  private router = inject(Router);
+  public authService = inject(AuthService);
+  private http = inject(HttpClient);
+  private elementRef = inject(ElementRef);
+  private datePipe = inject(DatePipe);
+  private subAccountService = inject(SubAccountService);
+  private deviceService = inject(DeviceService);
+
+  theme$ = this.themeService.theme$;
+  theme = toSignal(this.theme$);
   currentUser$ = this.authService.currentUser$;
-
-  private subs = new Subscription();
-  private initialRooms: RoomVM[] = [];
-
-
-  constructor(public api: DashboardApiService,
-    public themeService: ThemeService,
-    private route: ActivatedRoute,
-    private ngZone: NgZone,
-    private router: Router,
-    public authService: AuthService,
-    private http: HttpClient,
-    private elementRef: ElementRef,
-    private datePipe: DatePipe,
-    private subAccountService: SubAccountService,
-    private deviceService: DeviceService,
-    private cdr: ChangeDetectorRef
-  ) { }
+  currentUser = toSignal(this.currentUser$);
 
   get isChildUser(): boolean {
-    return this.authService.currentUser?.role === 'Child';
+    return this.currentUser()?.role === 'Child';
   }
 
   get userRole(): string {
-    const role = this.authService.currentUser?.role || 'User';
+    const role = this.currentUser()?.role || 'User';
     return role.charAt(0).toUpperCase() + role.slice(1).toLowerCase();
   }
 
@@ -2367,26 +2376,25 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
     return this.authService.canAccessRoom(roomId);
   }
 
-  // Child Stats Persistence
-  childStats = {
-    stars: 0,
-    studyTime: 0, // total minutes approved
-    tasks: [] as any[], // { id, text, duration(min), status: 'todo'|'in_progress'|'pending'|'approved' }
-    mood: 'happy'
-  };
+  private subs = new Subscription();
+  private initialRooms: RoomVM[] = [];
+
+  // Child Stats handled by signal above
 
   // Study Timer
-  activeTask: any = null;
+  activeTask = signal<any>(null);
   timerInterval: any;
-  timeLeft: number = 0; // seconds
+  timeLeft = signal(0); // seconds
 
   loadChildStats() {
-    if (!this.authService.currentUser?.preferences) return;
+    if (!this.currentUser()?.preferences) return;
     try {
-      const prefs = JSON.parse(this.authService.currentUser.preferences);
+      const prefs = JSON.parse(this.currentUser()!.preferences!);
       if (prefs.childStats) {
-        this.childStats = prefs.childStats;
-        if (!this.childStats.tasks) this.childStats.tasks = [];
+        this.childStats.set(prefs.childStats);
+        if (!this.childStats().tasks) {
+          this.childStats.update(s => ({ ...s, tasks: [] }));
+        }
       }
     } catch (e) {
       console.error('Failed to parse child stats', e);
@@ -2394,32 +2402,33 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
   }
 
   saveChildStats() {
-    if (!this.authService.currentUser) return;
+    const user = this.currentUser();
+    if (!user) return;
     let prefs: any = {};
     try {
-      if (this.authService.currentUser.preferences) {
-        prefs = JSON.parse(this.authService.currentUser.preferences);
+      if (user.preferences) {
+        prefs = JSON.parse(user.preferences);
       }
     } catch { }
-    prefs.childStats = this.childStats;
-    this.authService.updateUserPreferences(this.authService.currentUser.id, prefs).subscribe();
+    prefs.childStats = this.childStats();
+    this.authService.updateUserPreferences(user.id, prefs).subscribe();
   }
 
   startTaskTimer(task: any) {
-    if (this.activeTask && this.activeTask.id !== task.id) {
+    if (this.activeTask() && this.activeTask().id !== task.id) {
       if (!confirm('Switch tasks? Current timer will stop.')) return;
       this.stopTimer();
     }
 
     if (task.status === 'approved' || task.status === 'pending') return;
 
-    this.activeTask = task;
-    this.isStudyMode = true;
+    this.activeTask.set(task);
+    this.isStudyMode.set(true);
 
     if (task.remainingTime && task.remainingTime > 0) {
-      this.timeLeft = task.remainingTime;
+      this.timeLeft.set(task.remainingTime);
     } else {
-      this.timeLeft = task.duration * 60;
+      this.timeLeft.set(task.duration * 60);
     }
 
     task.status = 'in_progress';
@@ -2427,13 +2436,13 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
 
     clearInterval(this.timerInterval);
     this.timerInterval = setInterval(() => {
-      this.timeLeft--;
-      if (this.timeLeft % 60 === 0) {
-        task.remainingTime = this.timeLeft;
+      this.timeLeft.update(t => t - 1);
+      if (this.timeLeft() % 60 === 0) {
+        task.remainingTime = this.timeLeft();
         this.saveChildStats();
       }
 
-      if (this.timeLeft <= 0) {
+      if (this.timeLeft() <= 0) {
         this.completeTask(task);
       }
     }, 1000);
@@ -2441,19 +2450,19 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
 
   stopTimer() {
     clearInterval(this.timerInterval);
-    this.isStudyMode = false;
-    if (this.activeTask) {
-      this.activeTask.remainingTime = this.timeLeft;
-      this.activeTask.status = 'todo';
-      this.activeTask = null;
+    this.isStudyMode.set(false);
+    if (this.activeTask()) {
+      this.activeTask().remainingTime = this.timeLeft();
+      this.activeTask().status = 'todo';
+      this.activeTask.set(null);
     }
     this.saveChildStats();
   }
 
   completeTask(task: any) {
     clearInterval(this.timerInterval);
-    this.isStudyMode = false;
-    this.activeTask = null;
+    this.isStudyMode.set(false);
+    this.activeTask.set(null);
 
     task.status = 'pending';
     this.saveChildStats();
@@ -2470,12 +2479,15 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
   addTask(text: string, durationStr: string) {
     if (!text) return;
     const duration = parseInt(durationStr) || 10;
-    this.childStats.tasks.push({
-      id: Date.now(),
-      text: text,
-      duration: duration,
-      status: 'todo'
-    });
+    this.childStats.update(s => ({
+      ...s,
+      tasks: [...s.tasks, {
+        id: Date.now(),
+        text: text,
+        duration: duration,
+        status: 'todo'
+      }]
+    }));
     this.saveChildStats();
   }
 
@@ -2489,17 +2501,17 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
   // ...
 
   ngOnInit() {
-    this.selectedRoom = null;
+    this.selectedRoom.set(null);
     this.reloadAll();
 
     // Capture initial state of rooms (hardcoded templates) to prevent destructive filtering
-    this.initialRooms = JSON.parse(JSON.stringify(this.rooms));
+    this.initialRooms = JSON.parse(JSON.stringify(this.rooms()));
 
     // SYNC ROOMS FROM DATABASE
     this.subs.add(
       combineLatest([
         this.subAccountService.getAll(),
-        this.authService.currentUser$
+        this.currentUser$
       ]).subscribe(([dbRooms, user]) => {
         // Always start from the template, not the currently displayed (potentially filtered) list
         let workingRooms: RoomVM[] = JSON.parse(JSON.stringify(this.initialRooms));
@@ -2529,7 +2541,7 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
         });
 
         // 3. Filter for Child User (Use AuthService method)
-        this.rooms = this.authService.getAccessibleRooms(workingRooms);
+        this.rooms.set(this.authService.getAccessibleRooms(workingRooms));
       })
     );
 
@@ -2539,26 +2551,24 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
       this.loadChildStats();
     }
 
-    this.loadRecommendations();
-
     // Load Prefs
     this.subs.add(this.authService.getPreferences().subscribe(prefs => {
-      if (prefs?.tempUnit) this.tempUnit = prefs.tempUnit;
-      if (prefs?.gender) this.userGender = prefs.gender;
+      if (prefs?.tempUnit) this.tempUnit.set(prefs.tempUnit);
+      if (prefs?.gender) this.userGender.set(prefs.gender);
 
       // Fun Settings Logic
       // 'voiceCommands' map to Sound Effects for Child
-      if (prefs?.voiceCommands !== undefined) this.soundEnabled = prefs.voiceCommands;
+      if (prefs?.voiceCommands !== undefined) this.soundEnabled.set(prefs.voiceCommands);
       // 'notifications' map to Pop-up Alerts
-      if (prefs?.notifications !== undefined) this.alertsEnabled = prefs.notifications;
+      if (prefs?.notifications !== undefined) this.alertsEnabled.set(prefs.notifications);
     }));
 
     // Load Dashboard Data
     this.getWeatherData(); // Fetch live weather
     this.subs.add(this.api.getNotifications().subscribe(n => {
-      this.notifications = n;
+      this.notifications.set(n);
       // Show alert if new notification arrives and alerts enabled (simplified check)
-      if (this.alertsEnabled && n.length > 0) {
+      if (this.alertsEnabled() && n.length > 0) {
         // Just toast the latest one if it's new, or generic. 
         // For now, let's just log or show generic to avoid spam on load.
         // real implementation would track 'seen' IDs. 
@@ -2566,7 +2576,7 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
       }
     }));
     this.subs.add(this.api.getEnergyStats().subscribe(e => {
-      this.energyStats = e;
+      this.energyStats.set(e);
       this.initEnergyChart();
     }));
 
@@ -2582,8 +2592,8 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
       this.refreshLiveReadings();
 
       // Also update graph if a sensor is selected (every 2s is fine for live graph)
-      if (this.selectedHistorySensor) {
-        this.fetchSensorHistory(this.selectedHistorySensor);
+      if (this.selectedHistorySensor()) {
+        this.fetchSensorHistory(this.selectedHistorySensor());
       }
     }, 2000);
   }
@@ -2622,7 +2632,7 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
 
   loadDevices() {
     this.deviceService.getMyDevices().subscribe((data: Device[]) => {
-      this.devices = data;
+      this.devices.set(data);
 
       // Fetch stats for all sensors (Temp, Humidity, etc.)
       const sensors = data.filter(d => d.type === 0 && (
@@ -2636,8 +2646,8 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
         this.fetchDeviceStats(sensor.name);
       });
 
-      if (this.selectedRoom) {
-        this.roomDevices = this.devices.filter(d => d.subAccountId === this.selectedRoom!.id);
+      if (this.selectedRoom()) {
+        this.roomDevices.set(this.devices().filter(d => d.subAccountId === this.selectedRoom()!.id));
       }
     });
   }
@@ -2650,26 +2660,26 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
     }
 
     console.log('Filtering rooms for child user. Allowed rooms:', user.allowedRoomIds);
-    console.log('Available rooms before filter:', this.rooms.map(r => ({ id: r.id, name: r.name })));
+    console.log('Available rooms before filter:', this.rooms().map(r => ({ id: r.id, name: r.name })));
 
     // Filter rooms to only show allowed ones
-    this.rooms = this.rooms.filter(room => {
+    this.rooms.set(this.rooms().filter(room => {
       const isAllowed = user.allowedRoomIds!.includes(room.id);
       console.log(`Room ${room.name} (${room.id}): ${isAllowed ? 'ALLOWED' : 'BLOCKED'}`);
       return isAllowed;
-    });
+    }));
 
-    console.log('Available rooms after filter:', this.rooms.map(r => ({ id: r.id, name: r.name })));
+    console.log('Available rooms after filter:', this.rooms().map(r => ({ id: r.id, name: r.name })));
   }
 
   // Settings Flags
-  soundEnabled = true;
-  alertsEnabled = true;
-  userGender: string = '';
+  userGender = signal<'male' | 'female'>('male');
+  soundEnabled = signal(true);
+  alertsEnabled = signal(true);
 
 
   playClickSound() {
-    if (!this.soundEnabled) return;
+    if (!this.soundEnabled()) return;
     try {
       const audio = new Audio('assets/ding.mp3');
       audio.volume = 0.5;
@@ -2683,7 +2693,7 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
   toastType: 'info' | 'error' | 'success' = 'info';
 
   toast(msg: string, type: 'info' | 'error' | 'success' = 'info') {
-    if (!this.alertsEnabled) return;
+    if (!this.alertsEnabled()) return;
     this.toastMsg = msg;
     this.toastType = type;
     this.playClickSound(); // Sound on alert
@@ -2704,7 +2714,7 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
 
   loadRecommendations() {
     this.subs.add(this.api.getRecommendations().subscribe(recs => {
-      this.recommendations = recs;
+      this.recommendations.set(recs);
     }));
   }
 
@@ -2726,7 +2736,7 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
 
     if (rec.id === 'rec_blinds') {
       // Sync local state if exist
-      this.curtainOpen = !newState;
+      this.curtainOpen.set(!newState);
     }
   }
 
@@ -2736,10 +2746,10 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
       return 'N/A';
     }
 
-    if (this.tempUnit === 'F') {
+    if (this.tempUnit() === 'F') {
       return Math.round((celsius * 9 / 5) + 32) + '°F';
     }
-    return Math.round(celsius) + '°C';
+    return Math.round(celsius!) + '°C';
   }
 
   // Sensor stats per device (Temp, Humidity, etc.)
@@ -2781,11 +2791,11 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
 
   // Get real room data from devices
   getRoomTemperature(roomName: string): string {
-    const room = this.rooms.find(r => r.name === roomName);
+    const room = this.rooms().find(r => r.name === roomName);
     if (!room) return 'N/A';
 
-    const roomDevices = this.devices.filter(d => d.subAccountId === room.id && d.type === 0);
-    const tempSensor = roomDevices.find(d => d.sensorType === 'Heat' || d.name.toLowerCase().includes('temp'));
+    const roomDevicesList = this.devices().filter(d => d.subAccountId === room.id && d.type === 0);
+    const tempSensor = roomDevicesList.find(d => d.sensorType === 'Heat' || d.name.toLowerCase().includes('temp'));
 
     if (!tempSensor) return 'N/A';
 
@@ -2794,11 +2804,11 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
   }
 
   getRoomHumidity(roomName: string): string {
-    const room = this.rooms.find(r => r.name === roomName);
+    const room = this.rooms().find(r => r.name === roomName);
     if (!room) return 'N/A';
 
-    const roomDevices = this.devices.filter(d => d.subAccountId === room.id && d.type === 0);
-    const humiditySensor = roomDevices.find(d => d.sensorType === 'Humidity' || d.name.toLowerCase().includes('humidity'));
+    const roomDevicesList = this.devices().filter(d => d.subAccountId === room.id && d.type === 0);
+    const humiditySensor = roomDevicesList.find(d => d.sensorType === 'Humidity' || d.name.toLowerCase().includes('humidity'));
 
     if (!humiditySensor) return 'N/A';
 
@@ -2807,20 +2817,20 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
   }
 
   hasAnyLightsOn(roomName: string): boolean {
-    const room = this.rooms.find(r => r.name === roomName);
+    const room = this.rooms().find(r => r.name === roomName);
     if (!room) return false;
 
-    const roomDevices = this.devices.filter(d => d.subAccountId === room.id && d.type === 1);
-    const lights = roomDevices.filter(d => d.name.toLowerCase().includes('light'));
+    const roomDevicesList = this.devices().filter(d => d.subAccountId === room.id && d.type === 1);
+    const lights = roomDevicesList.filter(d => d.name.toLowerCase().includes('light'));
     return lights.some(light => light.isActive);
   }
 
   hasAnyDoorsLocked(roomName: string): boolean {
-    const room = this.rooms.find(r => r.name === roomName);
+    const room = this.rooms().find(r => r.name === roomName);
     if (!room) return false;
 
-    const roomDevices = this.devices.filter(d => d.subAccountId === room.id && d.type === 1);
-    const doors = roomDevices.filter(d => d.name.toLowerCase().includes('door'));
+    const roomDevicesList = this.devices().filter(d => d.subAccountId === room.id && d.type === 1);
+    const doors = roomDevicesList.filter(d => d.name.toLowerCase().includes('door'));
     // If no doors, return false (unlocked)
     if (doors.length === 0) return false;
     // Return true if ALL doors are locked (not active = locked)
@@ -2832,7 +2842,7 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
     if (value === null) return 'N/A';
 
     // If showing temperature data and user prefers Fahrenheit, convert it
-    if (this.selectedHistorySensor.includes('Temperature') && this.tempUnit === 'F') {
+    if (this.selectedHistorySensor().includes('Temperature') && this.tempUnit() === 'F') {
       return Math.round((value * 9 / 5) + 32).toString();
     }
 
@@ -2844,14 +2854,14 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
     this.http.get(url).subscribe((data: any) => {
       // Current
       const currentCode = data.current.weather_code;
-      this.currentWeather = {
+      this.currentWeather.set({
         temp: Math.round(data.current.temperature_2m),
         icon: this.getWeatherIcon(currentCode),
         desc: this.getWeatherDesc(currentCode)
-      };
+      });
 
       // Daily
-      this.weather7Days = data.daily.time.map((t: string, i: number) => {
+      this.weather7Days.set(data.daily.time.map((t: string, i: number) => {
         const d = new Date(t);
         const dayName = d.toLocaleDateString('en-US', { weekday: 'short' });
         const min = Math.round(data.daily.temperature_2m_min[i]);
@@ -2862,7 +2872,7 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
           icon: this.getWeatherIcon(code),
           temp: Math.round((min + max) / 2) // Avg temp
         };
-      }).slice(0, 7);
+      }).slice(0, 7));
     });
   }
 
@@ -2888,7 +2898,7 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
     return 'Clear';
   }
 
-  rooms: RoomVM[] = [{
+  rooms = signal<RoomVM[]>([{
     id: '1', name: 'Garage', subtitle: 'Vehicle & Door Control', imageUrl: 'assets/foto/garage-new.jpg',
     temp: 18, humidity: 40, motion: false, smoke: false, leak: false, lights: true, curtainOpen: false, doorLocked: true
   },
@@ -2916,61 +2926,61 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
     id: '8', name: 'Hall', subtitle: 'Passage', imageUrl: 'https://images.unsplash.com/photo-1517817748493-49ec54a32465?auto=format&fit=crop&w=600&q=80',
     temp: 20, humidity: 30, motion: false, smoke: false, leak: false, lights: true, curtainOpen: true, doorLocked: true
   }
-  ];
+  ]);
 
-  selectedRoom: RoomVM | null = null;
-  devices: Device[] = [];
-  roomDevices: Device[] = [];
+  selectedRoom = signal<RoomVM | null>(null);
+  devices = signal<Device[]>([]);
+  roomDevices = signal<Device[]>([]);
 
   // Charts
   @ViewChild('energyChartCanvas') energyChartCanvas?: ElementRef<HTMLCanvasElement>;
   energyChart?: Chart;
 
   // Sensor States (Defaults or Active Room Proxies)
-  lightTargetLux = 500;
-  lightPercent = 50;
-  lightPercentProxy = 50;
-  tempTarget = 22;
-  tempPercent = 50;
-  minTempProxy = 15;
-  maxTempProxy = 30;
-  curtainOpen = true;
-  curtainTargetPos = 100;
-  waterLeak = false;
-  smokeAlert = false;
-  motionAlert = false;
+  lightTargetLux = signal(500);
+  lightPercent = signal(50);
+  lightPercentProxy = signal(50);
+  tempTarget = signal(22);
+  tempPercent = signal(50);
+  minTempProxy = signal(15);
+  maxTempProxy = signal(30);
+  curtainOpen = signal(true);
+  curtainTargetPos = signal(100);
+  waterLeak = signal(false);
+  smokeAlert = signal(false);
+  motionAlert = signal(false);
 
   // Mute controls for sensors
-  waterMuted = false;
-  smokeMuted = false;
-  motionMuted = false;
+  waterMuted = signal(false);
+  smokeMuted = signal(false);
+  motionMuted = signal(false);
 
 
 
   // Light sensor value
-  lightSensorLux = 500;
+  lightSensorLux = signal(500);
 
   // Light brightness control (0-100%)
-  lightBrightness = 75;
-  draggingBrightness = false;
+  lightBrightness = signal(75);
+  draggingBrightness = signal(false);
 
-  draggingLight = false;
-  draggingTemp = false;
-  draggingLightSensor = false;
+  draggingLight = signal(false);
+  draggingTemp = signal(false);
+  draggingLightSensor = signal(false);
 
 
 
   // Analytics
-  chartFilter = '24h';
+  chartFilter = signal('24h');
   @ViewChild('sensorHistoryChart') sensorHistoryCanvas?: ElementRef<HTMLCanvasElement>;
   historyChart?: Chart;
 
-  alarmHistory = [{ time: '10:42 AM', room: 'Kitchen', type: 'Crit', alert: 'Smoke', status: 'Resolved' },
+  alarmHistory = signal([{ time: '10:42 AM', room: 'Kitchen', type: 'Crit', alert: 'Smoke', status: 'Resolved' },
   { time: '09:15 AM', room: 'Kids Room', type: 'Warn', alert: 'Motion', status: 'Ack' },
   { time: 'Yesterday', room: 'Garage', type: 'Warn', alert: 'Door Unlocked', status: 'Fixed' },
   { time: 'Yesterday', room: 'Bathroom', type: 'Crit', alert: 'Water Leak', status: 'Resolved' },
   { time: 'Mon', room: 'Parent Bedroom', type: 'Info', alert: 'Temp > 26', status: 'Auto' },
-  ];
+  ]);
 
   // ... existing fields ...
 
@@ -2989,11 +2999,11 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
   }
 
   selectRoom(r: RoomVM) {
-    this.selectedRoom = r;
-    this.roomDevices = this.devices.filter(d => d.subAccountId === r.id);
+    this.selectedRoom.set(r);
+    this.roomDevices.set(this.devices().filter(d => d.subAccountId === r.id));
 
     // Fetch stats for any sensors in this room
-    this.roomDevices.forEach(device => {
+    this.roomDevices().forEach(device => {
       if (device.type === 0 && (
         device.sensorType === 'Heat' ||
         device.sensorType === 'Humidity' ||
@@ -3005,38 +3015,38 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
     });
 
     // Sync global vars to this room's state
-    this.lightPercent = r.lights ? 80 : 0;
-    this.curtainOpen = r.curtainOpen;
-    this.curtainTargetPos = r.curtainOpen ? 100 : 0;
-    this.tempTarget = r.temp;
-    this.waterLeak = r.leak;
-    this.smokeAlert = r.smoke;
-    this.motionAlert = r.motion;
+    this.lightPercent.set(r.lights ? 80 : 0);
+    this.curtainOpen.set(r.curtainOpen);
+    this.curtainTargetPos.set(r.curtainOpen ? 100 : 0);
+    this.tempTarget.set(r.temp);
+    this.waterLeak.set(r.leak);
+    this.smokeAlert.set(r.smoke);
+    this.motionAlert.set(r.motion);
   }
 
   clearSelection() {
-    this.selectedRoom = null;
+    this.selectedRoom.set(null);
     this.generateNotifications(); // Update list on exit
     setTimeout(() => this.initEnergyChart(), 50);
   }
 
   // Helper methods for organized device layout
   getLights(): Device[] {
-    return this.roomDevices
+    return this.roomDevices()
       .filter(d => d.type === 1 && d.name.toLowerCase().includes('light'))
       .sort((a, b) => a.name.localeCompare(b.name));
   }
 
   getDoors(): Device[] {
-    return this.roomDevices.filter(d => d.type === 1 && d.name.toLowerCase().includes('door'));
+    return this.roomDevices().filter(d => d.type === 1 && d.name.toLowerCase().includes('door'));
   }
 
   getWindowCurtainGroups(): Array<{ windowLeft?: Device, windowRight?: Device, curtain?: Device }> {
     const groups: Array<{ windowLeft?: Device, windowRight?: Device, curtain?: Device }> = [];
 
     // Extract window numbers
-    const windows = this.roomDevices.filter(d => d.type === 1 && d.name.toLowerCase().includes('window'));
-    const curtains = this.roomDevices.filter(d => d.type === 1 && d.name.toLowerCase().includes('curtain'));
+    const windows = this.roomDevices().filter(d => d.type === 1 && d.name.toLowerCase().includes('window'));
+    const curtains = this.roomDevices().filter(d => d.type === 1 && d.name.toLowerCase().includes('curtain'));
 
     // Group by window number (Window 1, Window 2, etc.)
     const windowNumbers = new Set<number>();
@@ -3079,49 +3089,49 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
   // ... (rest of OnInit) ...
 
   get anyRoomHasSmoke(): boolean {
-    return this.rooms.some(r => r.smoke);
+    return this.rooms().some(r => r.smoke);
   }
 
   get anyRoomHasLeak(): boolean {
-    return this.rooms.some(r => r.leak);
+    return this.rooms().some(r => r.leak);
   }
 
   get anyRoomHasMotion(): boolean {
-    return this.rooms.some(r => r.motion);
+    return this.rooms().some(r => r.motion);
   }
 
   dismissAllSmoke() {
-    this.rooms.forEach(r => {
+    this.rooms().forEach(r => {
       if (r.smoke) {
         r.smoke = false;
         this.api.removeClientNotification('client-smk-' + r.id);
       }
     });
-    if (this.selectedRoom) this.smokeAlert = false;
+    if (this.selectedRoom()) this.smokeAlert.set(false);
   }
 
   dismissAllLeak() {
-    this.rooms.forEach(r => {
+    this.rooms().forEach(r => {
       if (r.leak) {
         r.leak = false;
         this.api.removeClientNotification('client-leak-' + r.id);
       }
     });
-    if (this.selectedRoom) this.waterLeak = false;
+    if (this.selectedRoom()) this.waterLeak.set(false);
   }
 
   dismissAllMotion() {
-    this.rooms.forEach(r => {
+    this.rooms().forEach(r => {
       if (r.motion) {
         r.motion = false;
         this.api.removeClientNotification('client-mot-' + r.id);
       }
     });
-    if (this.selectedRoom) this.motionAlert = false;
+    if (this.selectedRoom()) this.motionAlert.set(false);
   }
 
   generateNotifications() {
-    this.rooms.forEach(r => {
+    this.rooms().forEach(r => {
       if (r.motion) {
         this.api.addClientNotification({
           id: 'client-mot-' + r.id,
@@ -3164,31 +3174,45 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
     // But if we want to show them in 'notif-widget' ON HOME PAGE too, we should subscribe to service.
     // Quick fix: Home still has a local 'notifications' array for the widget?
     // Let's update local array from service so the widget works too.
-    this.api.getNotifications().subscribe(n => this.notifications = n);
+    this.api.getNotifications().subscribe(n => this.notifications.set(n));
   }
 
   // Allow toggling sensors in Room Detail to update the state
   toggleSmoke() {
-    if (this.selectedRoom) {
-      this.selectedRoom.smoke = !this.selectedRoom.smoke;
-      this.smokeAlert = this.selectedRoom.smoke;
-      if (this.selectedRoom.smoke) {
+    if (this.selectedRoom()) {
+      this.selectedRoom()!.smoke = !this.selectedRoom()!.smoke;
+      this.smokeAlert.set(this.selectedRoom()!.smoke);
+      if (this.selectedRoom()!.smoke) {
         this.toast('⚠️ SMS & Email sent: Smoke detected!', 'error');
       } else {
-        this.api.removeClientNotification('client-smk-' + this.selectedRoom.id);
+        this.api.removeClientNotification('client-smk-' + this.selectedRoom()!.id);
       }
       this.generateNotifications();
     }
   }
 
+  toggleSecurity() {
+    this.securityArmed.update(v => !v);
+    if (this.securityArmed()) {
+      this.toast('🔒 Security System ARMED', 'success');
+      // Armed logic: if any room has motion/smoke, notify immediately
+      if (this.anyRoomHasMotion || this.anyRoomHasSmoke) {
+        this.generateNotifications();
+      }
+    } else {
+      this.toast('🔓 Security System DISARMED', 'info');
+    }
+    // TODO: Implement toggleSecurity in DashboardApiService
+  }
+
   toggleLeak() {
-    if (this.selectedRoom) {
-      this.selectedRoom.leak = !this.selectedRoom.leak;
-      this.waterLeak = this.selectedRoom.leak;
-      if (this.selectedRoom.leak) {
+    if (this.selectedRoom()) {
+      this.selectedRoom()!.leak = !this.selectedRoom()!.leak;
+      this.waterLeak.set(this.selectedRoom()!.leak);
+      if (this.selectedRoom()!.leak) {
         this.toast('⚠️ SMS & Email sent: Water Leak detected!', 'error');
       } else {
-        this.api.removeClientNotification('client-leak-' + this.selectedRoom.id);
+        this.api.removeClientNotification('client-leak-' + this.selectedRoom()!.id);
       }
       this.generateNotifications();
     }
@@ -3197,22 +3221,22 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
   // Also update these for existing methods called from template
   toggleSmokeAlert() { this.toggleSmoke(); }
   toggleWaterLeak() { this.toggleLeak(); }
-  toggleMotionAlert() {
-    if (this.selectedRoom) {
-      this.selectedRoom.motion = !this.selectedRoom.motion;
-      this.motionAlert = this.selectedRoom.motion;
-      if (this.selectedRoom.motion) {
-        this.toast('⚠️ SMS & Email sent: Motion detected!', 'info');
+  toggleMotion() {
+    if (this.selectedRoom()) {
+      this.selectedRoom()!.motion = !this.selectedRoom()!.motion;
+      this.motionAlert.set(this.selectedRoom()!.motion);
+      if (this.selectedRoom()!.motion) {
+        this.toast('🏃 Motion detected in ' + this.selectedRoom()!.name, 'info');
       } else {
-        this.api.removeClientNotification('client-mot-' + this.selectedRoom.id);
+        this.api.removeClientNotification('client-mot-' + this.selectedRoom()!.id);
       }
       this.generateNotifications();
     }
   }
 
   // --- RESTORED HELPERS ---
-  toggleLight() { this.lightPercent = this.lightPercent > 0 ? 0 : 100; this.lightPercentProxy = this.lightPercent; }
-  toggleCurtainWithBackend() { this.curtainOpen = !this.curtainOpen; this.curtainTargetPos = this.curtainOpen ? 100 : 0; }
+  toggleLight() { this.lightPercent.set(this.lightPercent() > 0 ? 0 : 100); this.lightPercentProxy.set(this.lightPercent()); }
+  toggleCurtainWithBackend() { this.curtainOpen.update(v => !v); this.curtainTargetPos.set(this.curtainOpen() ? 100 : 0); }
 
   toggleDevice(device: Device) {
     const isWindow = device.name.toLowerCase().startsWith('window');
@@ -3226,7 +3250,7 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
       else if (name.includes(' - Right')) partnerName = name.replace(' - Right', ' - Left');
 
       if (partnerName) {
-        const partner = this.roomDevices.find(d => d.name === partnerName);
+        const partner = this.roomDevices().find(d => d.name === partnerName);
         if (partner && partner.isActive) {
           partner.isActive = false; // Optimistic update
           this.deviceService.controlDevice(partner.id, 'toggle').subscribe({
@@ -3252,59 +3276,115 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
     });
   }
 
-  toggleWaterMute() { this.waterMuted = !this.waterMuted; }
-  toggleSmokeMute() { this.smokeMuted = !this.smokeMuted; }
-  toggleMotionMute() { this.motionMuted = !this.motionMuted; }
+  toggleLights() {
+    if (this.selectedRoom()) {
+      const room = this.selectedRoom()!;
+      room.lights = !room.lights;
+      this.lightPercent.set(room.lights ? 80 : 0);
+
+      const light = this.getLights().find(d => true);
+      if (light) {
+        this.deviceService.controlDevice(light.id, 'toggle').subscribe();
+      }
+    }
+  }
+
+  muteWater() { this.waterMuted.update(v => !v); }
+  muteSmoke() { this.smokeMuted.update(v => !v); }
+  muteMotion() { this.motionMuted.update(v => !v); }
 
   getMotionVideoSource(): string {
     return 'assets/motion-male.mp4';
   }
 
   reloadAll() {
-    this.loading = true;
-    setTimeout(() => this.loading = false, 500);
+    this.loading.set(true);
+    setTimeout(() => this.loading.set(false), 500);
   }
 
+  toggleOven() {
+    this.ovenActive.update(v => !v);
+    if (this.ovenActive()) this.playClickSound();
+  }
+  toggleEV() {
+    this.evCharging.update(v => !v);
+    if (this.evCharging()) this.playClickSound();
+  }
+  toggleGoodMode() {
+    this.goodMode.update(v => !v);
+    if (this.goodMode()) {
+      this.cinemaMode.set(false);
+      this.moodLighting.set(true);
+      this.playClickSound();
+    }
+  }
 
+  toggleCinemaMode() {
+    this.cinemaMode.update(v => !v);
+    if (this.cinemaMode()) {
+      this.goodMode.set(false);
+      this.moodLighting.set(true);
+      this.playClickSound();
+    }
+  }
 
+  toggleMoodLighting() {
+    this.moodLighting.update(v => !v);
+    if (this.moodLighting()) this.playClickSound();
+  }
 
+  toggleLightSlider() {
+    this.lightPercent.update(v => v === 0 ? 80 : 0);
+  }
 
   triggerScene(mode: string) {
     if (mode === 'Good') {
-      this.goodMode = !this.goodMode;
-      this.cinemaMode = false;
-      this.moodLighting = false;
+      this.goodMode.update(v => !v);
+      this.cinemaMode.set(false);
+      this.moodLighting.set(false);
     }
     if (mode === 'Cinema') {
-      this.cinemaMode = !this.cinemaMode;
-      this.goodMode = false;
-      this.moodLighting = false;
+      this.cinemaMode.update(v => !v);
+      this.goodMode.set(false);
+      this.moodLighting.set(false);
     }
     if (mode === 'Mood') {
-      this.moodLighting = !this.moodLighting;
-      this.goodMode = false;
-      this.cinemaMode = false;
+      this.moodLighting.update(v => !v);
+      this.goodMode.set(false);
+      this.cinemaMode.set(false);
 
       // Simulate mood effect
-      if (this.moodLighting) {
-        this.lightPercent = 30; // Dim lights
-        this.curtainOpen = false; // Close curtains
+      if (this.moodLighting()) {
+        this.lightPercent.set(30); // Dim lights
+        this.curtainOpen.set(false); // Close curtains
       } else {
-        this.lightPercent = 80; // Restore lights
-        this.curtainOpen = true; // Open curtains
+        this.lightPercent.set(80); // Restore lights
+        this.curtainOpen.set(true); // Open curtains
       }
-      this.curtainTargetPos = this.curtainOpen ? 100 : 0;
-      this.lightPercentProxy = this.lightPercent;
+      this.curtainTargetPos.set(this.curtainOpen() ? 100 : 0);
+      this.lightPercentProxy.set(this.lightPercent());
     }
 
     // Redirect to Scenes page if activated
-    if (this.goodMode || this.cinemaMode || this.moodLighting) {
+    if (this.goodMode() || this.cinemaMode() || this.moodLighting()) {
       setTimeout(() => this.router.navigate(['/scenes']), 300); // Small delay for visual feedback
     }
   }
 
+  handleTempChange(val: number) {
+    this.tempTarget.set(val);
+    if (this.selectedRoom()) {
+      this.selectedRoom()!.temp = val;
+    }
+  }
+
+  handleCurtainChange(val: number) {
+    this.curtainTargetPos.set(val);
+    this.curtainOpen.set(val > 0);
+  }
+
   initEnergyChart() {
-    if (!this.energyChartCanvas || this.selectedRoom) return;
+    if (!this.energyChartCanvas || this.selectedRoom()) return;
     const ctx = this.energyChartCanvas.nativeElement.getContext('2d');
     if (!ctx) return;
 
@@ -3344,7 +3424,7 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
   }
 
   setFilter(f: string) {
-    this.chartFilter = f;
+    this.chartFilter.set(f);
     // Simulate data update
     this.initHistoryChart();
   }
@@ -3359,7 +3439,7 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
     // Mock Data based on filter
     let labels = [];
     let data1 = [];
-    let points = this.chartFilter === '12h' ? 12 : (this.chartFilter === '24h' ? 24 : 48);
+    let points = this.chartFilter() === '12h' ? 12 : (this.chartFilter() === '24h' ? 24 : 48);
 
     for (let i = 0; i < points; i++) {
       labels.push(i + 'h');
@@ -3393,11 +3473,37 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
   }
 
   toggleNotif(id: string) {
-    this.expandedNotifId = this.expandedNotifId === id ? null : id;
+    this.expandedNotifId.set(this.expandedNotifId() === id ? null : id);
   }
 
   getNotifById(id: string) {
-    return this.notifications.find(n => n.id === id);
+    return this.notifications().find(n => n.id === id);
+  }
+
+  openVoiceModal() {
+    this.showVoiceModal.set(true);
+    this.isListening.set(true);
+    if (this.soundEnabled()) this.playClickSound();
+  }
+
+  closeVoiceModal() {
+    this.showVoiceModal.set(false);
+    this.isListening.set(false);
+  }
+  toggleExpandedNotif(id: string) {
+    this.expandedNotifId.update(currentId => currentId === id ? null : id);
+  }
+
+  onSensorClick(sensor: string) {
+    this.selectedHistorySensor.set(sensor);
+    this.fetchSensorHistory(this.selectedHistorySensor());
+  }
+
+  selectTimeRange(range: string) {
+    this.selectedTimeRange.set(range);
+    if (this.selectedHistorySensor()) {
+      this.fetchSensorHistory(this.selectedHistorySensor());
+    }
   }
 
   // --- VOICE CONTROL ---
@@ -3405,7 +3511,7 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
     console.log('ğŸ¤ Mikrofon tÄ±klandÄ±');
 
     // EÄŸer zaten dinliyorsa durdur
-    if (this.isListening) {
+    if (this.isListening()) {
       this.stopListening();
       return;
     }
@@ -3427,8 +3533,8 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
     recognition.continuous = false;
 
     // UI'yi gÃ¶ster
-    this.isListening = true;
-    this.showVoiceModal = true;
+    this.isListening.set(true);
+    this.showVoiceModal.set(true);
     console.log('ğŸ”´ Dinleme baÅŸladÄ±');
 
     // BaÅŸlama eventi
@@ -3473,13 +3579,13 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
   }
 
   private stopListening() {
-    this.isListening = false;
-    this.showVoiceModal = false;
+    this.isListening.set(false);
+    this.showVoiceModal.set(false);
     console.log('â¹ï¸ Dinleme durduruldu');
   }
 
   private processVoiceCommand(command: string) {
-    console.log('ğŸ” Komut iÅŸleniyor:', command);
+    console.log('ğŸ” Komut iÅŸleniyor:', command);
 
     // Oda eÅŸleÅŸtirmeleri
     const roomMap = [{ words: ['salon'], room: { id: '3', name: 'Salon' } },
@@ -3496,7 +3602,7 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
     for (const mapping of roomMap) {
       for (const word of mapping.words) {
         if (command.includes(word)) {
-          const room = this.rooms.find(r => r.id === mapping.room.id);
+          const room = this.rooms().find(r => r.id === mapping.room.id);
           if (room) {
             console.log(`âœ… Oda bulundu: ${mapping.room.name}`);
             this.selectRoom(room);
@@ -3544,10 +3650,10 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
     if (this.brightnessTimeout) clearTimeout(this.brightnessTimeout);
     this.brightnessTimeout = setTimeout(() => {
       // API call to save brightness
-      if (this.selectedRoom) {
-        this.http.put(`/api/rooms/${this.selectedRoom.id}/brightness`, { brightness: this.lightBrightness })
+      if (this.selectedRoom()) {
+        this.http.put(`/api/rooms/${this.selectedRoom()!.id}/brightness`, { brightness: this.lightBrightness() })
           .subscribe({
-            next: () => console.log('Brightness saved:', this.lightBrightness),
+            next: () => console.log('Brightness saved:', this.lightBrightness()),
             error: (err) => console.error('Failed to save brightness:', err)
           });
       }
@@ -3555,14 +3661,14 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
   }
 
   // Drag
-  startTempDrag(e: any) { this.draggingTemp = true; }
+  startTempDrag(e: any) { this.draggingTemp.set(true); }
   // Drag center
   brightnessCenter = { x: 0, y: 0 };
 
-  startLightDrag(e: any) { this.draggingLight = true; }
-  startLightSensorDrag(e: any) { this.draggingLightSensor = true; }
+  startLightDrag(e: any) { this.draggingLight.set(true); }
+  startLightSensorDrag(e: any) { this.draggingLightSensor.set(true); }
   startBrightnessDrag(e: any, device: Device) {
-    this.draggingBrightness = true;
+    this.draggingBrightness.set(true);
     this.activeDraggingDevice = device;
     e.preventDefault(); // Prevent text selection/scroll
     const target = e.currentTarget as HTMLElement;
@@ -3571,23 +3677,23 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
   }
 
   @HostListener('window:mouseup') @HostListener('window:touchend')
-  stopDrag() { this.draggingTemp = false; this.draggingLight = false; this.draggingLightSensor = false; this.draggingBrightness = false; }
+  stopDrag() { this.draggingTemp.set(false); this.draggingLight.set(false); this.draggingLightSensor.set(false); this.draggingBrightness.set(false); }
 
   @HostListener('window:mousemove', ['$event']) @HostListener('window:touchmove', ['$event'])
   onMove(e: any) {
-    if (this.draggingTemp) {
-      this.tempPercent = Math.min(100, Math.max(0, this.tempPercent + (e.movementX || 0) * 0.5));
-      this.tempTarget = Math.round(15 + (this.tempPercent / 100) * 15);
+    if (this.draggingTemp()) {
+      this.tempPercent.set(Math.min(100, Math.max(0, this.tempPercent() + (e.movementX || 0) * 0.5)));
+      this.tempTarget.set(Math.round(15 + (this.tempPercent() / 100) * 15));
     }
-    if (this.draggingLight) {
-      this.lightPercent = Math.min(100, Math.max(0, this.lightPercent + (e.movementX || 0) * 0.5));
-      this.lightPercentProxy = this.lightPercent;
-      this.lightTargetLux = Math.round(this.lightPercent * 10);
+    if (this.draggingLight()) {
+      this.lightPercent.set(Math.min(100, Math.max(0, this.lightPercent() + (e.movementX || 0) * 0.5)));
+      this.lightPercentProxy.set(this.lightPercent());
+      this.lightTargetLux.set(Math.round(this.lightPercent() * 10));
     }
-    if (this.draggingLightSensor) {
-      this.lightSensorLux = Math.min(1000, Math.max(0, this.lightSensorLux + (e.movementX || 0) * 2));
+    if (this.draggingLightSensor()) {
+      this.lightSensorLux.set(Math.min(1000, Math.max(0, this.lightSensorLux() + (e.movementX || 0) * 2)));
     }
-    if (this.draggingBrightness) {
+    if (this.draggingBrightness()) {
       const clientX = e.clientX || (e.touches && e.touches[0].clientX);
       const clientY = e.clientY || (e.touches && e.touches[0].clientY);
 
@@ -3610,7 +3716,7 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
 
       // If we have an active device, we could set its specific brightness here
       // But for now we use global lightBrightness for visual sync
-      this.lightBrightness = newBrightness;
+      this.lightBrightness.set(newBrightness);
 
       this.saveBrightnessToBackend(); // Save to backend with debounce
     }
@@ -3622,13 +3728,13 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
   getBrightnessThumbX(device?: Device): number {
     // We use global lightBrightness for UI consistency across all light cards for now
     // or we could use device.brightness if added
-    const brightness = device && device.isActive ? 75 : (device ? 0 : this.lightBrightness);
+    const brightness = device && device.isActive ? 75 : (device ? 0 : this.lightBrightness());
     const angleRad = (brightness / 100) * 2 * Math.PI - (Math.PI / 2);
     return 50 + 45 * Math.cos(angleRad);
   }
 
   getBrightnessThumbY(device?: Device): number {
-    const brightness = device && device.isActive ? 75 : (device ? 0 : this.lightBrightness);
+    const brightness = device && device.isActive ? 75 : (device ? 0 : this.lightBrightness());
     const angleRad = (brightness / 100) * 2 * Math.PI - (Math.PI / 2);
     return 50 + 45 * Math.sin(angleRad);
   }
@@ -3636,8 +3742,8 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
   // --- SENSOR ANALYTICS LOGIC ---
 
   fetchSensorHistory(sensorType: string, timeRange?: string) {
-    this.selectedHistorySensor = sensorType;
-    if (timeRange) this.selectedTimeRange = timeRange;
+    this.selectedHistorySensor.set(sensorType);
+    if (timeRange) this.selectedTimeRange.set(timeRange);
 
     const unitMap: Record<string, string[]> = {
       'Temperature': ['°C'],
@@ -3656,10 +3762,10 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
       '24h': 1440,
       '1w': 10080
     };
-    const minutes = minutesMap[this.selectedTimeRange] || 1440;
+    const minutes = minutesMap[this.selectedTimeRange()] || 1440;
 
     console.log(`\n=== FETCHING DATA ===`);
-    console.log(`Sensor: ${sensorType}, Range: ${this.selectedTimeRange} (${minutes} min)`);
+    console.log(`Sensor: ${sensorType}, Range: ${this.selectedTimeRange()} (${minutes} min)`);
     console.log(`Current time: ${new Date().toISOString()}`);
 
     this.http.get<any[]>(`http://localhost:5083/api/readings?minutes=${minutes}`).subscribe({
@@ -3673,49 +3779,49 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
 
         console.log(`After unit filter: ${filtered.length} readings`);
 
-        this.historyData = filtered.sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime());
+        this.historyData.set(filtered.sort((a: any, b: any) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime()));
 
         // Aggressive downsampling for smooth performance - target ~100-200 points
         const targetPoints = 150;
 
-        if (this.historyData.length > targetPoints) {
-          const samplingRate = Math.ceil(this.historyData.length / targetPoints);
+        if (this.historyData().length > targetPoints) {
+          const samplingRate = Math.ceil(this.historyData().length / targetPoints);
           const downsampled = [];
-          for (let i = 0; i < this.historyData.length; i += samplingRate) {
-            downsampled.push(this.historyData[i]);
+          for (let i = 0; i < this.historyData().length; i += samplingRate) {
+            downsampled.push(this.historyData()[i]);
           }
           // Always include the last point to preserve time range
-          if (downsampled[downsampled.length - 1] !== this.historyData[this.historyData.length - 1]) {
-            downsampled.push(this.historyData[this.historyData.length - 1]);
+          if (downsampled[downsampled.length - 1] !== this.historyData()[this.historyData().length - 1]) {
+            downsampled.push(this.historyData()[this.historyData().length - 1]);
           }
-          console.log(`Downsampled from ${this.historyData.length} to ${downsampled.length} points (every ${samplingRate}th point)`);
-          this.historyData = downsampled;
+          console.log(`Downsampled from ${this.historyData().length} to ${downsampled.length} points (every ${samplingRate}th point)`);
+          this.historyData.set(downsampled);
         }
 
-        if (this.historyData.length > 0) {
-          console.log(`FIRST: ${this.historyData[0].timestamp}`);
-          console.log(`LAST: ${this.historyData[this.historyData.length - 1].timestamp}`);
+        if (this.historyData().length > 0) {
+          console.log(`FIRST: ${this.historyData()[0].timestamp}`);
+          console.log(`LAST: ${this.historyData()[this.historyData().length - 1].timestamp}`);
         } else {
           console.warn('NO DATA after filtering!');
         }
 
-        const vals = this.historyData.map(d => d.value);
+        const vals = this.historyData().map((d: any) => d.value);
         if (vals.length) {
-          this.minVal = Math.min(...vals);
-          this.maxVal = Math.max(...vals);
-          this.avgVal = vals.reduce((a, b) => a + b, 0) / vals.length;
+          this.minVal.set(Math.min(...vals));
+          this.maxVal.set(Math.max(...vals));
+          this.avgVal.set(vals.reduce((a: number, b: number) => a + b, 0) / vals.length);
         } else {
-          this.minVal = null;
-          this.maxVal = null;
-          this.avgVal = null;
+          this.minVal.set(null);
+          this.maxVal.set(null);
+          this.avgVal.set(null);
         }
 
         // Force complete UI refresh and recalculate paths
-        this.historyData = [...this.historyData];
+        this.historyData.set([...this.historyData()]);
         this._cachedHistoryPath = this.calculateHistoryPath();
         this._cachedHistoryGradientPath = this.calculateHistoryGradientPath();
-        this.chartUpdateKey = Date.now(); // Change key to force re-render
-        setTimeout(() => this.cdr.detectChanges(), 0);
+        this.chartUpdateKey.update(k => k + 1); // Increment to force re-render
+        // DetectChanges removed - using Signals/OnPush
 
         console.log(`=== DONE ===\n`);
       },
@@ -3728,12 +3834,12 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
   }
 
   private calculateHistoryPath(): string {
-    if (!this.historyData || this.historyData.length < 2) return '';
+    if (!this.historyData() || this.historyData().length < 2) return '';
 
     const width = 800;
     const height = 180;
 
-    const values = this.historyData.map(d => d.value);
+    const values = this.historyData().map((d: any) => d.value);
     let min = Math.min(...values);
     let max = Math.max(...values);
 
@@ -3741,8 +3847,8 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
     min -= range * 0.1;
     max += range * 0.1;
 
-    const points = this.historyData.map((d, i) => {
-      const x = (i / Math.max(1, this.historyData.length - 1)) * width;
+    const points = this.historyData().map((d: any, i: number) => {
+      const x = (i / Math.max(1, this.historyData().length - 1)) * width;
       const normalizedY = (d.value - min) / (max - min);
       const y = height - (normalizedY * height);
       return `${x},${y}`;
@@ -3770,17 +3876,17 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
   }
 
   getHistoryLabel(i: number): string {
-    if (!this.historyData.length) return '';
+    if (!this.historyData().length) return '';
 
-    const dataIndex = Math.floor((this.historyData.length - 1) * i / 4);
-    const dataPoint = this.historyData[dataIndex];
+    const dataIndex = Math.floor((this.historyData().length - 1) * i / 4);
+    const dataPoint = this.historyData()[dataIndex];
 
     if (!dataPoint) return '';
 
     const time = new Date(dataPoint.timestamp);
 
     // For longer time ranges, show date + time
-    if (this.selectedTimeRange === '1w' || this.selectedTimeRange === '24h') {
+    if (this.selectedTimeRange() === '1w' || this.selectedTimeRange() === '24h') {
       const month = (time.getMonth() + 1).toString().padStart(2, '0');
       const day = time.getDate().toString().padStart(2, '0');
       const hours = time.getHours().toString().padStart(2, '0');
@@ -3796,23 +3902,22 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
   }
 
   get yAxisLabels(): (number | string)[] {
-    if (!this.minVal || !this.maxVal) return [];
+    if (this.minVal() === null || this.maxVal() === null) return [];
 
-    let min = this.minVal;
-    let max = this.maxVal;
+    let min = this.minVal()!;
+    let max = this.maxVal()!;
 
     // Convert to Fahrenheit if showing temperature and user prefers F
-    if (this.selectedHistorySensor.includes('Temperature') && this.tempUnit === 'F') {
+    if (this.selectedHistorySensor().includes('Temperature') && this.tempUnit() === 'F') {
       min = (min * 9 / 5) + 32;
       max = (max * 9 / 5) + 32;
     }
 
     const range = max - min;
-    const step = range / 3;
     return [
       Math.round(min),
-      Math.round(min + step),
-      Math.round(min + step * 2),
+      Math.round(min + range * 0.25),
+      Math.round(min + range * 0.5),
       Math.round(max)
     ];
   }
@@ -3820,11 +3925,11 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
   // Initial Fetch - Load Temperature data on startup and ensure it persists
   initAnalytics() {
     // Set default sensor if none selected
-    if (!this.selectedHistorySensor) {
-      this.selectedHistorySensor = 'Temperature';
+    if (!this.selectedHistorySensor()) {
+      this.selectedHistorySensor.set('Temperature');
     }
     // Fetch data immediately
-    this.fetchSensorHistory(this.selectedHistorySensor);
+    this.fetchSensorHistory(this.selectedHistorySensor());
   }
 
 }

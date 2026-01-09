@@ -83,9 +83,9 @@ builder.Services.AddScoped<IAuditLogRepository, MongoAuditLogRepository>();
 // Arayüzü somut sınıfa bağla (Dependency Injection)
 builder.Services.AddScoped<IApplicationDbContext>(provider => provider.GetRequiredService<ApplicationDbContext>());
 builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<IoTendra.Application.Interfaces.ICurrentUserService, IoTendra.Infrastructure.Services.CurrentUserService>();
 builder.Services.AddScoped<ITenantService, TenantService>();
 builder.Services.AddScoped<ISubAccountService, SubAccountService>();
-builder.Services.AddScoped<IDeviceService, DeviceService>();
 
 // Role-based authorization services
 builder.Services.AddScoped<IoTendra.Application.Common.Interfaces.IAuthorizationService, IoTendra.Infrastructure.Services.AuthorizationService>();
@@ -110,7 +110,15 @@ builder.Services.AddHostedService<IoTendra.Infrastructure.Services.MqttWorkerSer
 builder.Services.AddHostedService<IoTendra.Infrastructure.Services.SceneSchedulerService>();
 
 // MediatR servisini kaydet (Application katmanındaki tüm Handler'ları bulur)
-builder.Services.AddMediatR(cfg => cfg.RegisterServicesFromAssembly(typeof(IoTendra.Application.Features.Readings.Commands.CreateReadingCommand).Assembly));
+builder.Services.AddMediatR(cfg =>
+{
+    cfg.RegisterServicesFromAssembly(typeof(IoTendra.Application.Features.Readings.Commands.CreateReadingCommand).Assembly);
+    
+    // Register pipeline behaviors (order matters - they execute in registration order)
+    cfg.AddBehavior(typeof(IPipelineBehavior<,>), typeof(IoTendra.Application.Common.Behaviors.PerformanceBehavior<,>));
+    cfg.AddBehavior(typeof(IPipelineBehavior<,>), typeof(IoTendra.Application.Common.Behaviors.ValidationBehavior<,>));
+    cfg.AddBehavior(typeof(IPipelineBehavior<,>), typeof(IoTendra.Application.Common.Behaviors.ExceptionHandlingBehavior<,>));
+});
 builder.Services.AddScoped<RuleEngineService>();
 builder.Services.AddScoped<IoTendra.Application.Services.IDeviceHealthRuleService, IoTendra.Application.Services.DeviceHealthRuleService>();
 
@@ -192,41 +200,31 @@ using (var scope = app.Services.CreateScope())
         var context = services.GetRequiredService<ApplicationDbContext>();
         
         // Use migrations instead of EnsureCreated to preserve data
-        try { await context.Database.MigrateAsync(); } catch (Exception ex) { Console.WriteLine($"Migration error: {ex.Message}"); }
 
         // 0. Cleanup Legacy Rooms
-        try { await DatabaseCleaner.CleanupLegacyRoomsAsync(context); } catch (Exception ex) { Console.WriteLine($"Cleanup error: {ex.Message}"); }
         
         // Seed Permissions (Critical for Role Editing)
-        try { await DatabaseSeeder.SeedPermissionsAsync(context); } catch (Exception ex) { Console.WriteLine($"SeedPermissions error: {ex.Message}"); }
 
         // Seed system roles if none exist
         try { 
             var roleService = services.GetRequiredService<IRoleService>();
             await roleService.InitializeSystemRolesAsync();
-        } catch (Exception ex) { Console.WriteLine($"InitializeSystemRoles error: {ex.Message}"); }
         
         // Seed system tenant and admin user
-        try { await DatabaseSeeder.SeedAdminUserAsync(context); } catch (Exception ex) { Console.WriteLine($"SeedAdminUser error: {ex.Message}"); }
 
         // Seed role permissions based on hardcoded rules
-        try { await DatabaseSeeder.SeedRolePermissionsAsync(context); } catch (Exception ex) { Console.WriteLine($"SeedRolePermissions error: {ex.Message}"); }
 
         // Seed Devices and Mock Readings
-        try { await DatabaseSeeder.SeedDevicesAsync(context); } catch (Exception ex) { Console.WriteLine($"SeedDevices error: {ex.Message}"); }
 
         try {
             var sensorRepo = services.GetRequiredService<ISensorReadingRepository>();
             await DatabaseSeeder.SeedReadingsAsync(context, sensorRepo);
-        } catch (Exception ex) { Console.WriteLine($"SeedReadings error: {ex.Message}"); }
         
-        Console.WriteLine("Database initialization check completed");
     }
     catch (Exception ex)
     {
         var logger = services.GetRequiredService<ILogger<Program>>();
         logger.LogError(ex, "Database initialization error: {Message}", ex.Message);
-        Console.WriteLine($"Database error: {ex.Message}");
     }
 }
 

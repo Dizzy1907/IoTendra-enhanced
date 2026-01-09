@@ -24,23 +24,8 @@ namespace IoTendra.Api.Middleware
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Beklenmeyen bir hata oluştu: {Message}", ex.Message);
-                
-                // Additional console logging for immediate visibility
-                Console.WriteLine($"[GLOBAL EXCEPTION] ==================");
-                Console.WriteLine($"[GLOBAL EXCEPTION] Path: {context.Request.Method} {context.Request.Path}");
-                Console.WriteLine($"[GLOBAL EXCEPTION] Type: {ex.GetType().FullName}");
-                Console.WriteLine($"[GLOBAL EXCEPTION] Message: {ex.Message}");
-                Console.WriteLine($"[GLOBAL EXCEPTION] Stack Trace:");
-                Console.WriteLine(ex.StackTrace);
-                
-                if (ex.InnerException != null)
-                {
-                    Console.WriteLine($"[GLOBAL EXCEPTION] Inner Exception: {ex.InnerException.Message}");
-                    Console.WriteLine($"[GLOBAL EXCEPTION] Inner Stack Trace:");
-                    Console.WriteLine(ex.InnerException.StackTrace);
-                }
-                Console.WriteLine($"[GLOBAL EXCEPTION] ==================");
+                // SECURITY: Only use ILogger - never expose stack traces to console
+                _logger.LogError(ex, "Unhandled exception occurred");
                 
                 await HandleExceptionAsync(context, ex);
             }

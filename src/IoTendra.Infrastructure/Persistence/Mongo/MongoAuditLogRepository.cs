@@ -68,7 +68,6 @@ namespace IoTendra.Infrastructure.Persistence.Mongo
             {
                 // Fallback: If audit log fails, do NOT break the business transaction (e.g. Login)
                 // In production, we might write to a fallback file or logger.
-                Console.WriteLine($"[Audit Log Failure] Failed to log event: {auditLog.EventType}");
             }
         }
 

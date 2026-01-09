@@ -10,7 +10,6 @@ namespace IoTendra.Infrastructure.Utils
     {
         public static async Task CleanupLegacyRoomsAsync(ApplicationDbContext context)
         {
-            Console.WriteLine("[DatabaseCleaner] Starting removal of unwanted legacy rooms...");
             
             var roomsToRemove = new[] { 
                 "Salon", "Office", "Offisce", 
@@ -24,7 +23,6 @@ namespace IoTendra.Infrastructure.Utils
             
             if (devicesToDelete.Any())
             {
-                Console.WriteLine($"[DatabaseCleaner] Found {devicesToDelete.Count} devices to delete");
                 context.Devices.RemoveRange(devicesToDelete);
             }
             
@@ -35,7 +33,6 @@ namespace IoTendra.Infrastructure.Utils
             
             if (scenesToDelete.Any())
             {
-                Console.WriteLine($"[DatabaseCleaner] Found {scenesToDelete.Count} scenes to delete");
                 context.SmartScenes.RemoveRange(scenesToDelete);
             }
             
@@ -47,7 +44,6 @@ namespace IoTendra.Infrastructure.Utils
             
             if (rulesToDelete.Any())
             {
-                Console.WriteLine($"[DatabaseCleaner] Found {rulesToDelete.Count} automation rules to delete");
                 context.AutomationRules.RemoveRange(rulesToDelete);
             }
             
@@ -58,13 +54,11 @@ namespace IoTendra.Infrastructure.Utils
 
             if (roomsToDelete.Any())
             {
-                Console.WriteLine($"[DatabaseCleaner] Found {roomsToDelete.Count} rooms to delete");
                 context.SubAccounts.RemoveRange(roomsToDelete);
             }
 
             await context.SaveChangesAsync();
             
-            Console.WriteLine("[DatabaseCleaner] ✅ Legacy rooms successfully removed from database");
         }
     }
 }

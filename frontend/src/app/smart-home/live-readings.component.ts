@@ -1,24 +1,24 @@
 // frontend/src/app/smart-home/live-readings.component.ts
-import { Component, OnInit, OnDestroy } from '@angular/core';
+import { Component, OnInit, OnDestroy, ChangeDetectionStrategy, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { LiveReadingsService, SensorReading } from '../services/live-readings.service';
-import { Subscription } from 'rxjs';
+import { LiveReadingsService } from '../services/live-readings.service';
 
 @Component({
-    selector: 'app-live-readings',
-    standalone: true,
-    imports: [CommonModule],
-    template: `
+  selector: 'app-live-readings',
+  standalone: true,
+  imports: [CommonModule],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
     <div class="live-readings-panel">
       <div class="panel-header">
         <h3 class="panel-title">📡 Canlı Sensör Verileri</h3>
-        <button class="toggle-btn" [class.active]="isPolling" (click)="togglePolling()">
-          {{ isPolling ? '⏸️ Durdur' : '▶️ Başlat' }}
+        <button class="toggle-btn" [class.active]="isPolling()" (click)="togglePolling()">
+          {{ isPolling() ? '⏸️ Durdur' : '▶️ Başlat' }}
         </button>
       </div>
       
-      <div class="readings-container" *ngIf="readings.length; else noData">
-        <div class="reading-card" *ngFor="let reading of readings">
+      <div class="readings-container" *ngIf="readings().length; else noData">
+        <div class="reading-card" *ngFor="let reading of readings()">
           <div class="reading-icon">{{ getIcon(reading.unit) }}</div>
           <div class="reading-info">
             <span class="device-name">{{ reading.deviceName }}</span>
@@ -36,7 +36,7 @@ import { Subscription } from 'rxjs';
       </ng-template>
     </div>
   `,
-    styles: [`
+  styles: [`
     .live-readings-panel {
       background: rgba(26, 26, 59, 0.9);
       backdrop-filter: blur(10px);
@@ -144,55 +144,43 @@ import { Subscription } from 'rxjs';
   `]
 })
 export class LiveReadingsComponent implements OnInit, OnDestroy {
-    readings: SensorReading[] = [];
-    isPolling = false;
-    private subs = new Subscription();
+  private readonly liveReadings = inject(LiveReadingsService);
 
-    constructor(private liveReadings: LiveReadingsService) { }
+  readonly readings = this.liveReadings.readings;
+  readonly isPolling = this.liveReadings.pollingEnabled;
 
-    ngOnInit(): void {
-        this.subs.add(
-            this.liveReadings.readings$.subscribe(readings => {
-                this.readings = readings;
-            })
-        );
-
-        this.subs.add(
-            this.liveReadings.pollingEnabled$.subscribe(enabled => {
-                this.isPolling = enabled;
-            })
-        );
-
-        // Auto-start polling
-        this.liveReadings.startPolling(3000);
+  ngOnInit(): void {
+    // Auto-start polling if not already started
+    if (!this.isPolling()) {
+      this.liveReadings.startPolling(3000);
     }
+  }
 
-    ngOnDestroy(): void {
-        this.subs.unsubscribe();
-        this.liveReadings.stopPolling();
-    }
+  ngOnDestroy(): void {
+    this.liveReadings.stopPolling();
+  }
 
-    togglePolling(): void {
-        if (this.isPolling) {
-            this.liveReadings.stopPolling();
-        } else {
-            this.liveReadings.startPolling(3000);
-        }
+  togglePolling(): void {
+    if (this.isPolling()) {
+      this.liveReadings.stopPolling();
+    } else {
+      this.liveReadings.startPolling(3000);
     }
+  }
 
-    getIcon(unit: string): string {
-        switch (unit) {
-            case '°C': return '🌡️';
-            case 'bool': return '🚨';
-            case 'cm': return '📏';
-            case 'lx': return '💡';
-            case '%': return '💧';
-            case 'ppm': return '💨';
-            default: return '📊';
-        }
+  getIcon(unit: string): string {
+    switch (unit) {
+      case '°C': return '🌡️';
+      case 'bool': return '🚨';
+      case 'cm': return '📏';
+      case 'lx': return '💡';
+      case '%': return '💧';
+      case 'ppm': return '💨';
+      default: return '📊';
     }
+  }
 
-    formatTime(timestamp: string): string {
-        return new Date(timestamp).toLocaleTimeString('tr-TR');
-    }
+  formatTime(timestamp: string): string {
+    return new Date(timestamp).toLocaleTimeString('tr-TR');
+  }
 }

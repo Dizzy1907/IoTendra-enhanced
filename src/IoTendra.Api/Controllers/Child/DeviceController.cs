@@ -1,7 +1,12 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using IoTendra.Application.Common.Interfaces;
+using MediatR;
+using IoTendra.Application.Features.Devices.Commands.ControlDevice;
 using System.Security.Claims;
+using System.Linq;
+using System.Collections.Generic;
+using System.Threading.Tasks;
 
 namespace IoTendra.Api.Controllers.Child
 {
@@ -11,21 +16,22 @@ namespace IoTendra.Api.Controllers.Child
     public class DeviceController : ControllerBase
     {
         private readonly IoTendra.Application.Common.Interfaces.IAuthorizationService _authorizationService;
-        private readonly IDeviceService _deviceService;
+        private readonly IMediator _mediator;
+        private readonly ITenantService _tenantService;
 
         public DeviceController(
             IoTendra.Application.Common.Interfaces.IAuthorizationService authorizationService,
-            IDeviceService deviceService)
+            IMediator mediator,
+            ITenantService tenantService)
         {
             _authorizationService = authorizationService;
-            _deviceService = deviceService;
+            _mediator = mediator;
+            _tenantService = tenantService;
         }
 
         [HttpGet("dashboard")]
         public async Task<IActionResult> GetDashboard()
         {
-            var userId = Guid.Parse(User.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? "");
-            
             return Ok(new
             {
                 Title = "My Room Controls",
@@ -44,14 +50,11 @@ namespace IoTendra.Api.Controllers.Child
         [HttpGet("safe-devices")]
         public async Task<IActionResult> GetSafeDevices()
         {
-            var userId = Guid.Parse(User.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? "");
+            var userId = GetUserId();
             
             if (!await _authorizationService.HasPermissionAsync(userId, "device:view"))
                 return Forbid();
 
-            // Only show child-safe devices
-            var safeDeviceTypes = new[] { "Light", "Curtain", "Speaker" };
-            
             // Mock safe devices - replace with real implementation
             return Ok(new object[]
             {
@@ -64,7 +67,10 @@ namespace IoTendra.Api.Controllers.Child
         [HttpPost("{deviceId}/control")]
         public async Task<IActionResult> ControlDevice(Guid deviceId, [FromBody] ChildDeviceControlRequest request)
         {
-            var userId = Guid.Parse(User.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? "");
+            var userId = GetUserId();
+            var tenantId = _tenantService.TenantId;
+
+            if (tenantId == null) return Unauthorized();
             
             // Check child-safe control permissions
             if (!await _authorizationService.HasPermissionAsync(userId, "control:light") && 
@@ -80,14 +86,23 @@ namespace IoTendra.Api.Controllers.Child
             if (!await _authorizationService.CanControlDeviceAsync(userId, deviceId))
                 return Forbid("You can only control devices in your assigned room");
 
-            var result = await _deviceService.ControlDeviceAsync(deviceId, request.Command, request.Value);
-            if (!result) return BadRequest("Control command failed");
+            var success = await _mediator.Send(new ControlDeviceCommand(deviceId, request.Command, request.Value, tenantId.Value));
+            if (!success) return BadRequest("Control command failed");
 
             return Ok(new { 
                 success = true, 
                 message = $"Device {request.Command} successfully!",
                 command = request.Command 
             });
+        }
+
+        private Guid GetUserId()
+        {
+            var claim = User.FindFirst(ClaimTypes.NameIdentifier);
+            if (claim == null || string.IsNullOrEmpty(claim.Value))
+                return Guid.Empty;
+                
+            return Guid.Parse(claim.Value);
         }
     }
 

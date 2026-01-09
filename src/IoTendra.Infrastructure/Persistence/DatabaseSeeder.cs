@@ -10,7 +10,6 @@ namespace IoTendra.Infrastructure.Persistence
     {
         public static async Task SeedSystemRolesAsync(ApplicationDbContext context)
         {
-            Console.WriteLine("--- SEEDING SYSTEM ROLES ---");
 
             var systemRoles = new List<Role>
             {
@@ -25,7 +24,6 @@ namespace IoTendra.Infrastructure.Persistence
                 if (!await context.Roles.AnyAsync(r => r.Type == role.Type))
                 {
                     context.Roles.Add(role);
-                    Console.WriteLine($"Seeded System Role: {role.Name}");
                 }
                 else
                 {
@@ -34,7 +32,6 @@ namespace IoTendra.Infrastructure.Persistence
                     if (!existingRole.IsSystemRole)
                     {
                         typeof(Role).GetProperty(nameof(Role.IsSystemRole))?.SetValue(existingRole, true);
-                        Console.WriteLine($"Updated role {existingRole.Name} to be a System Role.");
                     }
                 }
             }
@@ -43,7 +40,6 @@ namespace IoTendra.Infrastructure.Persistence
         }
         public static async Task SeedPermissionsAsync(ApplicationDbContext context)
         {
-            Console.WriteLine("--- SEEDING PERMISSIONS ---");
             
             var permissions = new List<Permission>
             {
@@ -76,7 +72,6 @@ namespace IoTendra.Infrastructure.Persistence
                 if (!await context.Permissions.AnyAsync(x => x.Name == p.Name))
                 {
                     context.Permissions.Add(p);
-                    Console.WriteLine($"Seeded Permission: {p.Name}");
                 }
             }
             
@@ -85,7 +80,6 @@ namespace IoTendra.Infrastructure.Persistence
 
         public static async Task SeedAdminUserAsync(ApplicationDbContext context)
         {
-            Console.WriteLine("--- SEEDING SYSTEM TENANT & ADMIN ---");
 
             // 1. Ensure System Tenant Exists
             var systemTenant = await context.Tenants.FirstOrDefaultAsync(t => t.Name == "System Owner");
@@ -135,7 +129,6 @@ namespace IoTendra.Infrastructure.Persistence
                     managerUser = new User("manager", "manager@iotendra.com", systemTenant.Id, managerRole.Id);
                     managerUser.SetPassword(passwordHash);
                     context.Users.Add(managerUser);
-                    Console.WriteLine("Seeded Manager User");
                 }
             }
             
@@ -144,7 +137,6 @@ namespace IoTendra.Infrastructure.Persistence
 
         public static async Task SeedRolePermissionsAsync(ApplicationDbContext context)
         {
-            Console.WriteLine("--- SEEDING ROLE PERMISSIONS (HARDCODED) ---");
 
             // Get all roles
             var roles = await context.Roles.ToListAsync();
@@ -160,7 +152,6 @@ namespace IoTendra.Infrastructure.Persistence
                     var permission = allPermissions.FirstOrDefault(p => p.Name == permName);
                     if (permission == null)
                     {
-                        Console.WriteLine($"Warning: Permission '{permName}' not found for role '{role.Name}'");
                         continue;
                     }
 
@@ -172,18 +163,15 @@ namespace IoTendra.Infrastructure.Persistence
                     {
                         var rolePermission = new RolePermission(role.Id, permission.Id, true);
                         context.RolePermissions.Add(rolePermission);
-                        Console.WriteLine($"Assigned '{permName}' to '{role.Name}'");
                     }
                 }
             }
 
             await context.SaveChangesAsync();
-            Console.WriteLine("Role permissions seeded successfully.");
         }
 
         public static async Task SeedDevicesAsync(ApplicationDbContext context)
         {
-            Console.WriteLine("--- SEEDING SYSTEM DEVICES ---");
             
             // Get System Tenant for claiming devices
             var systemTenant = await context.Tenants.FirstOrDefaultAsync(t => t.Name == "System Owner");
@@ -251,7 +239,6 @@ namespace IoTendra.Infrastructure.Persistence
             {
                 context.Devices.RemoveRange(dummies);
                 await context.SaveChangesAsync();
-                Console.WriteLine($"Removed {dummies.Count} dummy devices.");
             }
 
             // Ensure all 8 Frontend Rooms exist in Backend
@@ -281,7 +268,6 @@ namespace IoTendra.Infrastructure.Persistence
                         context.SubAccounts.Add(room);
                         // Save immediately to ensure ID is generated if we were adding devices
                         await context.SaveChangesAsync(); 
-                        Console.WriteLine($"Seeded Room: {roomName}");
                     }
                 }
             }
@@ -306,7 +292,6 @@ namespace IoTendra.Infrastructure.Persistence
                         };
                         context.SubAccounts.Add(room);
                         await context.SaveChangesAsync(); // Save to generate ID
-                        Console.WriteLine($"Seeded Room: {roomName}");
                     }
                 }
 
@@ -332,11 +317,9 @@ namespace IoTendra.Infrastructure.Persistence
                    try 
                    {
                         device.AssignToSubAccount(room.Id);
-                        if (!isNew) Console.WriteLine($"Corrected Room for: {serial} -> {roomName}");
                    }
                    catch (Exception ex)
                    {
-                       Console.WriteLine($"Failed to assign room for {serial}: {ex.Message}");
                    }
                 }
 
@@ -353,7 +336,6 @@ namespace IoTendra.Infrastructure.Persistence
                 if (isNew)
                 {
                     context.Devices.Add(device);
-                    Console.WriteLine($"Seeded Device: {serial} - {name}");
                 }
             }
             
@@ -362,7 +344,6 @@ namespace IoTendra.Infrastructure.Persistence
 
         public static async Task SeedReadingsAsync(ApplicationDbContext context, ISensorReadingRepository repository)
         {
-            Console.WriteLine("--- SEEDING SENSOR READINGS (MOCK HISTORY) ---");
             
             var now = DateTime.UtcNow;
             var random = new Random();
@@ -376,7 +357,6 @@ namespace IoTendra.Infrastructure.Persistence
                 var count = await repository.CountByDeviceAsync(device.Id);
                 if (count > 0) continue;
 
-                Console.WriteLine($"Generating history for {device.Name}...");
 
                 // 48 hours of data (hourly)
                 for (int i = 0; i < 48; i++)
@@ -427,7 +407,6 @@ namespace IoTendra.Infrastructure.Persistence
             if (readingsToInsert.Any())
             {
                 await repository.InsertManyAsync(readingsToInsert);
-                Console.WriteLine($"Seeded {readingsToInsert.Count} historical readings.");
             }
         }
 

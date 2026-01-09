@@ -70,16 +70,11 @@ namespace IoTendra.Api.Controllers
         {
             try
             {
-                Console.WriteLine($"[ProfileUpdate] === START === Request: UserName={request.UserName}, Phone={request.PhoneNumber}, PicUrl={request.ProfilePictureUrl}");
-                
                 var user = await GetCurrentUserAsync();
                 if (user == null)
                 {
-                    Console.WriteLine("[ProfileUpdate] User not found in token");
                     return Unauthorized("User not found");
                 }
-
-                Console.WriteLine($"[ProfileUpdate] User found: {user.Id}, Current UserName: {user.UserName}");
 
                 // Use domain method to update profile
                 user.UpdateProfile(
@@ -87,65 +82,26 @@ namespace IoTendra.Api.Controllers
                     request.ProfilePictureUrl,
                     request.PhoneNumber
                 );
-                
-                Console.WriteLine($"[ProfileUpdate] UpdateProfile method called successfully");
 
                 // Update preferences json blob
                 if (request.Preferences != null)
                 {
                     user.UpdatePreferences(request.Preferences);
-                    Console.WriteLine($"[ProfileUpdate] Preferences updated: {request.Preferences?.Substring(0, Math.Min(100, request.Preferences.Length))}...");
                 }
 
                 // Explicitly mark entity as modified using DbContext cast
                 if (_context is DbContext dbContext)
                 {
                     dbContext.Entry(user).State = EntityState.Modified;
-                    Console.WriteLine($"[ProfileUpdate] Entity state set to Modified");
-                }
-                else
-                {
-                    Console.WriteLine("[ProfileUpdate] WARNING: _context is not DbContext, cannot set entity state");
                 }
                 
-                try 
-                {
-                    var entriesSaved = await _context.SaveChangesAsync(CancellationToken.None);
-                    Console.WriteLine($"[ProfileUpdate] SaveChangesAsync completed. Entries saved: {entriesSaved}");
-                    
-                    if (entriesSaved == 0) {
-                         Console.WriteLine("[ProfileUpdate] WARNING: 0 entries saved. Checking entity state...");
-                         if (_context is DbContext db) {
-                             Console.WriteLine($"[ProfileUpdate] Entity State: {db.Entry(user).State}");
-                         }
-                    }
-                }
-                catch(Exception ex)
-                {
-                     Console.WriteLine($"[ProfileUpdate] ERROR saving: {ex.Message}");
-                     Console.WriteLine($"[ProfileUpdate] Stack trace: {ex.StackTrace}");
-                     if (ex.InnerException != null)
-                     {
-                         Console.WriteLine($"[ProfileUpdate] Inner exception: {ex.InnerException.Message}");
-                         Console.WriteLine($"[ProfileUpdate] Inner stack trace: {ex.InnerException.StackTrace}");
-                     }
-                     return StatusCode(500, "Database save failed: " + ex.Message);
-                }
-
-                Console.WriteLine("[ProfileUpdate] === SUCCESS ===");
+                await _context.SaveChangesAsync(CancellationToken.None);
                 return Ok(new { message = "Profile updated successfully" });
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"[ProfileUpdate] FATAL ERROR: {ex.Message}");
-                Console.WriteLine($"[ProfileUpdate] Type: {ex.GetType().Name}");
-                Console.WriteLine($"[ProfileUpdate] Stack trace: {ex.StackTrace}");
-                if (ex.InnerException != null)
-                {
-                    Console.WriteLine($"[ProfileUpdate] Inner exception: {ex.InnerException.Message}");
-                    Console.WriteLine($"[ProfileUpdate] Inner stack trace: {ex.InnerException.StackTrace}");
-                }
-                return StatusCode(500, $"Profile update failed: {ex.Message}");
+                // SECURITY: Never log stack traces to console
+                return StatusCode(500, "Profile update failed");
             }
         }
 

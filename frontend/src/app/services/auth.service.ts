@@ -211,8 +211,7 @@ export class AuthService {
    */
   hasPermission(permissionName: string): Observable<boolean> {
     return this.getUserPermissions().pipe(
-      map(permissions => permissions.includes(permissionName)),
-      tap(hasIt => console.log(`Permission check: ${permissionName} = ${hasIt}`))
+      map(permissions => permissions.includes(permissionName))
     );
   }
 
@@ -368,9 +367,9 @@ export class AuthService {
             allowedRoomIds = [prefs.allowedRoomIds];
           }
         }
-        console.log('Parsed allowedRoomIds from preferences:', allowedRoomIds);
+
       } catch (e) {
-        console.error('Failed to parse user preferences', e);
+        // Failed to parse preferences
       }
     }
 
@@ -385,7 +384,7 @@ export class AuthService {
       allowedRoomIds: allowedRoomIds
     };
 
-    console.log('Persisting user with allowedRoomIds:', user.allowedRoomIds);
+
     localStorage.setItem(this.STORAGE_USER, JSON.stringify(user));
     this.currentUserSubject.next(user);
 
@@ -405,10 +404,10 @@ export class AuthService {
           const prefs = JSON.parse(user.preferences);
           if (prefs.allowedRoomIds && Array.isArray(prefs.allowedRoomIds)) {
             user.allowedRoomIds = prefs.allowedRoomIds;
-            console.log('Restored allowedRoomIds from preferences:', user.allowedRoomIds);
+
           }
         } catch (e) {
-          console.error('Failed to parse preferences in readUserFromStorage', e);
+          // Failed to parse preferences
         }
       }
       return user;
