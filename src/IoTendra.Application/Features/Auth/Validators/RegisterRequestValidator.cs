@@ -1,4 +1,5 @@
 using FluentValidation;
+using IoTendra.Application.Common.Validators;
 
 namespace IoTendra.Application.Features.Auth.Validators
 {
@@ -22,8 +23,7 @@ namespace IoTendra.Application.Features.Auth.Validators
                 .EmailAddress().WithMessage("Geçerli bir e-posta adresi giriniz");
 
             RuleFor(x => x.Password)
-                .NotEmpty().WithMessage("Şifre zorunludur")
-                .MinimumLength(6).WithMessage("Şifre en az 6 karakter olmalıdır");
+                .SetValidator(new PasswordValidator());
         }
     }
 }

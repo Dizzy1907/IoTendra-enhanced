@@ -19,6 +19,7 @@ using IoTendra.Api.Middleware;
 using IoTendra.Domain.Entities;
 using AspNetCoreRateLimit;
 using IoTendra.Infrastructure.Utils;
+using MediatR;
 
 // Serilog Yapılandırması
 Log.Logger = new LoggerConfiguration()
@@ -39,19 +40,36 @@ builder.Services.AddSingleton<IRateLimitConfiguration, RateLimitConfiguration>()
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("AllowAngularApp",
-        builder =>
+        corsBuilder =>
         {
-            builder.WithOrigins(
-                "http://localhost:4200", 
-                "http://localhost:4201", 
-                "http://localhost:4202", 
-                "http://localhost:41103",
-                "http://localhost:49672",
-                "http://127.0.0.1:5500"
-            )
-            .AllowAnyHeader()
-            .AllowAnyMethod()
-            .AllowCredentials();
+            if (builder.Environment.IsDevelopment())
+            {
+                // Development: Allow multiple localhost ports for testing
+                corsBuilder.WithOrigins(
+                    "http://localhost:4200", 
+                    "http://localhost:4201", 
+                    "http://localhost:4202", 
+                    "http://localhost:41103",
+                    "http://localhost:49672",
+                    "http://127.0.0.1:5500"
+                )
+                .AllowAnyHeader()
+                .AllowAnyMethod()
+                .AllowCredentials();
+            }
+            else
+            {
+                // Production: Strict CORS - only allow configured origins
+                var allowedOrigins = builder.Configuration.GetSection("CORS:AllowedOrigins").Get<string[]>() 
+                    ?? new[] { "https://your-production-domain.com" };
+                
+                corsBuilder.WithOrigins(allowedOrigins)
+                    .AllowAnyHeader()
+                    .AllowAnyMethod()
+                    .AllowCredentials();
+                    
+                Log.Information("CORS configured for production origins: {Origins}", string.Join(", ", allowedOrigins));
+            }
         });
 });
 
@@ -135,6 +153,34 @@ builder.Services.AddScoped<JwtService>();
 builder.Services.AddScoped<IEmailService, IoTendra.Infrastructure.Services.EmailService>();
 builder.Services.AddScoped<IoTendra.Infrastructure.Services.UserManagementService>();
 
+// Security Services
+builder.Services.AddScoped<IoTendra.Application.Common.Interfaces.IPasswordHasher, IoTendra.Infrastructure.Services.BcryptPasswordHasher>();
+builder.Services.AddScoped<IoTendra.Application.Common.Interfaces.IJwtTokenGenerator, JwtService>();
+builder.Services.AddScoped<IoTendra.Application.Common.Services.ISecureTokenGenerator, IoTendra.Application.Common.Services.SecureTokenGenerator>();
+builder.Services.AddScoped<IoTendra.Infrastructure.Services.IEmailTemplateRenderer, IoTendra.Infrastructure.Services.EmailTemplateRenderer>();
+
+// --- SECURITY: Validate Critical Environment Variables ---
+var jwtKey = builder.Configuration["Jwt:Key"];
+var emailPassword = builder.Configuration["Email:FromPassword"];
+var mqttPassword = builder.Configuration["Mqtt:Password"];
+
+if (string.IsNullOrWhiteSpace(jwtKey) || jwtKey.Length < 32)
+{
+    throw new InvalidOperationException(
+        "SECURITY ERROR: Jwt:Key is not configured or is too short (minimum 32 characters). " +
+        "Set the JWT__Key environment variable. Generate with: openssl rand -base64 32");
+}
+
+if (string.IsNullOrWhiteSpace(emailPassword))
+{
+    Log.Warning("Email:FromPassword is not configured. Email functionality will be disabled.");
+}
+
+if (string.IsNullOrWhiteSpace(mqttPassword))
+{
+    Log.Warning("Mqtt:Password is not configured. MQTT connection may fail.");
+}
+
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
     {
@@ -146,7 +192,10 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             ValidateIssuerSigningKey = true,
             ValidIssuer = builder.Configuration["Jwt:Issuer"],
             ValidAudience = builder.Configuration["Jwt:Audience"],
-            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(builder.Configuration["Jwt:Key"]!))
+            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(builder.Configuration["Jwt:Key"]!)),
+            ClockSkew = TimeSpan.Zero, // No tolerance for expired tokens
+            RequireExpirationTime = true,
+            RequireSignedTokens = true
         };
     });
 
@@ -209,6 +258,7 @@ using (var scope = app.Services.CreateScope())
         try { 
             var roleService = services.GetRequiredService<IRoleService>();
             await roleService.InitializeSystemRolesAsync();
+        } catch { }
         
         // Seed system tenant and admin user
 
@@ -219,7 +269,7 @@ using (var scope = app.Services.CreateScope())
         try {
             var sensorRepo = services.GetRequiredService<ISensorReadingRepository>();
             await DatabaseSeeder.SeedReadingsAsync(context, sensorRepo);
-        
+        } catch { }
     }
     catch (Exception ex)
     {
@@ -242,6 +292,35 @@ app.UseCors("AllowAngularApp"); // CORS politikası ekle
 app.UseStaticFiles();
 
 app.UseIpRateLimiting();
+
+// --- SECURITY HEADERS ---
+app.Use(async (context, next) =>
+{
+    // Prevent MIME type sniffing
+    context.Response.Headers.Append("X-Content-Type-Options", "nosniff");
+    
+    // Prevent clickjacking
+    context.Response.Headers.Append("X-Frame-Options", "DENY");
+    
+    // Enable XSS protection (legacy browsers)
+    context.Response.Headers.Append("X-XSS-Protection", "1; mode=block");
+    
+    // Control referrer information
+    context.Response.Headers.Append("Referrer-Policy", "strict-origin-when-cross-origin");
+    
+    // Restrict feature permissions
+    context.Response.Headers.Append("Permissions-Policy", 
+        "geolocation=(), microphone=(), camera=()");
+    
+    // HSTS (only in production with HTTPS)
+    if (!app.Environment.IsDevelopment())
+    {
+        context.Response.Headers.Append("Strict-Transport-Security", 
+            "max-age=31536000; includeSubDomains");
+    }
+    
+    await next();
+});
 
 app.Use(async (context, next) =>
 {

@@ -76,9 +76,7 @@ namespace IoTendra.Infrastructure.Services
 
         private static string HashPassword(string password)
         {
-            using var sha = SHA256.Create();
-            var bytes = sha.ComputeHash(Encoding.UTF8.GetBytes(password));
-            return Convert.ToBase64String(bytes);
+            return BCrypt.Net.BCrypt.HashPassword(password);
         }
     }
 

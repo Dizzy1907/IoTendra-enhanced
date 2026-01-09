@@ -28,8 +28,36 @@ namespace IoTendra.Api.Controllers
         [AllowAnonymous]
         public async Task<IActionResult> Login([FromBody] LoginRequest request)
         {
-            // TODO: Create LoginCommand and handler
-            return Ok(new { message = "Login endpoint - needs CQRS implementation" });
+            try
+            {
+                var command = new IoTendra.Application.Features.Auth.Commands.Login.LoginCommand(
+                    request.Username,
+                    request.Password,
+                    request.SelectedUserId
+                );
+
+                var response = await _mediator.Send(command);
+
+                return Ok(new
+                {
+                    success = true,
+                    token = response.Token,
+                    user = response.User
+                });
+            }
+            catch (IoTendra.Application.Common.Exceptions.UnauthorizedException ex)
+            {
+                return Unauthorized(new { success = false, message = ex.Message });
+            }
+            catch (IoTendra.Application.Common.Exceptions.ValidationException ex)
+            {
+                return BadRequest(new { success = false, message = ex.Message });
+            }
+            catch (Exception ex)
+            {
+                // Log the error but don't expose internal details
+                return StatusCode(500, new { success = false, message = "An error occurred during login" });
+            }
         }
 
         [HttpPost("initiate-activation")]

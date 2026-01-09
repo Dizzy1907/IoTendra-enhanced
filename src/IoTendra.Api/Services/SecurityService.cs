@@ -10,11 +10,16 @@ namespace IoTendra.Api.Services
     {
         private readonly IApplicationDbContext _context;
         private readonly IAuditLogRepository _auditRepository;
+        private readonly IoTendra.Application.Common.Services.ISecureTokenGenerator _tokenGenerator;
 
-        public SecurityService(IApplicationDbContext context, IAuditLogRepository auditRepository)
+        public SecurityService(
+            IApplicationDbContext context, 
+            IAuditLogRepository auditRepository,
+            IoTendra.Application.Common.Services.ISecureTokenGenerator tokenGenerator)
         {
             _context = context;
             _auditRepository = auditRepository;
+            _tokenGenerator = tokenGenerator;
         }
 
         public async Task LogActivityAsync(string username, string eventType, string? actor = null, string? details = null)
@@ -38,12 +43,11 @@ namespace IoTendra.Api.Services
         {
             var user = new User(username, email, tenantId, roleId);
             
-            // Generate Activation Token
-            var tokenBytes = RandomNumberGenerator.GetBytes(32);
-            var token = Convert.ToBase64String(tokenBytes);
+            // Generate Activation Token using secure generator
+            var token = _tokenGenerator.GenerateActivationToken();
             
-            // Hash and Store
-            var tokenHash = ComputeHash(token);
+            // Hash and Store using PBKDF2 with salt
+            var tokenHash = _tokenGenerator.HashToken(token);
             user.SetActivationToken(tokenHash);
 
             _context.Users.Add(user);
@@ -61,11 +65,21 @@ namespace IoTendra.Api.Services
 
             if (user.State != UserState.Pending_Activation) return false;
 
-            var tokenHash = ComputeHash(token);
-            if (user.ActivationTokenHash != tokenHash) return false;
+            // Verify token using secure token generator (timing-safe)
+            if (string.IsNullOrEmpty(user.ActivationTokenHash) || 
+                !_tokenGenerator.VerifyToken(token, user.ActivationTokenHash))
+            {
+                return false;
+            }
 
-            // Activate
-            var passwordHash = ComputeHash(password); 
+            // Validate password strength
+            if (!IsPasswordStrong(password))
+            {
+                throw new InvalidOperationException("Password does not meet security requirements");
+            }
+
+            // Activate with BCrypt hashed password
+            var passwordHash = BCrypt.Net.BCrypt.HashPassword(password);
             user.Activate(passwordHash);
 
             await _context.SaveChangesAsync(CancellationToken.None);
@@ -73,11 +87,19 @@ namespace IoTendra.Api.Services
             return true;
         }
 
-        private static string ComputeHash(string input)
+        // ComputeHash removed - now using ISecureTokenGenerator
+
+        private static bool IsPasswordStrong(string password)
         {
-            using var sha = SHA256.Create();
-            var bytes = sha.ComputeHash(Encoding.UTF8.GetBytes(input));
-            return Convert.ToBase64String(bytes);
+            if (string.IsNullOrWhiteSpace(password) || password.Length < 8)
+                return false;
+
+            bool hasUpper = password.Any(char.IsUpper);
+            bool hasLower = password.Any(char.IsLower);
+            bool hasDigit = password.Any(char.IsDigit);
+            bool hasSpecial = password.Any(ch => !char.IsLetterOrDigit(ch));
+
+            return hasUpper && hasLower && hasDigit && hasSpecial;
         }
 
         public async Task ToggleUserStatusAsync(Guid userId, bool isActive, string adminUsername)

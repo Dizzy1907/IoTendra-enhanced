@@ -104,6 +104,9 @@ packages-microsoft-prod.deb
 .env.local
 .env.production
 
+# Production configuration (may contain secrets)
+**/appsettings.Production.json
+
 # Uploads
 src/IoTendra.Api/wwwroot/uploads/
 # User config
