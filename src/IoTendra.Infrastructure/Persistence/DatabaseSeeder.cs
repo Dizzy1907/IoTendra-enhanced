@@ -22,16 +22,15 @@ namespace IoTendra.Infrastructure.Persistence
 
             foreach (var role in systemRoles)
             {
-                // Match by both Name and Type to ensure we only upgrade the intended system roles
-                if (!await context.Roles.AnyAsync(r => r.Name == role.Name && r.Type == role.Type))
+                if (!await context.Roles.AnyAsync(r => r.Type == role.Type))
                 {
                     context.Roles.Add(role);
                     Console.WriteLine($"Seeded System Role: {role.Name}");
                 }
                 else
                 {
-                    // Update existing role ONLY if both Name and Type match
-                    var existingRole = await context.Roles.FirstAsync(r => r.Name == role.Name && r.Type == role.Type);
+                    // Update existing role to ensure IsSystemRole is true
+                    var existingRole = await context.Roles.FirstAsync(r => r.Type == role.Type);
                     if (!existingRole.IsSystemRole)
                     {
                         typeof(Role).GetProperty(nameof(Role.IsSystemRole))?.SetValue(existingRole, true);

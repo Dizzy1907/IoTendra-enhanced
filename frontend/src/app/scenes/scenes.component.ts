@@ -136,8 +136,8 @@ export class ScenesComponent implements OnInit {
       }
 
       // Check if user's role is in allowed roles
-      const userRoleId = this.auth.getUserRoleId();
-      return scene.allowedRoleIds.includes(userRoleId || '');
+      const userRole = this.auth.getUserRole();
+      return scene.allowedRoleIds.includes(userRole || '');
    }
 
    // HELPERS

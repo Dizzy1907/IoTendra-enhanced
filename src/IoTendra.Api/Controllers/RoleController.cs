@@ -222,7 +222,10 @@ namespace IoTendra.Api.Controllers
             if (role == null) return NotFound(new { message = "Role not found" });
             
             // SECURITY: Prevent deletion of system roles
-            if (role.IsSystemRole || role.Type == Domain.Entities.RoleType.Admin)
+            if (role.IsSystemRole || role.Type == Domain.Entities.RoleType.Admin || 
+                role.Type == Domain.Entities.RoleType.HomeOwner || 
+                role.Type == Domain.Entities.RoleType.Adult || 
+                role.Type == Domain.Entities.RoleType.Child)
             {
                 await _auditLog.InsertAsync(new AuditLog(
                     HttpContext.User.Identity?.Name ?? "Unknown",

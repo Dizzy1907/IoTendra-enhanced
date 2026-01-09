@@ -268,6 +268,7 @@ export interface RoomVM {
           <div class="rooms-section">
               <div class="section-header">
                   <h3>My Rooms</h3>
+                  <button class="nav-icon-btn small"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg></button>
               </div>
               <div class="rooms-grid-4col">
                   <div class="room-card-new" *ngFor="let r of rooms" (click)="selectRoom(r)" 

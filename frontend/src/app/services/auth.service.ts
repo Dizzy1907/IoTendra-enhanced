@@ -10,7 +10,6 @@ export interface User {
   userName: string;
   email: string;
   role: string;
-  roleId?: string;
   profilePictureUrl?: string;
   phoneNumber?: string;
   preferences?: string; // JSON string
@@ -63,7 +62,6 @@ export type AuthResponse = {
   userName?: string;
   email?: string;
   role?: string;
-  roleId?: string;
   accessToken?: string;
   preferences?: string;
 };
@@ -226,13 +224,6 @@ export class AuthService {
   }
 
   /**
-   * Get the current user's role ID
-   */
-  getUserRoleId(): string | null {
-    return this.currentUserSubject.value?.roleId || null;
-  }
-
-  /**
    * Check if user is Admin
    */
   isAdmin(): boolean {
@@ -388,7 +379,6 @@ export class AuthService {
       userName: res.userName,
       email: res.email,
       role: res.role || 'User',
-      roleId: res.roleId,
       profilePictureUrl: (res as any).profilePictureUrl,
       phoneNumber: (res as any).phoneNumber,
       preferences: res.preferences,
