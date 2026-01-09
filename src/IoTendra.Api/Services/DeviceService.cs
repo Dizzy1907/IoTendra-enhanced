@@ -110,23 +110,30 @@ namespace IoTendra.Api.Services
         public async Task<bool> RenameDeviceAsync(Guid deviceId, string newName)
         {
             var tenantId = _tenantService.TenantId;
-            if (tenantId == null) return false;
-
-            var device = await _context.Devices.FirstOrDefaultAsync(d => d.Id == deviceId && d.TenantId == tenantId.Value);
+            
+            // Find device - allow unclaimed devices (TenantId == null) or devices owned by current tenant
+            var device = await _context.Devices.FirstOrDefaultAsync(d => d.Id == deviceId);
             if (device == null) return false;
+
+            // If device is claimed, verify tenant ownership
+            if (device.TenantId != null && device.TenantId != tenantId)
+                return false;
 
             var oldName = device.Name;
             device.Rename(newName);
 
-            // Update related automation rules to preserve logic
-            var relatedRules = await _context.AutomationRules
-                .Where(r => r.TriggerDevice == oldName || r.ActionDevice == oldName 
-                    || r.ActionParameters! != null && r.ActionParameters.Contains(oldName))
-                .ToListAsync();
-
-            foreach (var rule in relatedRules)
+            // Update related automation rules to preserve logic (only for claimed devices)
+            if (device.TenantId != null)
             {
-                rule.UpdateDeviceReference(oldName, newName);
+                var relatedRules = await _context.AutomationRules
+                    .Where(r => r.TriggerDevice == oldName || r.ActionDevice == oldName 
+                        || r.ActionParameters! != null && r.ActionParameters.Contains(oldName))
+                    .ToListAsync();
+
+                foreach (var rule in relatedRules)
+                {
+                    rule.UpdateDeviceReference(oldName, newName);
+                }
             }
 
             await _context.SaveChangesAsync(CancellationToken.None);
@@ -136,10 +143,14 @@ namespace IoTendra.Api.Services
         public async Task<bool> UpdateSensorTypeAsync(Guid deviceId, string? sensorType)
         {
             var tenantId = _tenantService.TenantId;
-            if (tenantId == null) return false;
-
-            var device = await _context.Devices.FirstOrDefaultAsync(d => d.Id == deviceId && d.TenantId == tenantId.Value);
+            
+            // Find device - allow unclaimed devices (TenantId == null) or devices owned by current tenant
+            var device = await _context.Devices.FirstOrDefaultAsync(d => d.Id == deviceId);
             if (device == null) return false;
+
+            // If device is claimed, verify tenant ownership
+            if (device.TenantId != null && device.TenantId != tenantId)
+                return false;
 
             device.UpdateSensorType(sensorType);
             await _context.SaveChangesAsync(CancellationToken.None);

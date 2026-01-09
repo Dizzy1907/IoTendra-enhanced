@@ -43,8 +43,8 @@ export interface DeviceControlRequest {
     providedIn: 'root'
 })
 export class DeviceService {
-    private apiUrl = `${environment.apiUrl || 'http://localhost:5083/api'}/Devices`;
-    // Note: Controller Route is "api/[controller]" -> "api/Devices"
+    private apiUrl = `${environment.apiUrl || 'http://localhost:5083/api'}/Device`;
+    // Note: DeviceController (singular) handles claim/assign/control operations
 
     constructor(private http: HttpClient) { }
 
