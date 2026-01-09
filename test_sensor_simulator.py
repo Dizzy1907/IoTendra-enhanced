@@ -18,24 +18,21 @@ MQTT_PASSWORD = "123456"
 MQTT_TOPIC_BASE = "home/sensors"
 
 # Sensor Configuration
-SENSORS = [
-    {
-        "name": "BME280-Living-Room",
-        "type": "environment",
-        "base_temp": 22.0,      # Base temperature in °C
-        "base_humidity": 45.0,  # Base humidity in %
-        "temp_variance": 2.0,   # Temperature variance
-        "humidity_variance": 5.0 # Humidity variance
-    },
-    {
-        "name": "BME280-Bedroom",
-        "type": "environment",
-        "base_temp": 20.0,
-        "base_humidity": 50.0,
-        "temp_variance": 1.5,
-        "humidity_variance": 4.0
-    }
-]
+SENSORS = []
+for i in range(1, 8):
+    SENSORS.append({
+        "name": f"Temp-Sensor-{i}",
+        "type": "temperature",
+        "base_val": 22.0 + (i * 0.5), # Slight offset per sensor
+        "variance": 2.0
+    })
+for i in range(1, 8):
+    SENSORS.append({
+        "name": f"Hum-Sensor-{i}",
+        "type": "humidity",
+        "base_val": 45.0 + (i * 2.0),
+        "variance": 5.0
+    })
 
 class SensorSimulator:
     def __init__(self):
@@ -59,7 +56,7 @@ class SensorSimulator:
         self.connected = False
     
     def on_publish(self, client, userdata, mid):
-        print(f"📤 Message published (mid: {mid})")
+        pass # print(f"📤 Message published (mid: {mid})")
     
     def connect(self):
         """Connect to MQTT broker"""
@@ -85,30 +82,28 @@ class SensorSimulator:
     
     def generate_sensor_data(self, sensor_config):
         """Generate realistic sensor data with slight variations"""
-        # Add random variation to simulate real sensor behavior
-        temperature = sensor_config["base_temp"] + random.uniform(
-            -sensor_config["temp_variance"], 
-            sensor_config["temp_variance"]
+        val = sensor_config["base_val"] + random.uniform(
+            -sensor_config["variance"], 
+            sensor_config["variance"]
         )
         
-        humidity = sensor_config["base_humidity"] + random.uniform(
-            -sensor_config["humidity_variance"], 
-            sensor_config["humidity_variance"]
-        )
+        if sensor_config["type"] == "humidity":
+            val = max(0, min(100, val))
         
-        # Ensure humidity stays within valid range (0-100%)
-        humidity = max(0, min(100, humidity))
+        val = round(val, 2)
         
-        # Round to 2 decimal places
-        temperature = round(temperature, 2)
-        humidity = round(humidity, 2)
-        
-        return {
+        data = {
             "DeviceName": sensor_config["name"],
-            "temperature": temperature,
-            "humidity": humidity,
             "timestamp": datetime.now().isoformat()
         }
+        
+        # Add specific key based on type
+        if sensor_config["type"] == "temperature":
+            data["temperature"] = val
+        else:
+            data["humidity"] = val
+            
+        return data
     
     def publish_sensor_data(self, sensor_config):
         """Publish sensor data to MQTT broker"""
@@ -122,8 +117,10 @@ class SensorSimulator:
         payload = json.dumps(data)
         
         print(f"\n📊 Sensor: {data['DeviceName']}")
-        print(f"   🌡️  Temperature: {data['temperature']}°C")
-        print(f"   💧 Humidity: {data['humidity']}%")
+        if "temperature" in data:
+            print(f"   🌡️  Temperature: {data['temperature']}°C")
+        if "humidity" in data:
+            print(f"   💧 Humidity: {data['humidity']}%")
         print(f"   📍 Topic: {topic}")
         print(f"   📦 Payload: {payload}")
         

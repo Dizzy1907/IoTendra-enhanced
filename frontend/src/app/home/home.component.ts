@@ -268,7 +268,6 @@ export interface RoomVM {
           <div class="rooms-section">
               <div class="section-header">
                   <h3>My Rooms</h3>
-                  <button class="nav-icon-btn small"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg></button>
               </div>
               <div class="rooms-grid-4col">
                   <div class="room-card-new" *ngFor="let r of rooms" (click)="selectRoom(r)" 
@@ -3215,12 +3214,6 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
   toggleCurtainWithBackend() { this.curtainOpen = !this.curtainOpen; this.curtainTargetPos = this.curtainOpen ? 100 : 0; }
 
   toggleDevice(device: Device) {
-    // Check if user can control this device
-    if (!this.authService.canControlDevice(device.id, device.subAccountId)) {
-      this.toast('You do not have permission to control this device', 'error');
-      return;
-    }
-
     const isWindow = device.name.toLowerCase().startsWith('window');
     const newStatus = !device.isActive;
 
@@ -3248,7 +3241,8 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
     this.deviceService.controlDevice(device.id, 'toggle').subscribe({
       next: () => {
         this.toast(`${device.name} updated`, 'success');
-        this.loadDevices(); // Refresh state
+        // Reload all devices to sync state everywhere (including 3D model)
+        this.loadDevices();
       },
       error: () => {
         device.isActive = !newStatus; // Revert

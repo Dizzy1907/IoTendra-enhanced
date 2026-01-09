@@ -44,7 +44,7 @@ namespace IoTendra.Application.Features.Readings.Commands
                 device = new Device(request.DeviceName, serialNumber, $"home/{request.DeviceName}", DeviceType.Sensor);
                 
                 // Auto-claim for the system tenant so it appears in device lists
-                var systemTenant = await _context.Tenants.FirstOrDefaultAsync(t => t.Name == "System", cancellationToken);
+                var systemTenant = await _context.Tenants.FirstOrDefaultAsync(t => t.Name == "System Owner", cancellationToken);
                 if (systemTenant != null)
                 {
                     device.Claim(systemTenant.Id);

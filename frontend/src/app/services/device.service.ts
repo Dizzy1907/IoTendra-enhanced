@@ -1,6 +1,7 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable } from 'rxjs';
+import { BehaviorSubject, Observable } from 'rxjs';
+import { tap } from 'rxjs/operators';
 import { environment } from '../../environments/environment';
 
 export enum DeviceType {
@@ -44,9 +45,17 @@ export interface DeviceControlRequest {
 })
 export class DeviceService {
     private apiUrl = `${environment.apiUrl || 'http://localhost:5083/api'}/Device`;
-    // Note: DeviceController (singular) handles claim/assign/control operations
+    
+    private devicesSubject = new BehaviorSubject<Device[]>([]);
+    public devices$ = this.devicesSubject.asObservable();
 
     constructor(private http: HttpClient) { }
+
+    loadDevices(): void {
+        this.getMyDevices().subscribe(devices => {
+            this.devicesSubject.next(devices);
+        });
+    }
 
     getMyDevices(): Observable<Device[]> {
         return this.http.get<Device[]>(this.apiUrl);
@@ -72,7 +81,12 @@ export class DeviceService {
 
     controlDevice(deviceId: string, command: string, value?: any): Observable<any> {
         const payload: DeviceControlRequest = { command, value };
-        return this.http.post(`${this.apiUrl}/${deviceId}/control`, payload);
+        return this.http.post(`${this.apiUrl}/${deviceId}/control`, payload).pipe(
+            tap(() => {
+                // Delay reload to allow backend to process the change
+                setTimeout(() => this.loadDevices(), 300);
+            })
+        );
     }
 
     renameDevice(deviceId: string, newName: string): Observable<any> {

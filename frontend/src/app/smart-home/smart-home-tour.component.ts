@@ -94,7 +94,7 @@ export class SmartHomeTourComponent implements OnInit {
    isLoading = false;
    modernApartmentModelUrl = 'assets/models/zort.glb';
 
-   devices$ = this.deviceService.getMyDevices();
+   devices$ = this.deviceService.devices$;
 
    constructor(
       public themeService: ThemeService,
@@ -104,6 +104,13 @@ export class SmartHomeTourComponent implements OnInit {
 
    ngOnInit() {
       this.simulateLoad();
+      // Load devices initially and keep them updated
+      this.deviceService.loadDevices();
+      
+      // Refresh devices every 3 seconds to sync with room card changes
+      setInterval(() => {
+         this.deviceService.loadDevices();
+      }, 3000);
    }
 
    simulateLoad() {
