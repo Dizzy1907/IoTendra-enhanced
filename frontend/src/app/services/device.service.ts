@@ -13,7 +13,7 @@ export interface Device {
     id: string;
     name: string;
     serialNumber: string;
-    type: DeviceType;
+    type: DeviceType | string; // Backend returns "Sensor" or "Actuator" string
     sensorType?: string;
     isActive: boolean;
     lastSeen?: string;
@@ -44,8 +44,8 @@ export interface DeviceControlRequest {
     providedIn: 'root'
 })
 export class DeviceService {
-    private apiUrl = `${environment.apiUrl || 'http://localhost:5083/api'}/Device`;
-    
+    private apiUrl = `${environment.apiUrl || 'http://localhost:5083/api'}/Devices`;
+
     private devicesSubject = new BehaviorSubject<Device[]>([]);
     public devices$ = this.devicesSubject.asObservable();
 

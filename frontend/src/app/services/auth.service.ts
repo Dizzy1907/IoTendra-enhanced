@@ -352,13 +352,25 @@ export class AuthService {
   // helper logic continues
 
   private persistAuth(res: AuthResponse): void {
+    // Backend may return user data nested under 'user' object
+    const userData = (res as any).user || res;
+
     // user alanlarını kaydet
-    if (!res.id || !res.userName || !res.email) return;
+    if (!userData.id || !userData.userName || !userData.email) return;
+
+    // Use userData instead of res for user fields
+    const id = userData.id;
+    const userName = userData.userName;
+    const email = userData.email;
+    const role = userData.role || 'User';
+    const profilePictureUrl = userData.profilePictureUrl;
+    const phoneNumber = userData.phoneNumber;
+    const preferences = userData.preferences;
 
     let allowedRoomIds: string[] = [];
-    if (res.preferences) {
+    if (preferences) {
       try {
-        const prefs = JSON.parse(res.preferences);
+        const prefs = JSON.parse(preferences);
         if (prefs.allowedRoomIds) {
           if (Array.isArray(prefs.allowedRoomIds)) {
             allowedRoomIds = prefs.allowedRoomIds;
@@ -374,13 +386,13 @@ export class AuthService {
     }
 
     const user: User = {
-      id: res.id,
-      userName: res.userName,
-      email: res.email,
-      role: res.role || 'User',
-      profilePictureUrl: (res as any).profilePictureUrl,
-      phoneNumber: (res as any).phoneNumber,
-      preferences: res.preferences,
+      id: id,
+      userName: userName,
+      email: email,
+      role: role,
+      profilePictureUrl: profilePictureUrl,
+      phoneNumber: phoneNumber,
+      preferences: preferences,
       allowedRoomIds: allowedRoomIds
     };
 

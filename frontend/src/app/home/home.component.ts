@@ -74,12 +74,12 @@ export interface RoomVM {
              
              <!-- TIMER WIDGET -->
              <div class="gamification-card study-timer" [class.active]="isStudyMode()">
-               <div class="timer-display" *ngIf="isStudyMode">
+               <div class="timer-display" *ngIf="isStudyMode()">
                   <div class="timer-kpi">{{ formatTime(timeLeft()) }}</div>
                   <div class="timer-label">Focusing on: {{ activeTask()?.text }}</div>
                   <button class="stop-btn" (click)="stopTimer()">⏸ Pause / Stop</button>
                </div>
-               <div class="timer-placeholder" *ngIf="!isStudyMode">
+               <div class="timer-placeholder" *ngIf="!isStudyMode()">
                   <span>👈 Select a mission from the list to start timer.</span>
                </div>
              </div>
@@ -314,7 +314,7 @@ export interface RoomVM {
           </div>
     </div>
     <!-- VOICE LISTENING MODAL -->
-    <div class="voice-modal" *ngIf="showVoiceModal">
+    <div class="voice-modal" *ngIf="showVoiceModal()">
       <div class="vm-content">
         <div class="vm-icon">
           <svg viewBox="0 0 24 24"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/></svg>
@@ -326,18 +326,18 @@ export interface RoomVM {
     </div>
 
     <!--DETAIL VIEW OVERLAY(Preserved)-->
-    <div class="view-detail-overlay" *ngIf="selectedRoom">
+    <div class="view-detail-overlay" *ngIf="selectedRoom()">
     <!-- ATMOSPHERIC ROOM BACKGROUND -->
     <div class="room-atmosphere-bg" 
-         [style.backgroundImage]="'url(' + $any(selectedRoom).imageUrl + ')'"></div>
+         [style.backgroundImage]="'url(' + selectedRoom()?.imageUrl + ')'"></div>
     
     <div class="detail-container glass-panel">
     <header class="detail-head">
-    <button class="back-btn"(click)="clearSelection()">
+    <button class="back-btn" (click)="clearSelection()">
     <svg viewBox="0 0 24 24"> <path d="M19 12H5" /> <path d="M12 19l-7-7 7-7" /> </svg>
                   Back to Dashboard
     </button>
-    <h2> {{ $any(selectedRoom).name }} Controls</h2>
+    <h2> {{ selectedRoom()?.name }} Controls</h2>
   </header>
 
   <div class="detail-content">
@@ -443,7 +443,7 @@ export interface RoomVM {
 
     <!-- Sensors Section (if any) -->
     <ng-container *ngFor="let device of roomDevices()">
-      <ng-container *ngIf="device.type === 0">
+      <ng-container *ngIf="isSensor(device)">
         <!-- Temperature / Heat -->
         <div class="sensor-card glass-panel interactive" *ngIf="device.sensorType === 'Heat' || device.name.toLowerCase().includes('temp')">
           <div class="sc-head">
@@ -2635,7 +2635,7 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
       this.devices.set(data);
 
       // Fetch stats for all sensors (Temp, Humidity, etc.)
-      const sensors = data.filter(d => d.type === 0 && (
+      const sensors = data.filter(d => this.isSensor(d) && (
         d.sensorType === 'Heat' ||
         d.sensorType === 'Humidity' ||
         d.name.toLowerCase().includes('temp') ||
@@ -2794,7 +2794,7 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
     const room = this.rooms().find(r => r.name === roomName);
     if (!room) return 'N/A';
 
-    const roomDevicesList = this.devices().filter(d => d.subAccountId === room.id && d.type === 0);
+    const roomDevicesList = this.devices().filter(d => d.subAccountId === room.id && this.isSensor(d));
     const tempSensor = roomDevicesList.find(d => d.sensorType === 'Heat' || d.name.toLowerCase().includes('temp'));
 
     if (!tempSensor) return 'N/A';
@@ -2807,7 +2807,7 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
     const room = this.rooms().find(r => r.name === roomName);
     if (!room) return 'N/A';
 
-    const roomDevicesList = this.devices().filter(d => d.subAccountId === room.id && d.type === 0);
+    const roomDevicesList = this.devices().filter(d => d.subAccountId === room.id && this.isSensor(d));
     const humiditySensor = roomDevicesList.find(d => d.sensorType === 'Humidity' || d.name.toLowerCase().includes('humidity'));
 
     if (!humiditySensor) return 'N/A';
@@ -2820,7 +2820,7 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
     const room = this.rooms().find(r => r.name === roomName);
     if (!room) return false;
 
-    const roomDevicesList = this.devices().filter(d => d.subAccountId === room.id && d.type === 1);
+    const roomDevicesList = this.devices().filter(d => d.subAccountId === room.id && this.isActuator(d));
     const lights = roomDevicesList.filter(d => d.name.toLowerCase().includes('light'));
     return lights.some(light => light.isActive);
   }
@@ -2829,7 +2829,7 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
     const room = this.rooms().find(r => r.name === roomName);
     if (!room) return false;
 
-    const roomDevicesList = this.devices().filter(d => d.subAccountId === room.id && d.type === 1);
+    const roomDevicesList = this.devices().filter(d => d.subAccountId === room.id && this.isActuator(d));
     const doors = roomDevicesList.filter(d => d.name.toLowerCase().includes('door'));
     // If no doors, return false (unlocked)
     if (doors.length === 0) return false;
@@ -2932,6 +2932,15 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
   devices = signal<Device[]>([]);
   roomDevices = signal<Device[]>([]);
 
+  // Helper functions for device type checking (handles both string and number)
+  isSensor(device: Device): boolean {
+    return device.type === 0 || device.type === 'Sensor' || String(device.type).toLowerCase() === 'sensor';
+  }
+
+  isActuator(device: Device): boolean {
+    return device.type === 1 || device.type === 'Actuator' || String(device.type).toLowerCase() === 'actuator';
+  }
+
   // Charts
   @ViewChild('energyChartCanvas') energyChartCanvas?: ElementRef<HTMLCanvasElement>;
   energyChart?: Chart;
@@ -3004,7 +3013,7 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
 
     // Fetch stats for any sensors in this room
     this.roomDevices().forEach(device => {
-      if (device.type === 0 && (
+      if (this.isSensor(device) && (
         device.sensorType === 'Heat' ||
         device.sensorType === 'Humidity' ||
         device.name.toLowerCase().includes('temp') ||
@@ -3033,20 +3042,20 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
   // Helper methods for organized device layout
   getLights(): Device[] {
     return this.roomDevices()
-      .filter(d => d.type === 1 && d.name.toLowerCase().includes('light'))
+      .filter(d => this.isActuator(d) && d.name.toLowerCase().includes('light'))
       .sort((a, b) => a.name.localeCompare(b.name));
   }
 
   getDoors(): Device[] {
-    return this.roomDevices().filter(d => d.type === 1 && d.name.toLowerCase().includes('door'));
+    return this.roomDevices().filter(d => this.isActuator(d) && d.name.toLowerCase().includes('door'));
   }
 
   getWindowCurtainGroups(): Array<{ windowLeft?: Device, windowRight?: Device, curtain?: Device }> {
     const groups: Array<{ windowLeft?: Device, windowRight?: Device, curtain?: Device }> = [];
 
     // Extract window numbers
-    const windows = this.roomDevices().filter(d => d.type === 1 && d.name.toLowerCase().includes('window'));
-    const curtains = this.roomDevices().filter(d => d.type === 1 && d.name.toLowerCase().includes('curtain'));
+    const windows = this.roomDevices().filter(d => this.isActuator(d) && d.name.toLowerCase().includes('window'));
+    const curtains = this.roomDevices().filter(d => this.isActuator(d) && d.name.toLowerCase().includes('curtain'));
 
     // Group by window number (Window 1, Window 2, etc.)
     const windowNumbers = new Set<number>();

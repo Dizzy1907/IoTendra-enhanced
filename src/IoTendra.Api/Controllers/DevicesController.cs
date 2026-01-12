@@ -27,31 +27,36 @@ namespace IoTendra.Api.Controllers
     {
         private readonly IMediator _mediator;
         private readonly ITenantService _tenantService;
+        private readonly IoTendra.Application.Interfaces.ICurrentUserService _currentUser;
 
-        public DevicesController(IMediator mediator, ITenantService tenantService)
+        public DevicesController(
+            IMediator mediator, 
+            ITenantService tenantService,
+            IoTendra.Application.Interfaces.ICurrentUserService currentUser)
         {
             _mediator = mediator;
             _tenantService = tenantService;
+            _currentUser = currentUser;
         }
 
         [HttpGet]
         public async Task<ActionResult<IEnumerable<DeviceDto>>> GetAll()
         {
-            var result = await _mediator.Send(new GetDevicesQuery(Guid.Empty));
+            var result = await _mediator.Send(new GetDevicesQuery(_currentUser.UserId));
             return Ok(result);
         }
 
         [HttpGet("active")]
         public async Task<ActionResult<IEnumerable<DeviceDto>>> GetActive()
         {
-            var result = await _mediator.Send(new GetActiveDevicesQuery(Guid.Empty));
+            var result = await _mediator.Send(new GetActiveDevicesQuery(_currentUser.UserId));
             return Ok(result);
         }
 
         [HttpGet("{id}")]
         public async Task<ActionResult<DeviceDetailDto>> GetById(Guid id)
         {
-            var result = await _mediator.Send(new GetDeviceByIdQuery(id, Guid.Empty));
+            var result = await _mediator.Send(new GetDeviceByIdQuery(id, _currentUser.UserId));
             if (result == null) return NotFound();
             return Ok(result);
         }

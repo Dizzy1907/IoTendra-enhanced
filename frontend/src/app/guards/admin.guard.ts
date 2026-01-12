@@ -10,7 +10,7 @@ export const adminGuard: CanActivateFn = (route, state) => {
     const authService = inject(AuthService);
     const router = inject(Router);
 
-    const user = authService.currentUser();
+    const user = authService.currentUser;
 
     // SECURITY: Only Admin role can access admin routes
     if (user && user.role === 'Admin') {

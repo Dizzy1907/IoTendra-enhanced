@@ -225,7 +225,41 @@ namespace IoTendra.Infrastructure.Persistence
                 
                 // Corridor (2 devices)
                 ("Ceiling Light", "CORRIDOR-LIT-1", "corridor/light/1", DeviceType.Actuator, "Corridor"),
-                ("Ceiling Light", "CORRIDOR-LIT-2", "corridor/light/2", DeviceType.Actuator, "Corridor")
+                ("Ceiling Light", "CORRIDOR-LIT-2", "corridor/light/2", DeviceType.Actuator, "Corridor"),
+                
+                // ========== SENSORS ==========
+                // Kitchen Sensors
+                ("Temperature Sensor", "KITCH-TEMP-1", "kitchen/sensor/temperature", DeviceType.Sensor, "Kitchen"),
+                ("Light Sensor", "KITCH-LIGHT-1", "kitchen/sensor/light", DeviceType.Sensor, "Kitchen"),
+                ("Motion Sensor", "KITCH-MOTION-1", "kitchen/sensor/motion", DeviceType.Sensor, "Kitchen"),
+                ("Smoke Sensor", "KITCH-SMOKE-1", "kitchen/sensor/smoke", DeviceType.Sensor, "Kitchen"),
+                
+                // Parent Bedroom Sensors
+                ("Temperature Sensor", "PBEDROOM-TEMP-1", "parent_bedroom/sensor/temperature", DeviceType.Sensor, "Parent Bedroom"),
+                ("Light Sensor", "PBEDROOM-LIGHT-1", "parent_bedroom/sensor/light", DeviceType.Sensor, "Parent Bedroom"),
+                ("Motion Sensor", "PBEDROOM-MOTION-1", "parent_bedroom/sensor/motion", DeviceType.Sensor, "Parent Bedroom"),
+                
+                // Kids Room Sensors
+                ("Temperature Sensor", "CBEDROOM-TEMP-1", "child_bedroom/sensor/temperature", DeviceType.Sensor, "Kids Room"),
+                ("Light Sensor", "CBEDROOM-LIGHT-1", "child_bedroom/sensor/light", DeviceType.Sensor, "Kids Room"),
+                ("Motion Sensor", "CBEDROOM-MOTION-1", "child_bedroom/sensor/motion", DeviceType.Sensor, "Kids Room"),
+                
+                // Hall Sensors
+                ("Temperature Sensor", "HALL-TEMP-1", "hall/sensor/temperature", DeviceType.Sensor, "Hall"),
+                ("Motion Sensor", "HALL-MOTION-1", "hall/sensor/motion", DeviceType.Sensor, "Hall"),
+                
+                // Garage Sensors
+                ("Motion Sensor", "GARAGE-MOTION-1", "garage/sensor/motion", DeviceType.Sensor, "Garage"),
+                ("Smoke Sensor", "GARAGE-SMOKE-1", "garage/sensor/smoke", DeviceType.Sensor, "Garage"),
+                
+                // Corridor Sensors
+                ("Motion Sensor", "CORRIDOR-MOTION-1", "corridor/sensor/motion", DeviceType.Sensor, "Corridor"),
+                ("Light Sensor", "CORRIDOR-LIGHT-1", "corridor/sensor/light", DeviceType.Sensor, "Corridor"),
+                
+                // Bathroom Sensors
+                ("Temperature Sensor", "BATH-TEMP-1", "bathroom/sensor/temperature", DeviceType.Sensor, "Bathroom"),
+                ("Humidity Sensor", "BATH-HUMID-1", "bathroom/sensor/humidity", DeviceType.Sensor, "Bathroom"),
+                ("Motion Sensor", "BATH-MOTION-1", "bathroom/sensor/motion", DeviceType.Sensor, "Bathroom")
             };
 
             // EXPLICIT REMOVAL OF DUMMY DEVICES

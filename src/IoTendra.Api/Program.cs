@@ -265,6 +265,9 @@ using (var scope = app.Services.CreateScope())
         // Seed role permissions based on hardcoded rules
 
         // Seed Devices and Mock Readings
+        try {
+            await DatabaseSeeder.SeedDevicesAsync(context);
+        } catch { }
 
         try {
             var sensorRepo = services.GetRequiredService<ISensorReadingRepository>();
