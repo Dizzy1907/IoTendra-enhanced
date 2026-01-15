@@ -444,6 +444,50 @@ namespace IoTendra.Infrastructure.Persistence
             }
         }
 
+        public static async Task SeedSmartScenesAsync(ApplicationDbContext context)
+        {
+            if (await context.SmartScenes.AnyAsync()) return;
+
+            var kitchenCurtain = await context.Devices.FirstOrDefaultAsync(d => d.SerialNumber == "KITCH-CURT-1");
+            var cinemaLight = await context.Devices.FirstOrDefaultAsync(d => d.SerialNumber == "KITCH-LIT-1");
+
+            var scenes = new List<SmartScene>();
+
+            if (kitchenCurtain != null)
+            {
+                var gmScene = new SmartScene(
+                    "Good Morning Kitchen",
+                    "Kitchen",
+                    SceneTemplateType.GoodMorning,
+                    kitchenCurtain.Id,
+                    "OPEN",
+                    "0 7 * * *"
+                );
+                gmScene.UpdateDetails("Good Morning Kitchen", "Opens curtains at 7 AM", "https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=400&q=80");
+                scenes.Add(gmScene);
+            }
+
+            if (cinemaLight != null)
+            {
+                var cinemaScene = new SmartScene(
+                    "Cinema Mode",
+                    "Kitchen", // Demo room
+                    SceneTemplateType.CinemaMode,
+                    cinemaLight.Id,
+                    "DIM_20",
+                    ""
+                );
+                cinemaScene.UpdateDetails("Cinema Mode", "Dims lights for movie time", "assets/scenes/cinema.jpg");
+                scenes.Add(cinemaScene);
+            }
+
+            if (scenes.Any())
+            {
+                context.SmartScenes.AddRange(scenes);
+                await context.SaveChangesAsync();
+            }
+        }
+
         private static string HashPassword(string password)
         {
             return BCrypt.Net.BCrypt.HashPassword(password);

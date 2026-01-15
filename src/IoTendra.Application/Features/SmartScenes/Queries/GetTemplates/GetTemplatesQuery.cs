@@ -16,12 +16,12 @@ namespace IoTendra.Application.Features.SmartScenes.Queries.GetTemplates
         {
             var templates = new List<object>
             {
-                new { Type = SceneTemplateType.GoodMorning, AllowedSensors = new[] { "Curtain" }, Description = "Opens curtains in the morning." },
-                new { Type = SceneTemplateType.CinemaMode, AllowedSensors = new[] { "Light" }, Description = "Dims lights for movies." },
-                new { Type = SceneTemplateType.Away, AllowedSensors = new[] { "Motion", "WaterLeak" }, Description = "Monitors for activity and leaks." },
-                new { Type = SceneTemplateType.Relax, AllowedSensors = new[] { "Temperature" }, Description = "Sets comfortable temperature." },
-                new { Type = SceneTemplateType.Safety, AllowedSensors = new[] { "Smoke", "CO2" }, Description = "Monitors smoke and CO2 levels." },
-                new { Type = SceneTemplateType.Custom, AllowedSensors = new[] { "Any" }, Description = "Custom configuration." }
+                new { type = SceneTemplateType.GoodMorning, allowedSensors = new[] { "Curtain" }, description = "Opens curtains in the morning." },
+                new { type = SceneTemplateType.CinemaMode, allowedSensors = new[] { "Light" }, description = "Dims lights for movies." },
+                new { type = SceneTemplateType.Away, allowedSensors = new[] { "Motion", "WaterLeak" }, description = "Monitors for activity and leaks." },
+                new { type = SceneTemplateType.Relax, allowedSensors = new[] { "Temperature" }, description = "Sets comfortable temperature." },
+                new { type = SceneTemplateType.Safety, allowedSensors = new[] { "Smoke", "CO2" }, description = "Monitors smoke and CO2 levels." },
+                new { type = SceneTemplateType.Custom, allowedSensors = new[] { "Any" }, description = "Custom configuration." }
             };
             
             return await Task.FromResult(templates);

@@ -2,33 +2,39 @@
   <!-- Header -->
 
 
-  <!-- Role List -->
-  <div class="roles-container" *ngIf="!selectedRole && !creatingRole">
-    <div class="roles-grid">
-      <!-- Existing Roles -->
-      <div class="role-card" *ngFor="let role of roles" (click)="onRoleClick(role)" [attr.data-role-id]="role.id"
-           [class.system-role]="role.isSystemRole" [class.locked]="role.isSystemRole">
-        <div class="role-header">
-          <div class="role-icon">{{role.icon || '👤'}}</div>
-          <div class="role-info">
-            <h3>{{role.name}} 
-              <span class="system-badge" *ngIf="role.isSystemRole">🔒 SYSTEM</span>
-            </h3>
-            <div class="user-count">{{role.userCount || 0}} users</div>
+  <!-- Role List - Split into 2 columns -->
+  <div class="roles-split-layout" *ngIf="!selectedRole && !creatingRole">
+
+    <!-- Left: Existing Roles -->
+    <div class="roles-list-container">
+      <div class="roles-grid">
+        <div class="role-card" *ngFor="let role of roles" (click)="onRoleClick(role)" [attr.data-role-id]="role.id"
+          [class.system-role]="role.isSystemRole" [class.locked]="role.isSystemRole">
+          <div class="role-header">
+            <div class="role-icon">{{role.icon || '👤'}}</div>
+            <div class="role-info">
+              <h3>{{role.name}}
+                <span class="system-badge" *ngIf="role.isSystemRole">🔒 SYSTEM</span>
+              </h3>
+              <div class="user-count">{{role.userCount || 0}} users</div>
+            </div>
+          </div>
+          <p class="role-description">{{role.description}}</p>
+          <div class="hardcoded-notice" *ngIf="role.isSystemRole">
+            Permissions are hardcoded and cannot be modified
           </div>
         </div>
-        <p class="role-description">{{role.description}}</p>
-        <div class="hardcoded-notice" *ngIf="role.isSystemRole">
-          Permissions are hardcoded and cannot be modified
-        </div>
       </div>
+    </div>
 
-      <!-- Create New Role Card -->
+    <!-- Right: Create New Role -->
+    <div class="create-role-container">
       <div class="role-card create-card" (click)="startCreateRole()">
         <div class="create-icon">➕</div>
         <h3>Create New Role</h3>
       </div>
     </div>
+
   </div>
 
   <!-- Role Edit Modal -->
@@ -154,29 +160,36 @@
       <!-- Permissions (Read-only notice for new roles) -->
       <div class="section" *ngIf="selectedBaseRoleId">
         <h3>Permissions</h3>
-        <p class="info-text">New roles will inherit permissions from their base role. Individual permissions cannot be customized.</p>
+        <p class="info-text">New roles will inherit permissions from their base role. Individual permissions cannot be
+          customized.</p>
         <div class="permissions-grid readonly">
-          <label class="permission-item disabled" *ngIf="baseRolePermissions.canManageUsers" style="opacity: 0.7; pointer-events: none;">
+          <label class="permission-item disabled" *ngIf="baseRolePermissions.canManageUsers"
+            style="opacity: 0.7; pointer-events: none;">
             <input type="checkbox" checked disabled />
             <span>👥 Manage Users</span>
           </label>
-          <label class="permission-item disabled" *ngIf="baseRolePermissions.canManageRoles" style="opacity: 0.7; pointer-events: none;">
+          <label class="permission-item disabled" *ngIf="baseRolePermissions.canManageRoles"
+            style="opacity: 0.7; pointer-events: none;">
             <input type="checkbox" checked disabled />
             <span>🛡️ Manage Roles</span>
           </label>
-          <label class="permission-item disabled" *ngIf="baseRolePermissions.canManageDevices" style="opacity: 0.7; pointer-events: none;">
+          <label class="permission-item disabled" *ngIf="baseRolePermissions.canManageDevices"
+            style="opacity: 0.7; pointer-events: none;">
             <input type="checkbox" checked disabled />
             <span>📱 Manage Devices</span>
           </label>
-          <label class="permission-item disabled" *ngIf="baseRolePermissions.canManageRooms" style="opacity: 0.7; pointer-events: none;">
+          <label class="permission-item disabled" *ngIf="baseRolePermissions.canManageRooms"
+            style="opacity: 0.7; pointer-events: none;">
             <input type="checkbox" checked disabled />
             <span>🏠 Manage Rooms</span>
           </label>
-          <label class="permission-item disabled" *ngIf="baseRolePermissions.canViewReports" style="opacity: 0.7; pointer-events: none;">
+          <label class="permission-item disabled" *ngIf="baseRolePermissions.canViewReports"
+            style="opacity: 0.7; pointer-events: none;">
             <input type="checkbox" checked disabled />
             <span>📊 View Reports</span>
           </label>
-          <label class="permission-item disabled" *ngIf="baseRolePermissions.canManageSystem" style="opacity: 0.7; pointer-events: none;">
+          <label class="permission-item disabled" *ngIf="baseRolePermissions.canManageSystem"
+            style="opacity: 0.7; pointer-events: none;">
             <input type="checkbox" checked disabled />
             <span>⚙️ System Management</span>
           </label>

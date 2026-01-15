@@ -1,78 +1,119 @@
 <div class="rules-container">
-  <div class="header-section">
-    <div>
-      <h2 class="page-title">Automation Rules</h2>
-      <p class="page-subtitle">Manage your smart home logic and triggers</p>
+  <div class="bg-layer"></div>
+  <div class="glass-overlay"></div>
+
+  <!-- ALIGNED HEADER & FILTERS -->
+  <div class="rules-toolbar">
+    <div class="toolbar-left">
+      <div>
+        <h2 class="page-title">Automation Rules</h2>
+        <p class="page-subtitle">Manage your smart home logic</p>
+      </div>
     </div>
-    <button class="btn-primary" (click)="openForm()">
+
+    <!-- Horizontal Filter Bar -->
+    <div class="filter-bar">
+      <div class="filter-item">
+        <span class="f-label">Status</span>
+        <select [(ngModel)]="statusFilter" (change)="onFilterChange()">
+          <option value="all">All</option>
+          <option value="active">Active</option>
+          <option value="inactive">Inactive</option>
+        </select>
+      </div>
+      <div class="sep"></div>
+      <div class="filter-item">
+        <span class="f-label">Room</span>
+        <select [(ngModel)]="roomFilter" (change)="onFilterChange()">
+          <option value="all">Any Room</option>
+          <option *ngFor="let room of roomOptions" [value]="room">{{room}}</option>
+        </select>
+      </div>
+      <div class="sep"></div>
+      <div class="filter-item">
+        <span class="f-label">Sensor</span>
+        <select [(ngModel)]="sensorFilter" (change)="onFilterChange()">
+          <option value="all">Any Sensor</option>
+          <option *ngFor="let sensor of sensorOptions" [value]="sensor">{{sensor}}</option>
+        </select>
+      </div>
+    </div>
+
+    <button class="btn-primary create-btn" (click)="openForm()">
       <span class="btn-icon">+</span> New Rule
     </button>
   </div>
 
-  <!-- FILTER SECTION -->
-  <div class="filter-section" *ngIf="rules.length > 0">
-    <div class="filter-group">
-      <label>Status:</label>
-      <select [(ngModel)]="statusFilter" (change)="onFilterChange()" class="filter-select">
-        <option value="all">All Rules</option>
-        <option value="active">Active</option>
-        <option value="inactive">Inactive</option>
-      </select>
-    </div>
-    
-    <div class="filter-group">
-      <label>Room:</label>
-      <select [(ngModel)]="roomFilter" (change)="onFilterChange()" class="filter-select">
-        <option value="all">All Rooms</option>
-        <option *ngFor="let room of roomOptions" [value]="room">{{room}}</option>
-      </select>
-    </div>
-    
-    <div class="filter-group">
-      <label>Sensor:</label>
-      <select [(ngModel)]="sensorFilter" (change)="onFilterChange()" class="filter-select">
-        <option value="all">All Sensors</option>
-        <option *ngFor="let sensor of sensorOptions" [value]="sensor">{{sensor}}</option>
-      </select>
-    </div>
-  </div>
-
   <!-- GRID LAYOUT -->
   <div class="rules-grid" *ngIf="filteredRules.length > 0; else emptyState">
-    
+
     <div class="rule-card" *ngFor="let rule of filteredRules" [class.inactive]="!rule.isActive">
-      <!-- Toggle Switch -->
-      <div class="toggle-switch" (click)="toggleRule(rule)">
-        <input type="checkbox" [checked]="rule.isActive" readonly>
-        <span class="slider"></span>
+      <!-- Status Indicator Line -->
+      <div class="status-line" [class.active]="rule.isActive"></div>
+
+      <div class="card-header">
+        <!-- Icon based on name (simple heuristic) -->
+        <div class="rule-icon">
+          <span *ngIf="rule.name.toLowerCase().includes('temp')">🌡️</span>
+          <span *ngIf="rule.name.toLowerCase().includes('motion')">🏃</span>
+          <span *ngIf="rule.name.toLowerCase().includes('humidity')">💧</span>
+          <span *ngIf="rule.name.toLowerCase().includes('light')">💡</span>
+          <span
+            *ngIf="!rule.name.toLowerCase().includes('temp') && !rule.name.toLowerCase().includes('motion') && !rule.name.toLowerCase().includes('humidity') && !rule.name.toLowerCase().includes('light')">⚡</span>
+        </div>
+        <div class="header-text">
+          <h3 class="rule-name" title="{{rule.name}}">{{rule.name}}</h3>
+          <span class="active-badge" *ngIf="rule.isActive">Running</span>
+          <span class="inactive-badge" *ngIf="!rule.isActive">Paused</span>
+        </div>
+
+        <!-- Toggle -->
+        <div class="toggle-wrapper" (click)="$event.stopPropagation(); toggleRule(rule)">
+          <div class="toggle-switch">
+            <input type="checkbox" [checked]="rule.isActive" readonly>
+            <span class="slider"></span>
+          </div>
+        </div>
       </div>
 
-      <div class="card-content">
-        <h3 class="rule-name">{{rule.name}}</h3>
-        
-        <div class="logic-flow">
-          <div class="flow-step">
-            <span class="label">IF</span>
-            <span class="value">{{rule.triggerDevice}}</span>
-            <span class="condition">{{rule.condition}}</span>
+      <div class="card-body">
+        <!-- Visual Story -->
+        <div class="story-flow">
+          <!-- Trigger -->
+          <div class="story-step trigger">
+            <span class="step-label">WHEN</span>
+            <div class="step-content">
+              <span class="highlight">{{rule.triggerDevice}}</span>
+              <span class="detail">{{rule.condition}}</span>
+            </div>
           </div>
-          
-          <div class="arrow">↓</div>
-          
-          <div class="flow-step">
-            <span class="label">THEN</span>
-            <span class="value">{{rule.action}}</span>
-            <span class="target">{{rule.actionDevice}}</span>
+
+          <!-- Connector -->
+          <div class="story-connector">
+            <div class="connector-line"></div>
+            <div class="connector-arrow">➔</div>
+          </div>
+
+          <!-- Action -->
+          <div class="story-step action">
+            <span class="step-label">THEN</span>
+            <div class="step-content">
+              <span class="highlight">{{rule.action}}</span>
+              <span class="detail">{{rule.actionDevice}}</span>
+            </div>
           </div>
         </div>
       </div>
 
       <div class="card-actions">
-        <button class="btn-icon-action edit" (click)="editRule(rule)" title="Edit">
-            <svg viewBox="0 0 24 24"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+        <button class="action-btn edit-btn" (click)="editRule(rule)">
+          Edit Rule
         </button>
-        <button class="btn-icon-action delete" (click)="deleteRule(rule.id!)" title="Delete">
-            <svg viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>
+        <button class="icon-btn delete" (click)="deleteRule(rule.id!)" title="Delete">
+          <svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" fill="none" class="trash-icon">
+            <polyline points="3 6 5 6 21 6" />
+            <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+          </svg>
         </button>
       </div>
     </div>
@@ -83,7 +124,10 @@
   <ng-template #emptyState>
     <div class="empty-state">
       <div class="empty-icon">
-        <svg viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+        <svg viewBox="0 0 24 24">
+          <path
+            d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" />
+        </svg>
       </div>
       <h3>No Rules Enabled</h3>
       <p>Create your first automation rule to make your home smarter.</p>

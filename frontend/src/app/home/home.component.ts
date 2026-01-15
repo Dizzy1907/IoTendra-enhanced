@@ -60,6 +60,8 @@ export interface RoomVM {
   providers: [DatePipe],
   template: `
     <div class="cyber-shell" [attr.data-theme]="theme$ | async" [class.child-theme]="isChildUser" [ngClass]="{'child-theme': isChildUser}">
+      <div class="bg-layer"></div>
+      <div class="glass-overlay"></div>
       
       <!-- SHARED NAVBAR REMOVED -->
       <!-- MAIN LAYOUT-FULL WIDTH -->
@@ -114,39 +116,53 @@ export interface RoomVM {
           
           <!-- TOP ROW:Quick Actions + Smart Recs + Energy Chart + Notifications -->
           <div class="top-widgets-row">
-              <!-- Quick Action Card -->
-              <div class="widget-card quick-action-widget">
-                  <div class="qa-content">
-                      <div class="qa-weather">
-                         <span class="icon">{{currentWeather()?.icon || '☀️'}}</span>
-                         <div class="info">
-                            <span class="deg">{{formatTemp(currentWeather()?.temp || 0)}}</span>
-                            <span class="cond">{{currentWeather()?.desc || 'Loading...'}}</span>
-                         </div>
-                      </div>
-                      <!-- 7-Day Forecast Mini Row -->
-                      <div class="weather-row" *ngIf="weather7Days.length> 0">
-                          <div class="wr-item" *ngFor="let d of weather7Days()">
-                              <span class="wr-d">{{d.day}}</span>
-                              <span class="wr-i">{{d.icon}}</span>
-                              <span class="wr-t">{{formatTemp(d.temp)}}</span>
+              <!-- Stack Container for Weather & Support -->
+              <div class="weather-support-stack" style="display:flex; flex-direction:column; gap:16px;">
+                  
+                  <!-- Premium Weather Widget (Compact Height, Wide) -->
+                  <div class="widget-card premium-weather-card compact">
+                      <!-- Compact Header -->
+                      <div class="weather-header compact-header">
+                          <div class="loc-badge"><span class="loc-icon">📍</span> Ankara</div>
+                          <div class="current-main compact-main">
+                              <span class="main-icon">{{currentWeather()?.icon || '☀️'}}</span>
+                              <div class="main-temp">
+                                 <span class="val">{{currentWeather()?.temp || 0}}°</span>
+                              </div>
                           </div>
                       </div>
-                      <div class="qa-buttons">
-                          <button class="act-btn security" [routerLink]="['/' + userRole + '/support']" (click)="playClickSound()">
-                              <div class="icon-circle"><svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></div>
-                              <span>Support</span>
-                          </button>
-                          <button class="act-btn" [class.active]="moodLighting()" (click)="triggerScene('Mood'); playClickSound()">
-                              <div class="icon-circle"><svg viewBox="0 0 24 24"><path d="M12 2v8"/><path d="m4.93 4.93 1.41 1.41"/><path d="M2 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="M12 18v4"/><path d="m17.66 17.66 1.41 1.41"/><path d="M20 12h2"/><path d="m19.07 4.93-1.41 1.41"/></svg></div>
-                              <span>{{moodLighting() ? 'Mood Active' : 'Set Mood Lighting'}}</span>
-                          </button>
+
+                      <!-- Compact Scroll -->
+                      <div class="weather-scroll compact-scroll">
+                          <div class="day-card compact-day" *ngFor="let d of weather7Days(); let i = index" [class.today]="i===0">
+                              <span class="d-name">{{d.day}}</span>
+                              <span class="d-icon">{{d.icon}}</span>
+                              <span class="d-range">{{d.max}}°/{{d.min}}°</span>
+                          </div>
                       </div>
                   </div>
+
+                  <!-- Explicit Unique Support Button -->
+                  <button class="premium-support-btn" (click)="openSupport()">
+                      <div class="support-glow"></div>
+                      <div class="support-content">
+                          <div class="support-icon-box">
+                              <svg viewBox="0 0 24 24" class="sup-svg"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+                          </div>
+                          <div class="support-text">
+                              <span class="sup-title">SUPPORT CENTER</span>
+                              <span class="sup-subtitle">24/7 Live Assistance</span>
+                          </div>
+                          <div class="support-action">
+                              <svg viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+                          </div>
+                      </div>
+                  </button>
+
               </div>
 
-              <!-- Sensor History & Alarms (replaces removed widgets) -->
-              <div class="sensor-analytics-inline" style="background:rgba(255,255,255,0.02); border-radius:20px; padding:24px;">
+              <!-- Sensor History & Alarms (High Visibility Glass) -->
+              <div class="sensor-analytics-inline widget-card" style="border-radius:24px; padding:28px;">
                  <div class="sa-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:20px;">
                      <h4 style="margin:0;">Sensor History & Alarms</h4>
                      <div class="sa-sensor-selector" style="display:flex; gap:10px; flex-wrap:wrap;">
@@ -273,7 +289,7 @@ export interface RoomVM {
           <div class="rooms-section">
               <div class="section-header">
                   <h3>My Rooms</h3>
-                  <button class="nav-icon-btn small"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg></button>
+
               </div>
               <div class="rooms-grid-4col">
                   <div class="room-card-new" *ngFor="let r of rooms()" (click)="selectRoom(r)" 
@@ -325,220 +341,128 @@ export interface RoomVM {
       </div>
     </div>
 
-    <!--DETAIL VIEW OVERLAY(Preserved)-->
-    <div class="view-detail-overlay" *ngIf="selectedRoom()">
-    <!-- ATMOSPHERIC ROOM BACKGROUND -->
-    <div class="room-atmosphere-bg" 
-         [style.backgroundImage]="'url(' + selectedRoom()?.imageUrl + ')'"></div>
-    
-    <div class="detail-container glass-panel">
-    <header class="detail-head">
-    <button class="back-btn" (click)="clearSelection()">
-    <svg viewBox="0 0 24 24"> <path d="M19 12H5" /> <path d="M12 19l-7-7 7-7" /> </svg>
-                  Back to Dashboard
-    </button>
-    <h2> {{ selectedRoom()?.name }} Controls</h2>
-  </header>
 
-  <div class="detail-content">
-  <!-- Organized Device Grid -->
-  <div class="device-grid" [class.disabled-control]="selectedRoom() && !canControlRoom(selectedRoom()!.id)">
-
-    <!-- Lights Row -->
-    <div class="device-row" *ngIf="getLights().length > 0">
-      <ng-container *ngFor="let device of getLights()">
-        <div class="device-card compact">
-          <div class="device-header">
-            <i class="fas fa-lightbulb" [style.color]="device.isActive ? '#fbbf24' : '#64748b'"></i>
-            <span>{{device.name}}</span>
-          </div>
-          <div class="device-body">
-            <div class="device-icon-main" [style.color]="device.isActive ? '#fbbf24' : '#cbd5e1'">
-              <i class="fas fa-lightbulb"></i>
-            </div>
-            <button class="device-btn" (click)="toggleDevice(device)" [class.active]="device.isActive">
-              {{ device.isActive ? 'TURN OFF' : 'TURN ON' }}
-            </button>
-          </div>
+  <!-- 🏠 ROOM DETAILS MODAL -->
+  <div class="view-detail-overlay" *ngIf="selectedRoom()" (click)="clearSelection()">
+    <div class="room-detail-modal" (click)="$event.stopPropagation()">
+      
+      <!-- Modal Header -->
+      <div class="rd-header">
+        <div class="rd-title">
+          <h2>{{ selectedRoom()?.name }}</h2>
+          <p>{{ roomDevices().length }} Active Units • Intelligent Control</p>
         </div>
-      </ng-container>
-    </div>
-
-    <!-- Window/Curtain Groups -->
-    <ng-container *ngFor="let group of getWindowCurtainGroups()">
-      <div class="device-row">
-        <!-- Window Left -->
-        <div class="device-card compact" *ngIf="group.windowLeft">
-          <div class="device-header">
-            <i class="fas fa-window-maximize" [style.color]="group.windowLeft.isActive ? '#38bdf8' : '#64748b'"></i>
-            <span>{{group.windowLeft.name}}</span>
-          </div>
-          <div class="device-body">
-            <div class="device-icon-main" [style.color]="group.windowLeft.isActive ? '#10b981' : '#cbd5e1'">
-              <i class="fas fa-window-maximize"></i>
-            </div>
-            <div class="device-status" [style.color]="group.windowLeft.isActive ? '#10b981' : '#94a3b8'">{{group.windowLeft.isActive ? 'OPEN' : 'CLOSED'}}</div>
-            <button class="device-btn" (click)="toggleDevice(group.windowLeft)" [class.active]="group.windowLeft.isActive">
-              {{ group.windowLeft.isActive ? 'CLOSE WINDOW' : 'OPEN WINDOW' }}
-            </button>
-          </div>
-        </div>
-
-        <!-- Window Right -->
-        <div class="device-card compact" *ngIf="group.windowRight">
-          <div class="device-header">
-            <i class="fas fa-window-maximize" [style.color]="group.windowRight.isActive ? '#38bdf8' : '#64748b'"></i>
-            <span>{{group.windowRight.name}}</span>
-          </div>
-          <div class="device-body">
-            <div class="device-icon-main" [style.color]="group.windowRight.isActive ? '#10b981' : '#cbd5e1'">
-              <i class="fas fa-window-maximize"></i>
-            </div>
-            <div class="device-status" [style.color]="group.windowRight.isActive ? '#10b981' : '#94a3b8'">{{group.windowRight.isActive ? 'OPEN' : 'CLOSED'}}</div>
-            <button class="device-btn" (click)="toggleDevice(group.windowRight)" [class.active]="group.windowRight.isActive">
-              {{ group.windowRight.isActive ? 'CLOSE WINDOW' : 'OPEN WINDOW' }}
-            </button>
-          </div>
-        </div>
-
-        <!-- Curtain -->
-        <div class="device-card compact" *ngIf="group.curtain">
-          <div class="device-header">
-            <i class="fas fa-bars" [style.color]="group.curtain.isActive ? '#818cf8' : '#64748b'"></i>
-            <span>{{group.curtain.name}}</span>
-          </div>
-          <div class="device-body">
-            <div class="device-icon-main" [style.color]="group.curtain.isActive ? '#818cf8' : '#64748b'">
-              <i class="fas fa-bars"></i>
-            </div>
-            <div class="device-status" [style.color]="group.curtain.isActive ? '#818cf8' : '#64748b'">{{group.curtain.isActive ? 'OPEN' : 'CLOSED'}}</div>
-            <button class="device-btn" (click)="toggleDevice(group.curtain)" [class.active]="group.curtain.isActive">
-              {{ group.curtain.isActive ? 'CLOSE CURTAIN' : 'OPEN CURTAIN' }}
-            </button>
-          </div>
-        </div>
+        <button class="rd-close" (click)="clearSelection()" title="Close">
+          <i class="fas fa-times"></i>
+        </button>
       </div>
-    </ng-container>
 
-    <!-- Door Row -->
-    <div class="device-row" *ngIf="getDoors().length > 0">
-      <ng-container *ngFor="let device of getDoors()">
-        <div class="device-card compact">
-          <div class="device-header">
-            <i class="fas" [class.fa-door-open]="device.isActive" [class.fa-door-closed]="!device.isActive" [style.color]="device.isActive ? '#10b981' : '#ef4444'"></i>
-            <span>{{device.name}}</span>
-          </div>
-          <div class="device-body">
-            <div class="device-icon-main" [style.color]="device.isActive ? '#10b981' : '#ef4444'">
-              <i class="fas" [class.fa-door-open]="device.isActive" [class.fa-door-closed]="!device.isActive"></i>
-            </div>
-            <div class="device-status" [style.color]="device.isActive ? '#10b981' : '#ef4444'">{{device.isActive ? 'OPEN' : 'LOCKED'}}</div>
-            <button class="device-btn" (click)="toggleDevice(device)" [class.active]="device.isActive">
-              {{ device.isActive ? 'LOCK DOOR' : 'OPEN DOOR' }}
-            </button>
-          </div>
-        </div>
-      </ng-container>
-    </div>
+      <!-- Modal Content -->
+      <div class="rd-content">
+        
+        <!-- Unified Item Visualization Grid (Sensors & Actuators) -->
+        <div class="sensor-visualization-grid">
+          <ng-container *ngFor="let type of getGroupedTypes()">
+            <div class="sensor-viz-card glass-panel" [class.alert-state]="getSelectedItem(type)?.isActive" [attr.data-type]="type">
+              
+              <!-- Card Header -->
+              <div class="sv-header">
+                <span class="sv-type-label">{{type}}</span>
+                
+                <!-- Multi-item Selector -->
+                <div class="sv-selector" *ngIf="groupedItems()[type].length > 1">
+                  <button *ngFor="let item of groupedItems()[type]" 
+                          (click)="selectSensorForType(type, item.id)"
+                          [class.active]="selectedSensorIds()[type] === item.id"
+                          class="sv-select-pill">
+                    {{ item.name.split(' ').pop() }}
+                  </button>
+                </div>
+                
+                <div class="sv-status-orb" [class.active]="getSelectedItem(type)?.isActive"></div>
+              </div>
 
-    <!-- Sensors Section (if any) -->
-    <ng-container *ngFor="let device of roomDevices()">
-      <ng-container *ngIf="isSensor(device)">
-        <!-- Temperature / Heat -->
-        <div class="sensor-card glass-panel interactive" *ngIf="device.sensorType === 'Heat' || device.name.toLowerCase().includes('temp')">
-          <div class="sc-head">
-            <div class="sc-icon">
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"> <path d="M14 14.76V3.5a2.5 2.5 0 0 0-5 0v11.26a4.5 4.5 0 1 0 5 0z" /> </svg>
-            </div>
-            <span> {{device.name}} </span>
-          </div>
-          <div class="sc-body">
-            <div class="viz-icon-wrapper" style="height: 80px; display:flex; align-items:center; justify-content:center; font-size: 3rem; color: #f43f5e; margin-bottom: 10px;">
-               <i class="fas fa-thermometer-half"></i>
-            </div>
-            <div class="temp-control-advanced">
-              <div class="temp-labels">
-                <div class="temp-label-item">
-                  <div class="temp-label-title"> Min </div>
-                  <div class="temp-label-value" style="color: #3b82f6;"> {{ formatTemp(getTempStats(device.name).min) }} </div>
-                </div>
-                <div class="temp-label-item current">
-                  <div class="temp-label-title"> Current </div>
-                  <div class="temp-label-value-large"> {{ formatTemp(getTempStats(device.name).current) }}</div>
-                </div>
-                <div class="temp-label-item">
-                  <div class="temp-label-title"> Max </div>
-                  <div class="temp-label-value" style="color: #ef4444;"> {{ formatTemp(getTempStats(device.name).max) }} </div>
+              <!-- Card Body: Animation Stage -->
+              <div class="sv-body">
+                <div class="sv-stage" [ngSwitch]="type">
+                  
+                  <!-- TEMPERATURE -->
+                  <div *ngSwitchCase="'Temperature'" class="viz-thermostat">
+                    <div class="thermo-ring">
+                      <div class="thermo-controls">
+                        <button class="temp-btn minus" (click)="adjustTargetTemp(-1)">-</button>
+                        <div class="thermo-value">
+                          <span class="value">{{ formatTemp(getTempStats(getSelectedItem(type)?.name || '').current) }}</span>
+                          <span class="unit">Indoor</span>
+                          <div class="target-badge">SET: {{ tempTarget() }}°</div>
+                        </div>
+                        <button class="temp-btn plus" (click)="adjustTargetTemp(1)">+</button>
+                      </div>
+                      <div class="thermo-glow" [style.opacity]="(tempTarget() - 16) / 14"></div>
+                    </div>
+                  </div>
+
+                  <!-- DOOR: 3D Perspective Swing -->
+                  <div *ngSwitchCase="'Door'" class="viz-door">
+                    <div class="door-frame">
+                      <div class="door-leaf" [class.open]="getSelectedItem(type)?.isActive" [class.locked]="!getSelectedItem(type)?.isActive">
+                        <div class="door-handle"></div>
+                        <i class="fas door-lock-icon" [ngClass]="getSelectedItem(type)?.isActive ? 'fa-unlock' : 'fa-lock'"></i>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- WINDOW: Realistic Sliding -->
+                  <div *ngSwitchCase="'Window'" class="viz-window">
+                    <div class="window-pane">
+                      <div class="window-leaf left" [class.open]="getSelectedItem(type)?.isActive"></div>
+                    </div>
+                    <div class="window-pane">
+                      <div class="window-leaf right" [class.open]="getSelectedItem(type)?.isActive"></div>
+                    </div>
+                  </div>
+
+                  <!-- CURTAIN: Dual Fabric Slide -->
+                  <div *ngSwitchCase="'Curtain'" class="viz-curtain">
+                    <div class="curtain-fabric left" [class.open]="getSelectedItem(type)?.isActive"></div>
+                    <div class="curtain-fabric right" [class.open]="getSelectedItem(type)?.isActive"></div>
+                  </div>
+
+                  <!-- MOTION: Radar -->
+                  <div *ngSwitchCase="'Motion'" class="viz-radar" [class.detecting]="getSelectedItem(type)?.isActive">
+                    <div class="radar-circle">
+                      <div class="radar-sweep"></div>
+                      <div class="radar-blip"></div>
+                    </div>
+                  </div>
+
+                  <!-- SMOKE, LIGHT, etc. (Existing simplified for brevity or restored) -->
+                  <div *ngSwitchCase="'Light'" class="viz-bulb" [class.on]="getSelectedItem(type)?.isActive">
+                    <div class="bulb-glass"><div class="filament"></div><div class="bulb-glow"></div></div>
+                    <div class="bulb-base"></div>
+                  </div>
+
+                  <!-- FALLBACK -->
+                  <div *ngSwitchDefault class="viz-default">
+                    <div class="default-icon"><i class="fas" [ngClass]="isSensor(getSelectedItem(type)!) ? 'fa-microchip' : 'fa-cog'"></i></div>
+                    <span class="default-name">{{ getSelectedItem(type)?.name }}</span>
+                  </div>
                 </div>
               </div>
-            </div>
-          </div>
-        </div>
 
-        <!-- Motion -->
-        <div class="sensor-card glass-panel" *ngIf="device.sensorType === 'Motion' || device.name.toLowerCase().includes('motion')">
-          <div class="sc-head">
-            <div class="sc-icon">
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"> <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" /> </svg>
+              <!-- Card Footer: Controls -->
+              <div class="sv-footer">
+                <button class="sv-action-btn" (click)="toggleDevice(getSelectedItem(type)!)" 
+                        [class.active]="getSelectedItem(type)?.isActive">
+                  {{ getSelectedItem(type)?.isActive ? 'CLOSE / OFF' : 'OPEN / ON' }}
+                </button>
+              </div>
             </div>
-            <span> {{device.name}} </span>
-            <span class="status-tag"> {{ device.isActive ? 'Detected' : 'None' }}</span>
-          </div>
-          <div class="viz-stage" style="padding: 0; height: 100px; display:flex; align-items:center; justify-content:center; font-size: 3.5rem; color: #38bdf8;" [style.opacity]="device.isActive ? 1 : 0.3" [class.glow-blue]="device.isActive">
-            <i class="fas fa-running"></i>
-          </div>
+          </ng-container>
         </div>
-
-        <!-- Smoke -->
-        <div class="sensor-card glass-panel" [class.danger]="device.isActive" *ngIf="device.sensorType === 'Smoke' || device.name.toLowerCase().includes('smoke')">
-          <div class="sc-head">
-            <div class="sc-icon">
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"> <path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z" /> </svg>
-            </div>
-            <span> {{device.name}} </span>
-            <span class="status-tag" [class.leak]="device.isActive"> {{ device.isActive ? 'ALARM!' : 'Normal' }}</span>
-          </div>
-          <div class="viz-stage" style="padding: 0; height: 100px; display:flex; align-items:center; justify-content:center; font-size: 3.5rem; color: #94a3b8;" [style.color]="device.isActive ? '#f43f5e' : '#94a3b8'" [class.pulse-red]="device.isActive">
-            <i class="fas fa-smog"></i>
-          </div>
-        </div>
-
-        <!-- Humidity -->
-        <div class="sensor-card glass-panel" *ngIf="device.sensorType === 'Humidity' || device.name.toLowerCase().includes('humid')">
-          <div class="sc-head">
-            <div class="sc-icon">
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"> <path d="M12 2.69l5.74 5.88a6 6 0 0 1-5.74 9.17A6 6 0 0 1 6.26 8.57L12 2.69z" /> </svg>
-            </div>
-            <span> {{device.name}} </span>
-          </div>
-          <div class="sc-body" style="padding: 20px; text-align:center;">
-             <div style="font-size: 2.5rem; font-weight: 700; color: #38bdf8;">45%</div>
-             <div style="color: #94a3b8; font-size: 0.9rem; margin-top:5px;">Relative Humidity</div>
-          </div>
-        </div>
-
-        <!-- Light Sensor -->
-        <div class="sensor-card glass-panel" *ngIf="device.sensorType === 'Light' || device.name.toLowerCase().includes('lux')">
-          <div class="sc-head">
-            <div class="sc-icon">
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"> <circle cx="12" cy="12" r="5" /> <line x1="12" y1="1" x2="12" y2="3" /> <line x1="12" y1="21" x2="12" y2="23" /> </svg>
-            </div>
-            <span> {{device.name}} </span>
-          </div>
-          <div class="sc-body" style="padding: 20px; text-align:center;">
-             <div style="font-size: 2.5rem; font-weight: 700; color: #fbbf24;">450 Lx</div>
-             <div style="color: #94a3b8; font-size: 0.9rem; margin-top:5px;">Ambient Light Level</div>
-          </div>
-        </div>
-      </ng-container>
-    </ng-container>
-
+      </div>
+    </div>
   </div>
-  </div>
-    </div>
-    </div>
-
-    </div>
       `,
   styles: [`
 @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap');
@@ -572,21 +496,355 @@ export interface RoomVM {
       content: '';
       position: absolute;
       inset: 0;
-      background: rgba(0, 0, 0, 0.15); /* Very transparent overlay */
+      background: rgba(0, 0, 0, 0.45); /* Increased darkening for better contrast */
       backdrop-filter: none;
       z-index: 1;
     }
     
+    /* 🏠 ROOM DETAILS MODAL REDESIGN */
     .view-detail-overlay {
       position: fixed;
       inset: 0;
-      z-index: 100;
+      background: rgba(0, 0, 0, 0.75);
+      backdrop-filter: blur(8px);
+      z-index: 2000;
       display: flex;
-      align-items: center;
       justify-content: center;
+      align-items: center;
       padding: 20px;
     }
-    
+
+    .room-detail-modal {
+      width: 100%;
+      max-width: 1200px;
+      max-height: 90vh;
+      background: rgba(15, 23, 42, 0.8);
+      backdrop-filter: blur(25px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 32px;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.6);
+      animation: modal-pop 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    @keyframes modal-pop {
+      0% { opacity: 0; transform: scale(0.9) translateY(20px); }
+      100% { opacity: 1; transform: scale(1) translateY(0); }
+    }
+
+    .rd-header {
+      padding: 24px 40px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: rgba(255,255,255,0.02);
+    }
+
+    .rd-title h2 { font-size: 2rem; font-weight: 800; color: #fff; margin: 0; }
+    .rd-title p { font-size: 0.9rem; color: #94a3b8; margin: 0; }
+
+    .rd-close {
+      width: 40px; height: 40px; border-radius: 50%; background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.1); color: #fff; display: flex;
+      justify-content: center; align-items: center; cursor: pointer; transition: 0.3s;
+    }
+    .rd-close:hover { background: rgba(239, 68, 68, 0.2); border-color: #ef4444; color: #ef4444; transform: rotate(90deg); }
+
+    .rd-content {
+      flex: 1;
+      overflow-y: auto;
+      padding: 30px 40px;
+    }
+
+
+    /* ========== SENSOR VISUALIZATION GRID (3-COL) ========== */
+    .sensor-visualization-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 24px;
+      padding: 0 10px;
+      margin-top: 20px;
+    }
+
+    .sensor-viz-card {
+      position: relative;
+      background: rgba(15, 23, 42, 0.4);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 20px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+      min-height: 380px;
+    }
+
+    .sensor-viz-card:hover {
+      transform: translateY(-8px) scale(1.02);
+      border-color: rgba(34, 211, 238, 0.3);
+      box-shadow: 0 20px 40px rgba(0,0,0,0.3);
+    }
+
+    .sensor-viz-card.alert-state {
+      border-color: rgba(244, 63, 94, 0.4);
+      background: rgba(244, 63, 94, 0.05);
+    }
+
+    /* Header: Type & Selector */
+    .sv-header {
+      padding: 16px 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: rgba(255,255,255,0.03);
+      border-bottom: 1px solid rgba(255,255,255,0.05);
+    }
+    .sv-type-label { 
+      font-weight: 700; color: #94a3b8; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 1.5px; 
+    }
+    .sv-status-orb {
+      width: 10px; height: 10px; border-radius: 50%; background: #475569;
+      box-shadow: 0 0 5px rgba(0,0,0,0.3);
+    }
+    .sv-status-orb.active { 
+      background: #10b981; box-shadow: 0 0 15px #10b981; animation: pulse-green 2s infinite; 
+    }
+    @keyframes pulse-green { 0% { opacity: 1; } 50% { opacity: 0.4; } 100% { opacity: 1; } }
+
+    .sv-selector {
+      display: flex; gap: 6px; background: rgba(0,0,0,0.2); padding: 4px; border-radius: 99px;
+    }
+    .sv-select-pill {
+      background: none; border: none; color: #64748b; font-size: 0.7rem; font-weight: 600;
+      padding: 4px 10px; border-radius: 99px; cursor: pointer; transition: 0.2s;
+    }
+    .sv-select-pill.active { background: #38bdf8; color: white; box-shadow: 0 2px 8px rgba(56, 189, 248, 0.4); }
+
+    /* Body: Animation Stage */
+    .sv-body {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      position: relative;
+      padding: 20px;
+    }
+    .sv-stage { width: 100%; height: 200px; display: flex; justify-content: center; align-items: center; }
+
+    /* 🚪 DOOR 3D ANIMATION */
+    .viz-door { perspective: 1000px; width: 120px; height: 180px; position: relative; }
+    .door-frame {
+      width: 100%; height: 100%; border: 4px solid #475569; border-bottom: none;
+      position: relative; background: rgba(0,0,0,0.2);
+    }
+    .door-leaf {
+      position: absolute; inset: 0; background: linear-gradient(135deg, #1e293b, #0f172a);
+      border: 2px solid #334155; transform-origin: left; transition: 0.8s cubic-bezier(0.4, 0, 0.2, 1);
+      display: flex; justify-content: flex-end; align-items: center; padding-right: 15px;
+    }
+    .door-leaf.open { transform: rotateY(-110deg); box-shadow: 15px 0 30px rgba(0,0,0,0.5); }
+    .door-handle { width: 12px; height: 12px; border-radius: 50%; background: #94a3b8; box-shadow: 0 0 10px rgba(0,0,0,0.5); }
+    .door-lock-icon { position: absolute; top: 10px; left: 10px; font-size: 0.7rem; color: #ef4444; transition: 0.3s; }
+    .door-leaf.locked .door-lock-icon { color: #10b981; }
+
+    /* 🪟 WINDOW ANIMATION */
+    .viz-window { width: 160px; height: 120px; background: rgba(14, 165, 233, 0.1); border: 4px solid #475569; position: relative; display: flex; }
+    .window-pane {
+      flex: 1; border: 1px solid rgba(255,255,255,0.1); position: relative; overflow: hidden;
+      background: linear-gradient(135deg, rgba(255,255,255,0.05) 0%, transparent 50%);
+    }
+    .window-leaf {
+      position: absolute; inset: 0; background: rgba(14, 165, 233, 0.1);
+      border: 2px solid #64748b; transition: 0.6s ease-in-out;
+    }
+    .window-leaf.left.open { transform: translateX(-80%); }
+    .window-leaf.right.open { transform: translateX(80%); }
+
+    /* 🎭 CURTAIN ANIMATION */
+    .viz-curtain { width: 180px; height: 140px; position: relative; background: rgba(0,0,0,0.2); overflow: hidden; }
+    .curtain-fabric {
+      position: absolute; top: 0; bottom: 0; width: 55%; background: linear-gradient(90deg, #334155 0%, #475569 20%, #334155 40%, #475569 60%, #334155 80%, #475569 100%);
+      transition: 1s cubic-bezier(0.4, 0, 0.2, 1); z-index: 2;
+    }
+    .curtain-fabric.left { left: 0; transform-origin: left; }
+    .curtain-fabric.right { right: 0; transform-origin: right; }
+    .curtain-fabric.left.open { transform: scaleX(0.1); }
+    .curtain-fabric.right.open { transform: scaleX(0.1); }
+
+    /* Interactive Controls */
+    .thermo-controls {
+      display: flex; align-items: center; justify-content: center; gap: 15px; z-index: 5;
+    }
+    .temp-btn {
+      width: 32px; height: 32px; border-radius: 50%; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2);
+      color: #fff; font-size: 1.2rem; font-weight: 300; display: flex; align-items: center; justify-content: center;
+      cursor: pointer; transition: 0.3s;
+    }
+    .temp-btn:hover { background: rgba(255,255,255,0.2); transform: scale(1.1); }
+    .temp-btn:active { transform: scale(0.9); }
+    .target-badge {
+      margin-top: 4px; font-size: 0.65rem; background: #ef4444; color: #fff; padding: 2px 8px; border-radius: 10px; font-weight: 700;
+    }
+
+    /* 📡 RADAR ANIMATION */
+    .viz-radar { position: relative; width: 150px; height: 150px; }
+    .radar-circle {
+      width: 100%; height: 100%; border-radius: 50%;
+      background: radial-gradient(circle, rgba(14, 165, 233, 0.1) 0%, rgba(14, 165, 233, 0.02) 100%);
+      border: 2px solid rgba(14, 165, 233, 0.2);
+      position: relative; overflow: hidden;
+    }
+    .radar-sweep {
+      position: absolute; top: 50%; left: 50%; width: 50%; height: 50%;
+      background: conic-gradient(from 0deg, rgba(34, 211, 238, 0.4) 0%, transparent 40%);
+      transform-origin: top left;
+      animation: radar-sweep 4s linear infinite;
+    }
+    @keyframes radar-sweep { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+    .radar-grid {
+      position: absolute; inset: 0;
+      background-image: radial-gradient(circle, rgba(14, 165, 233, 0.1) 1px, transparent 1px);
+      background-size: 20px 20px;
+    }
+    .radar-blip {
+      position: absolute; width: 8px; height: 8px; background: #22d3ee; border-radius: 50%;
+      top: 30%; left: 60%; opacity: 0;
+      box-shadow: 0 0 15px #22d3ee;
+    }
+    .viz-radar.detecting .radar-blip { animation: blip 1s infinite; }
+    @keyframes blip { 0% { opacity: 0; transform: scale(0.5); } 50% { opacity: 1; transform: scale(1.2); } 100% { opacity: 0; transform: scale(1.5); } }
+    .radar-label { margin-top: 10px; font-size: 0.75rem; color: #38bdf8; font-weight: 700; letter-spacing: 2px; }
+
+    /* 🌫️ SMOKE DETECTOR ANIMATION */
+    .viz-smoke-detector { position: relative; width: 140px; height: 140px; }
+    .detector-base {
+      width: 100%; height: 100%; border-radius: 50%;
+      background: linear-gradient(135deg, #334155, #1e293b);
+      border: 4px solid #475569;
+      position: relative; box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+    }
+    .detector-chamber {
+      position: absolute; top: 50%; left: 50%; width: 70%; height: 70%;
+      transform: translate(-50%, -50%); border-radius: 50%;
+      background: #0f172a; border: 2px solid #334155;
+      overflow: hidden;
+    }
+    .smoke-particle {
+      position: absolute; width: 20px; height: 20px; background: rgba(255,255,255,0.1);
+      border-radius: 50%; filter: blur(10px);
+    }
+    .p1 { top: 70%; left: 20%; animation: particle-drift 3s infinite; }
+    .p2 { top: 60%; left: 50%; animation: particle-drift 4s infinite 1s; }
+    .p3 { top: 80%; left: 40%; animation: particle-drift 5s infinite 2s; }
+    @keyframes particle-drift { 
+      0% { transform: translate(0,0) scale(1); opacity: 0; }
+      50% { opacity: 0.5; }
+      100% { transform: translate(10px, -40px) scale(1.5); opacity: 0; }
+    }
+    .detector-led {
+      position: absolute; top: 15%; right: 15%; width: 8px; height: 8px; border-radius: 50%;
+      background: #475569; transition: 0.3s;
+    }
+    .viz-smoke-detector.alarm .detector-led { background: #ef4444; box-shadow: 0 0 10px #ef4444; animation: flash-red 0.5s infinite; }
+    @keyframes flash-red { 0% { opacity: 1; } 50% { opacity: 0.2; } 100% { opacity: 1; } }
+
+    /* 💧 HUMIDITY ANIMATION */
+    .viz-humidity { width: 120px; height: 150px; }
+    .liquid-container {
+      width: 100%; height: 100%; background: rgba(56, 189, 248, 0.05);
+      border: 3px solid rgba(56, 189, 248, 0.2); border-radius: 60px;
+      position: relative; overflow: hidden;
+    }
+    .liquid-fill {
+      position: absolute; bottom: 0; left: 0; width: 100%;
+      background: linear-gradient(to top, #0ea5e9, #38bdf8);
+      transition: height 1s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .liquid-fill::before {
+      content: ''; position: absolute; top: -10px; left: 0; width: 200%; height: 20px;
+      background: rgba(255,255,255,0.3); border-radius: 40%;
+      animation: wave 4s linear infinite;
+    }
+    @keyframes wave { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+    .liquid-label {
+      position: absolute; inset: 0; display: flex; justify-content: center; align-items: center;
+      font-size: 2rem; font-weight: 800; color: #fff; text-shadow: 0 2px 10px rgba(0,0,0,0.3);
+      z-index: 5;
+    }
+
+    /* 💡 LIGHT BULB ANIMATION */
+    .viz-bulb { position: relative; width: 100px; height: 160px; }
+    .bulb-glass {
+      width: 80px; height: 100px; background: rgba(255,255,255,0.05); border: 2px solid rgba(255,255,255,0.1);
+      border-radius: 50% 50% 35% 35%; position: relative;
+    }
+    .filament {
+      position: absolute; top: 40%; left: 50%; transform: translateX(-50%);
+      width: 20px; height: 30px; border: 2px solid #475569; border-radius: 5px;
+    }
+    .viz-bulb.on .filament { border-color: #fbbf24; animation: filament-glow 0.1s infinite alternate; }
+    @keyframes filament-glow { from { opacity: 0.8; } to { opacity: 1; } }
+    .bulb-glow {
+      position: absolute; inset: -20px; border-radius: 50%; background: radial-gradient(circle, rgba(251, 191, 36, 0.2) 0%, transparent 70%);
+      opacity: 0; transition: 0.5s;
+    }
+    .viz-bulb.on .bulb-glow { opacity: 1; transform: scale(1.2); }
+    .bulb-base { width: 40px; height: 30px; background: #64748b; margin: -5px auto 0; border-radius: 0 0 5px 5px; }
+    .bulb-lux { margin-top: 10px; font-weight: 700; color: #fbbf24; font-size: 1.1rem; }
+
+    /* Footer: Info */
+    .sv-footer {
+      padding: 12px 20px; background: rgba(0,0,0,0.2); display: flex; justify-content: space-between; align-items: center;
+    }
+    .sv-action-btn {
+      background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1);
+      color: #94a3b8; padding: 6px 14px; border-radius: 8px; font-size: 0.75rem; font-weight: 700;
+      cursor: pointer; transition: 0.3s;
+    }
+    .sv-action-btn:hover { background: rgba(255,255,255,0.1); color: #fff; }
+    .sv-action-btn.active { background: #ef4444; color: #fff; border-color: transparent; }
+    .sv-sensor-id { font-size: 0.65rem; color: #475569; font-family: monospace; }
+
+    /* Light Mode Overrides for Sensors */
+    :host-context([data-theme='light']) .sensor-viz-card { background: rgba(255,255,255,0.5); border-color: rgba(0,0,0,0.05); }
+    :host-context([data-theme='light']) .sv-header { background: rgba(0,0,0,0.02); }
+    :host-context([data-theme='light']) .sv-type-label { color: #475569; }
+    :host-context([data-theme='light']) .sv-selector { background: rgba(0,0,0,0.05); }
+    :host-context([data-theme='light']) .thermo-value .value { color: #0f172a; }
+    :host-context([data-theme='light']) .sv-action-btn { background: #fff; color: #475569; border: 1px solid #e2e8f0; }
+
+    /* 💧 WATER LEAK ANIMATION */
+    .viz-leak { position: relative; width: 80px; height: 100px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+    .viz-leak .fa-tint { font-size: 3rem; color: #3b82f6; position: relative; z-index: 2; transition: 0.3s; }
+    .leak-pulse { position: absolute; top: 30%; left: 50%; transform: translate(-50%, -50%); width: 20px; height: 20px; background: #3b82f6; border-radius: 50%; opacity: 0; }
+    .viz-leak.danger .fa-tint { color: #ef4444; animation: shake 0.5s infinite; }
+    .viz-leak.danger .leak-pulse { animation: leak-ping 1.5s infinite; background: #ef4444; }
+    @keyframes leak-ping { 0% { transform: translate(-50%, -50%) scale(1); opacity: 0.8; } 100% { transform: translate(-50%, -50%) scale(4); opacity: 0; } }
+    .leak-status { margin-top: 15px; font-size: 0.7rem; font-weight: 700; text-transform: uppercase; color: #94a3b8; }
+    .viz-leak.danger .leak-status { color: #ef4444; }
+
+    /* ☁️ AIR QUALITY ANIMATION */
+    .viz-air { position: relative; width: 120px; height: 120px; }
+    .air-ring { width: 100px; height: 100px; border: 4px solid #10b981; border-radius: 50%; display: flex; align-items: center; justify-content: center; animation: spin-slow 10s linear infinite; }
+    .air-value { animation: reverse-spin 10s linear infinite; font-size: 1.5rem; font-weight: 800; color: #fff; display: flex; flex-direction: column; align-items: center; }
+    .air-value span { font-size: 0.6rem; opacity: 0.7; }
+    @keyframes spin-slow { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+    @keyframes reverse-spin { from { transform: rotate(0deg); } to { transform: rotate(-360deg); } }
+
+    /* ⚙️ DEFAULT SENSOR STYLE */
+    .viz-default { display: flex; flex-direction: column; align-items: center; gap: 10px; opacity: 0.8; }
+    .default-icon { width: 60px; height: 60px; background: rgba(255,255,255,0.05); border: 1px dashed rgba(255,255,255,0.2); border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; color: #94a3b8; }
+    .default-name { font-size: 0.75rem; color: #64748b; font-weight: 500; text-align: center; }
+    .default-val { font-size: 1.2rem; font-weight: 700; color: #fff; }
+
+    /* RESPONSIVE GRID */
+    @media (max-width: 1400px) { .sensor-visualization-grid { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 900px) { .sensor-visualization-grid { grid-template-columns: 1fr; } }
+
     .detail-container {
       position: relative;
       z-index: 10;
@@ -1259,67 +1517,204 @@ export interface RoomVM {
   letter-spacing: 1px;
 }
 
-    /* Quick Action Widget */
-    .quick-action-widget { grid-column:span 1; }
-    .qa-content { display:flex; flex-direction:column; gap: 16px; }
-    .qa-weather {
-  background:linear-gradient(135deg, rgba(249, 115, 22, 0.15), rgba(59, 130, 246, 0.1));
-  padding: 16px;
-  border-radius: 16px;
-  display:flex;
-  align-items:center;
-  gap: 12px;
-  border: 1px solid rgba(249, 115, 22, 0.2);
-}
-    .qa-weather.icon { font-size: 2.5rem; filter:drop-shadow(0 4px 8px rgba(249, 115, 22, 0.3)); }
-    .qa-weather.info { display:flex; flex-direction:column; }
-    .qa-weather.deg { font-size: 1.4rem; font-weight: 700; color: #f97316; text-shadow: 0 0 15px rgba(249, 115, 22, 0.4); }
-    .qa-weather.cond { font-size: 0.85rem; color:var(--mut); }
+    /* Premium Weather Widget */
+    .weather-support-stack { grid-column: span 1; }
     
-    .weather-row { display:flex; gap: 8px; flex-wrap:wrap; }
-    .wr-item {
-  background:rgba(255, 255, 255, 0.03);
-  padding: 8px 12px;
-  border-radius: 10px;
-  text-align:center;
-  border: 1px solid rgba(255, 255, 255, 0.05);
-  flex: 1;
-  min-width: 50px;
-}
-    .wr-d { font-size: 0.7rem; color:var(--mut); display:block; }
-    .wr-i { font-size: 1rem; display:block; margin: 4px 0; }
-    .wr-t { font-size: 0.75rem; color: #f97316; font-weight: 600; }
+    .premium-weather-card {
+      background: linear-gradient(135deg, #3b82f6 0%, #8b5cf6 100%) !important;
+      position: relative;
+      overflow: hidden;
+      padding: 0 !important;
+      border: 1px solid rgba(255,255,255,0.2) !important;
+      color: #fff;
+      display: flex; flex-direction: column; justify-content: center;
+      min-height: 140px; /* Reduced height */
+    }
+    
+    .premium-weather-card.compact { padding: 12px 16px !important; }
 
-    .qa-buttons { display:flex; gap: 12px; }
-    .act-btn {
-  flex: 1;
-  background:linear-gradient(145deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.02));
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 16px;
-  color:var(--txt);
-  cursor:pointer;
-  display:flex;
-  flex-direction:column;
-  align-items:center;
-  justify-content:center;
-  gap: 8px;
-  padding: 16px 12px;
-  transition:all .3s ease;
-}
-    .act-btn:hover {
-  background:linear-gradient(145deg, rgba(59, 130, 246, 0.15), rgba(249, 115, 22, 0.1));
-  border-color:rgba(59, 130, 246, 0.3);
-  transform:translateY(-2px);
-}
-    .act-btn.active {
-  border-color: #f97316;
-  background:linear-gradient(145deg, rgba(249, 115, 22, 0.2), rgba(249, 115, 22, 0.1));
-  box-shadow: 0 0 20px rgba(249, 115, 22, 0.2);
-}
-    .act-btn.security.active.icon-circle { color: #22c55e; }
-    .icon-circle { font-size: 1.5rem; color:var(--mut); }
-    .icon-circle svg { width: 28px; height: 28px; stroke:currentColor; fill:none; stroke-width: 1.5; }
-    .act-btn span { font-size: 0.75rem; text-align:center; line-height: 1.3; color:var(--mut); }
+    .premium-weather-card::before {
+      content: '';
+      position: absolute;
+      top: -50%; left: -50%;
+      width: 200%; height: 200%;
+      background: radial-gradient(circle, rgba(255,255,255,0.2) 0%, transparent 60%);
+      animation: rotate-shine 20s linear infinite;
+    }
+    @keyframes rotate-shine { from { transform:rotate(0deg); } to { transform:rotate(360deg); } }
+
+    .weather-header {
+      padding: 16px 20px 0 20px;
+      position: relative;
+      z-index: 2;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .weather-header.compact-header { padding: 0; margin-bottom: 10px; }
+    
+    .loc-badge {
+      background: rgba(255, 255, 255, 0.2);
+      backdrop-filter: blur(10px);
+      padding: 4px 10px;
+      border-radius: 99px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      display: flex; align-items: center; gap: 6px;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+    }
+    
+    .current-main { display: flex; align-items: center; gap: 12px; }
+    .main-icon { font-size: 2.5rem; filter: drop-shadow(0 5px 15px rgba(0,0,0,0.2)); }
+    .main-temp { display: flex; flex-direction: column; text-align: right; }
+    .main-temp .val { font-size: 2rem; font-weight: 800; line-height: 1; text-shadow: 0 4px 10px rgba(0,0,0,0.2); }
+    .main-temp .cond { font-size: 0.8rem; opacity: 0.9; font-weight: 500; }
+
+    .weather-scroll {
+      display: flex;
+      gap: 12px;
+      overflow-x: auto;
+      padding: 0 24px 24px 24px;
+      position: relative;
+      z-index: 2;
+    }
+    .weather-scroll.compact-scroll { padding: 0; gap: 8px; align-items: center; overflow-x: auto; -ms-overflow-style: none; scrollbar-width: none; }
+    .weather-scroll.compact-scroll::-webkit-scrollbar { display: none; }
+    
+    .day-card {
+      min-width: 60px;
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 12px;
+      padding: 8px 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      backdrop-filter: blur(5px);
+      transition: all 0.2s;
+    }
+    .day-card.today { background: rgba(255, 255, 255, 0.25); border-color: rgba(255, 255, 255, 0.4); transform: scale(1.05); font-weight: 700; }
+    
+    .d-name { font-size: 0.7rem; opacity: 0.9; }
+    .d-icon { font-size: 1.2rem; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.1)); }
+    .d-range { font-size: 0.7rem; font-weight: 600; opacity: 0.9; }
+
+    /* Light Mode Overrides for Weather - Dark Glass */
+    :host-context(.cyber-shell[data-theme='light']) .premium-weather-card {
+      background: rgba(15, 23, 42, 0.7) !important;
+      border: 1px solid rgba(255, 255, 255, 0.1) !important;
+      color: #ffffff;
+    }
+    :host-context(.cyber-shell[data-theme='light']) .loc-badge {
+       background: rgba(255, 255, 255, 0.1);
+       color: #ffffff;
+       border: 1px solid rgba(255, 255, 255, 0.15);
+    }
+    :host-context(.cyber-shell[data-theme='light']) .day-card {
+      background: rgba(255, 255, 255, 0.05);
+      color: #ffffff;
+    }
+    :host-context(.cyber-shell[data-theme='light']) .day-card.today {
+      background: rgba(59, 130, 246, 0.2);
+      border-color: rgba(59, 130, 246, 0.4);
+    }
+
+    /* PREMIUM SUPPORT BUTTON - Artistic Overhaul */
+    .premium-support-btn {
+      position: relative;
+      background: linear-gradient(135deg, #065f46 0%, #064e3b 100%);
+      padding: 12px 24px;
+      border-radius: 20px;
+      border: 1px solid rgba(16, 185, 129, 0.3);
+      box-shadow: 0 10px 30px rgba(16, 185, 129, 0.2), inset 0 1px 1px rgba(255,255,255,0.1);
+      transform: perspective(1000px) rotateX(10deg);
+      transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+      overflow: hidden;
+    }
+    
+    .premium-support-btn:hover {
+      transform: perspective(1000px) rotateX(0deg) translateY(-8px) scale(1.05);
+      box-shadow: 0 25px 50px rgba(16, 185, 129, 0.4), 0 0 20px rgba(16, 185, 129, 0.3);
+      filter: brightness(1.1);
+    }
+    
+    .premium-support-btn:active { transform: scale(0.98) translateY(-4px); }
+
+    /* Scan-line Animation */
+    .premium-support-btn::after {
+      content: '';
+      position: absolute;
+      top: -100%;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(to bottom, transparent, rgba(16, 185, 129, 0.2), transparent);
+      animation: support-scan 4s linear infinite;
+    }
+    @keyframes support-scan {
+      0% { top: -100%; }
+      30% { top: 100%; }
+      100% { top: 100%; }
+    }
+
+    .support-glow {
+      position: absolute; width: 100%; height: 100%;
+      background: radial-gradient(circle at center, rgba(16, 185, 129, 0.2) 0%, transparent 70%);
+      top: 0; left: 0;
+      animation: pulse-glow-neon 4s infinite;
+      pointer-events: none;
+    }
+    @keyframes pulse-glow-neon { 0%, 100% { opacity: 0.3; } 50% { opacity: 0.6; } }
+
+    .support-content {
+      position: relative; z-index: 2;
+      display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    }
+    
+    .support-icon-box {
+      width: 44px; height: 44px;
+      background: rgba(16, 185, 129, 0.15);
+      border: 1px solid rgba(16, 185, 129, 0.4);
+      border-radius: 14px;
+      display: grid; place-items: center;
+      backdrop-filter: blur(10px);
+      box-shadow: inset 0 0 10px rgba(16, 185, 129, 0.2);
+    }
+    .sup-svg { width: 22px; height: 22px; fill: none; stroke: #10b981; stroke-width: 2.5; filter: drop-shadow(0 0 5px rgba(16, 185, 129, 0.5)); }
+    
+    .support-text { display: flex; flex-direction: column; align-items: flex-start; flex: 1; }
+    .sup-title { font-size: 1rem; font-weight: 800; color: #ffffff; letter-spacing: 0.5px; text-transform: uppercase; }
+    .sup-subtitle { font-size: 0.75rem; color: rgba(255,255,255,0.7); font-weight: 500; }
+    
+    .support-action {
+      width: 32px; height: 32px;
+      background: #10b981;
+      border-radius: 10px;
+      display: grid; place-items: center;
+      color: #fff;
+      box-shadow: 0 5px 15px rgba(16, 185, 129, 0.4);
+      transition: all 0.3s;
+    }
+    .premium-support-btn:hover .support-action { transform: rotate(90deg); background: #34d399; }
+    .support-action svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 3; }
+
+    /* Light Mode Support Override - Consistent Neon Artistry */
+    :host-context([data-theme='light']) .premium-support-btn,
+    :host-context(.cyber-shell[data-theme='light']) .premium-support-btn {
+       background: linear-gradient(135deg, #064e3b 0%, #065f46 100%) !important;
+       border: 1px solid #10b981 !important;
+       box-shadow: 0 15px 35px rgba(16, 185, 129, 0.3), 0 0 15px rgba(16, 185, 129, 0.2) !important;
+       filter: none !important;
+    }
+    :host-context([data-theme='light']) .premium-support-btn .sup-svg,
+    :host-context(.cyber-shell[data-theme='light']) .premium-support-btn .sup-svg {
+       stroke: #34d399 !important;
+    }
+    :host-context([data-theme='light']) .sup-title,
+    :host-context(.cyber-shell[data-theme='light']) .sup-title { color: #ffffff !important; }
+    :host-context([data-theme='light']) .sup-subtitle,
+    :host-context(.cyber-shell[data-theme='light']) .sup-subtitle { color: rgba(255, 255, 255, 0.8) !important; }
 
     /* Sensor Analytics Filters */
     .filter-btn {
@@ -1341,6 +1736,38 @@ export interface RoomVM {
       color: #60a5fa;
       border-color: #60a5fa;
       box-shadow: 0 0 10px rgba(59, 130, 246, 0.2);
+    }
+
+    /* Light Mode Filter Buttons - High Contrast */
+    :host-context(.cyber-shell[data-theme='light']) .filter-btn {
+      color: rgba(255, 255, 255, 0.8);
+      background: rgba(255, 255, 255, 0.05);
+      border-color: rgba(255, 255, 255, 0.1);
+    }
+    :host-context(.cyber-shell[data-theme='light']) .filter-btn:hover {
+      color: #ffffff;
+      background: rgba(255, 255, 255, 0.15);
+    }
+    :host-context(.cyber-shell[data-theme='light']) .filter-btn.active {
+      color: #ffffff;
+      background: #2563eb;
+      border-color: #3b82f6;
+    }
+
+    /* Light Mode Filter Buttons - High Contrast */
+    :host-context(.cyber-shell[data-theme='light']) .filter-btn {
+      color: rgba(255, 255, 255, 0.8);
+      background: rgba(255, 255, 255, 0.05);
+      border-color: rgba(255, 255, 255, 0.1);
+    }
+    :host-context(.cyber-shell[data-theme='light']) .filter-btn:hover {
+      color: #ffffff;
+      background: rgba(255, 255, 255, 0.15);
+    }
+    :host-context(.cyber-shell[data-theme='light']) .filter-btn.active {
+      color: #ffffff;
+      background: #2563eb;
+      border-color: #3b82f6;
     }
 
     /* Recommendations Widget */
@@ -1407,6 +1834,22 @@ export interface RoomVM {
     .ni-content { flex: 1; display:flex; flex-direction:column; }
     .ni-t { font-size: 0.8rem; font-weight: 600; color:var(--txt); }
     .ni-d { font-size: 0.7rem; color:var(--mut); }
+    
+    /* Light Mode Text for Notifications */
+    :host-context(.cyber-shell[data-theme='light']) .ni-d {
+      color: rgba(255, 255, 255, 0.6) !important;
+    }
+    :host-context(.cyber-shell[data-theme='light']) .ni-t {
+      color: #ffffff !important;
+    }
+    
+    /* Light Mode Text for Notifications */
+    :host-context(.cyber-shell[data-theme='light']) .ni-d {
+      color: rgba(255, 255, 255, 0.6) !important;
+    }
+    :host-context(.cyber-shell[data-theme='light']) .ni-t {
+      color: #ffffff !important;
+    }
     .ni-arr { color:var(--mut); font-size: 1.2rem; transition:transform .2s; }
     .notif-item.expanded.ni-arr { transform:rotate(90deg); color: #f97316; }
 
@@ -1433,7 +1876,10 @@ export interface RoomVM {
       display: grid;
       grid-template-columns: repeat(4, 1fr);
       gap: 12px;
+      scrollbar-width: none;  /* Firefox */
+      -ms-overflow-style: none;  /* IE/Edge */
     }
+    .rooms-grid-4col::-webkit-scrollbar { display: none; }
     @media(max-width: 1600px) { .rooms-grid-4col { grid-template-columns: repeat(4, 1fr); } }
     @media(max-width: 1400px) { .rooms-grid-4col { grid-template-columns: repeat(3, 1fr); } }
     @media(max-width: 1000px) { .rooms-grid-4col { grid-template-columns: repeat(2, 1fr); } }
@@ -2135,7 +2581,7 @@ input:checked + .slider:before { transform:translateX(20px); }
 
     /* --- LIGHT THEME OVERRIDES - MODERN & ELEGANT --- */
     .cyber-shell[data-theme='light'] {
-  background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+  background: transparent !important;
   color: #1e293b;
 }
 
@@ -2297,6 +2743,140 @@ input:checked + .slider:before { transform:translateX(20px); }
     .wr-i { font-size: 1.2rem; margin: 2px 0; }
     .wr-t { font-size: 0.8rem; font-weight: 600; }
 
+    /* GLOBAL BACKGROUND LAYERS */
+    .bg-layer {
+      position: fixed;
+      inset: 0;
+      background-size: cover;
+      background-position: center;
+      background-repeat: no-repeat;
+      z-index: -2;
+      transition: opacity 0.3s ease;
+    }
+
+    /* Dark theme background */
+    :host[data-theme="dark"] .bg-layer {
+      background-image: url('/assets/backgrounds/security.png');
+    }
+
+    /* Light theme background */
+    :host[data-theme="light"] .bg-layer {
+      background-image: url('/assets/backgrounds/light.png');
+    }
+
+    .glass-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      transition: background 0.3s ease, backdrop-filter 0.3s ease;
+    }
+
+    /* Dark theme overlay */
+    :host[data-theme="dark"] .glass-overlay {
+      background: rgba(15, 23, 42, 0.85);
+      backdrop-filter: blur(10px);
+    }
+
+    /* Light theme overlay */
+    /* Light theme overlay - Dark tinted to show neon background */
+    :host[data-theme="light"] .glass-overlay {
+      background: rgba(15, 23, 42, 0.4); 
+      backdrop-filter: blur(8px);
+    }
+
+    /* Redesign Light Mode Dashboard for High Contrast */
+    :host-context(.cyber-shell[data-theme='light']) .section-header h3,
+    :host-context(.cyber-shell[data-theme='light']) .sa-header h4,
+    :host-context(.cyber-shell[data-theme='light']) .widget-header h3,
+    :host-context(.cyber-shell[data-theme='light']) .widget-header h4,
+    :host-context(.cyber-shell[data-theme='light']) .ni-t,
+    :host-context(.cyber-shell[data-theme='light']) .rt-t,
+    :host-context([data-theme='light']) .sensor-analytics-inline h4 {
+       color: #ffffff !important;
+       text-shadow: 0 2px 4px rgba(0,0,0,0.3);
+    }
+
+    :host-context(.cyber-shell[data-theme='light']) .sa-header p,
+    :host-context(.cyber-shell[data-theme='light']) .ni-d,
+    :host-context(.cyber-shell[data-theme='light']) .rt-d,
+    :host-context(.cyber-shell[data-theme='light']) .section-header p,
+    :host-context(.cyber-shell[data-theme='light']) .sensor-analytics-inline p,
+    :host-context(.cyber-shell[data-theme='light']) .sensor-analytics-inline h4,
+    :host-context(.cyber-shell[data-theme='light']) .sensor-analytics-inline .sa-header h4,
+    :host-context(.cyber-shell[data-theme='light']) .sensor-analytics-inline h5 {
+       color: #ffffff !important;
+       text-shadow: 0 2px 4px rgba(0,0,0,0.3);
+    }
+
+    /* Widget Cards in Light Mode - Dark Glass */
+    :host-context(.cyber-shell[data-theme='light']) .widget-card:not(.premium-weather-card) {
+      background: rgba(15, 23, 42, 0.6) !important;
+      border: 1px solid rgba(255, 255, 255, 0.1) !important;
+      backdrop-filter: blur(20px) !important;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4) !important;
+    }
+
+    /* Room Cards Glowing Effect */
+    :host-context(.cyber-shell[data-theme='light']) .room-card-new {
+      box-shadow: 0 4px 20px rgba(59, 130, 246, 0.25);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    :host-context(.cyber-shell[data-theme='light']) .room-card-new:hover {
+      box-shadow: 0 0 30px rgba(59, 130, 246, 0.4), 0 0 60px rgba(59, 130, 246, 0.2);
+    }
+
+    /* Sensor Analytics Visibility Overhaul - High Visibility for Light Mode */
+    :host-context([data-theme='light']) .sensor-analytics-inline,
+    :host-context(.cyber-shell[data-theme='light']) .sensor-analytics-inline {
+       background: rgba(15, 23, 42, 0.75) !important; /* Deep Dark Glass for High Contrast */
+       box-shadow: 0 20px 50px rgba(0,0,0,0.5), inset 0 1px 1px rgba(255,255,255,0.05) !important;
+       border: 1px solid rgba(255, 255, 255, 0.1) !important;
+       backdrop-filter: blur(25px) !important;
+       border-radius: 24px !important;
+       padding: 24px !important;
+    }
+
+    /* Fixing Filter Buttons visibility in Light Mode */
+    :host-context([data-theme='light']) .filter-btn {
+       background: rgba(255, 255, 255, 0.1) !important;
+       color: #ffffff !important;
+       border: 1px solid rgba(255,255,255,0.15) !important;
+       text-shadow: 0 1px 2px rgba(0,0,0,0.5);
+    }
+    :host-context([data-theme='light']) .filter-btn:hover {
+       background: rgba(255, 255, 255, 0.2) !important;
+       border-color: rgba(255, 255, 255, 0.3) !important;
+    }
+    :host-context([data-theme='light']) .filter-btn.active {
+       background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%) !important;
+       color: #ffffff !important;
+       box-shadow: 0 0 15px rgba(59, 130, 246, 0.5) !important;
+       border: none !important;
+    }
+
+    /* Ensuring "No Sensor Data" elements are white and visible */
+    :host-context([data-theme='light']) .ni-c h3,
+    :host-context([data-theme='light']) .ni-c p,
+    :host-context([data-theme='light']) .ni-c .ni-icon {
+       color: #ffffff !important;
+       text-shadow: 0 2px 8px rgba(0,0,0,0.6) !important;
+    }
+
+    /* Secondary Controls (Time Selectors) Visibility */
+    :host-context([data-theme='light']) .time-filter-pill {
+       background: rgba(0, 0, 0, 0.3) !important;
+       border: 1px solid rgba(255,255,255,0.1) !important;
+    }
+    :host-context([data-theme='light']) .time-btn {
+       color: rgba(255,255,255,0.6) !important;
+    }
+    :host-context([data-theme='light']) .time-btn.active {
+       background: rgba(255,255,255,0.15) !important;
+       color: #ffffff !important;
+    }
+
+
 `]
 })
 export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
@@ -2324,7 +2904,78 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
   weather7Days = signal<any[]>([]);
   currentWeather = signal<any>({ icon: '☀️', temp: 0, desc: 'Loading' });
 
-  // Sensor Analytics
+  // ITEM GROUPING & SELECTION (Sensors & Actuators)
+  selectedSensorIds = signal<Record<string, string>>({});
+
+  groupedItems = computed(() => {
+    const devices = this.roomDevices();
+    const groups: Record<string, Device[]> = {};
+
+    devices.forEach(d => {
+      let type = 'Other';
+      const nameStr = (d.name || '').toLowerCase();
+      const rawType = (d.sensorType || '').toLowerCase();
+
+      // Detection & Mapping
+      if (nameStr.includes('temp') || nameStr.includes('heat') || rawType.includes('heat') || rawType.includes('temp')) type = 'Temperature';
+      else if (nameStr.includes('motion') || rawType.includes('motion')) type = 'Motion';
+      else if (nameStr.includes('smoke') || rawType.includes('smoke')) type = 'Smoke';
+      else if (nameStr.includes('humid') || rawType.includes('humid')) type = 'Humidity';
+      else if (nameStr.includes('light') || rawType.includes('light')) type = 'Light';
+      else if (nameStr.includes('door') || rawType.includes('lock')) type = 'Door';
+      else if (nameStr.includes('window')) type = 'Window';
+      else if (nameStr.includes('curtain')) type = 'Curtain';
+      else if (nameStr.includes('water') || nameStr.includes('leak') || rawType.includes('leak')) type = 'Water Leak';
+      else if (nameStr.includes('co2') || nameStr.includes('air') || rawType.includes('co2')) type = 'Air Quality';
+      else if (rawType && rawType !== 'other') type = d.sensorType!;
+      else if (this.isSensor(d)) type = 'Sensor';
+      else if (this.isActuator(d)) type = 'Device';
+
+      if (!groups[type]) groups[type] = [];
+      groups[type].push(d);
+    });
+
+    return groups;
+  });
+
+  getSelectedItem(type: string): Device | null {
+    const group = this.groupedItems()[type];
+    if (!group || group.length === 0) return null;
+    const selectedId = this.selectedSensorIds()[type];
+    return group.find(d => d.id === selectedId) || group[0];
+  }
+
+  getGroupedTypes(): string[] {
+    const order = ['Temperature', 'Humidity', 'Motion', 'Smoke', 'Light', 'Door', 'Window', 'Curtain', 'Water Leak', 'Air Quality'];
+    const types = Object.keys(this.groupedItems());
+    return types.sort((a, b) => {
+      let idxA = order.indexOf(a);
+      let idxB = order.indexOf(b);
+      if (idxA === -1) idxA = 99;
+      if (idxB === -1) idxB = 99;
+      return idxA - idxB;
+    });
+  }
+
+  selectSensorForType(type: string, id: string) {
+    this.selectedSensorIds.update(s => ({ ...s, [type]: id }));
+    const item = this.groupedItems()[type]?.find(d => d.id === id);
+    if (item) {
+      this.fetchDeviceStats(item.name);
+    }
+  }
+
+  adjustTargetTemp(delta: number) {
+    this.tempTarget.update(v => {
+      const newVal = Math.min(30, Math.max(16, v + delta));
+      if (newVal !== v) this.playClickSound();
+      return newVal;
+    });
+  }
+
+  // Duplicate implementation removed
+
+  // Sensor Analytics (Restored)
   historyData = signal<any[]>([]);
   private _cachedHistoryPath: string = '';
   private _cachedHistoryGradientPath: string = '';
@@ -2336,13 +2987,15 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
   avgVal = signal<number | null>(null);
   chartUpdateKey = signal(0); // Force SVG re-render
 
-  // CHILD STATS
+  // CHILD STATS (Restored)
   childStats = signal({
     stars: 0,
     studyTime: 0,
     tasks: [] as any[],
     mood: 'happy'
   });
+
+  Math = Math; // Expose Math to template
 
   // Dependencies
   public api = inject(DashboardApiService);
@@ -2497,6 +3150,10 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
     return `${mins}:${secs < 10 ? '0' : ''}${secs}`;
   }
 
+  openSupport() {
+    this.router.navigate(['/' + this.userRole + '/support']);
+  }
+
 
   // ...
 
@@ -2634,21 +3291,10 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
     this.deviceService.getMyDevices().subscribe((data: Device[]) => {
       this.devices.set(data);
 
-      // Fetch stats for all sensors (Temp, Humidity, etc.)
-      const sensors = data.filter(d => this.isSensor(d) && (
-        d.sensorType === 'Heat' ||
-        d.sensorType === 'Humidity' ||
-        d.name.toLowerCase().includes('temp') ||
-        d.name.toLowerCase().includes('humidity')
-      ));
-
-      sensors.forEach(sensor => {
+      // Fetch stats for all sensors
+      data.filter(d => this.isSensor(d)).forEach(sensor => {
         this.fetchDeviceStats(sensor.name);
       });
-
-      if (this.selectedRoom()) {
-        this.roomDevices.set(this.devices().filter(d => d.subAccountId === this.selectedRoom()!.id));
-      }
     });
   }
 
@@ -2870,7 +3516,10 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
         return {
           day: dayName,
           icon: this.getWeatherIcon(code),
-          temp: Math.round((min + max) / 2) // Avg temp
+          temp: Math.round((min + max) / 2),
+          min: min,
+          max: max,
+          desc: this.getWeatherDesc(code)
         };
       }).slice(0, 7));
     });
@@ -2930,15 +3579,49 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
 
   selectedRoom = signal<RoomVM | null>(null);
   devices = signal<Device[]>([]);
-  roomDevices = signal<Device[]>([]);
 
-  // Helper functions for device type checking (handles both string and number)
+  // Robust Room Device Matching (ID + Name Fallback)
+  roomDevices = computed(() => {
+    const room = this.selectedRoom();
+    if (!room) return [];
+
+    return this.devices().filter(d => {
+      // 1. Direct ID match (most accurate)
+      if (d.subAccountId === room.id) return true;
+
+      // 2. Room Name match (case-insensitive fallback)
+      if (d.room && room.name && d.room.toLowerCase().trim() === room.name.toLowerCase().trim()) return true;
+
+      // 3. Serial Number hint (last resort for seeder-specific naming)
+      if (room.name && d.serialNumber.toLowerCase().includes(room.name.toLowerCase().replace(' ', '').trim())) return true;
+
+      return false;
+    });
+  });
+
+  // Helper functions for device type checking
   isSensor(device: Device): boolean {
-    return device.type === 0 || device.type === 'Sensor' || String(device.type).toLowerCase() === 'sensor';
+    if (!device) return false;
+    const typeStr = String(device.type || '').toLowerCase();
+    const nameStr = (device.name || '').toLowerCase();
+
+    return typeStr === '0' ||
+      typeStr === 'sensor' ||
+      nameStr.includes('sensor') ||
+      !!device.sensorType;
   }
 
   isActuator(device: Device): boolean {
-    return device.type === 1 || device.type === 'Actuator' || String(device.type).toLowerCase() === 'actuator';
+    if (!device) return false;
+    const typeStr = String(device.type || '').toLowerCase();
+    const nameStr = (device.name || '').toLowerCase();
+
+    return typeStr === '1' ||
+      typeStr === 'actuator' ||
+      nameStr.includes('light') ||
+      nameStr.includes('door') ||
+      nameStr.includes('curtain') ||
+      nameStr.includes('window');
   }
 
   // Charts
@@ -3009,21 +3692,30 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
 
   selectRoom(r: RoomVM) {
     this.selectedRoom.set(r);
-    this.roomDevices.set(this.devices().filter(d => d.subAccountId === r.id));
 
-    // Fetch stats for any sensors in this room
-    this.roomDevices().forEach(device => {
-      if (this.isSensor(device) && (
-        device.sensorType === 'Heat' ||
-        device.sensorType === 'Humidity' ||
-        device.name.toLowerCase().includes('temp') ||
-        device.name.toLowerCase().includes('humidity')
-      )) {
-        this.fetchDeviceStats(device.name);
-      }
-    });
+    // Hide global voice assistant
+    document.body.classList.add('hide-voice-assistant');
 
-    // Sync global vars to this room's state
+    // Initialize groupings after a microtask to ensure roomDevices computed has updated
+    setTimeout(() => {
+      this.selectedSensorIds.set({});
+      const types = this.getGroupedTypes();
+      types.forEach(type => {
+        const first = this.groupedItems()[type]?.[0];
+        if (first) {
+          this.selectSensorForType(type, first.id);
+        }
+      });
+
+      // Fetch stats for any sensors in this room
+      this.roomDevices().forEach(device => {
+        if (this.isSensor(device)) {
+          this.fetchDeviceStats(device.name);
+        }
+      });
+    }, 0);
+
+    // Sync global vars
     this.lightPercent.set(r.lights ? 80 : 0);
     this.curtainOpen.set(r.curtainOpen);
     this.curtainTargetPos.set(r.curtainOpen ? 100 : 0);
@@ -3035,60 +3727,14 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
 
   clearSelection() {
     this.selectedRoom.set(null);
+    document.body.classList.remove('hide-voice-assistant');
     this.generateNotifications(); // Update list on exit
     setTimeout(() => this.initEnergyChart(), 50);
   }
 
-  // Helper methods for organized device layout
-  getLights(): Device[] {
-    return this.roomDevices()
-      .filter(d => this.isActuator(d) && d.name.toLowerCase().includes('light'))
-      .sort((a, b) => a.name.localeCompare(b.name));
-  }
+  // LEGACY ACTUATOR METHODS REMOVED - Using groupedItems now
+  // Legacy methods removed as groupedItems is used now
 
-  getDoors(): Device[] {
-    return this.roomDevices().filter(d => this.isActuator(d) && d.name.toLowerCase().includes('door'));
-  }
-
-  getWindowCurtainGroups(): Array<{ windowLeft?: Device, windowRight?: Device, curtain?: Device }> {
-    const groups: Array<{ windowLeft?: Device, windowRight?: Device, curtain?: Device }> = [];
-
-    // Extract window numbers
-    const windows = this.roomDevices().filter(d => this.isActuator(d) && d.name.toLowerCase().includes('window'));
-    const curtains = this.roomDevices().filter(d => this.isActuator(d) && d.name.toLowerCase().includes('curtain'));
-
-    // Group by window number (Window 1, Window 2, etc.)
-    const windowNumbers = new Set<number>();
-    windows.forEach(w => {
-      const match = w.name.match(/window\s*(\d+)/i);
-      if (match) windowNumbers.add(parseInt(match[1]));
-    });
-
-    // Create groups
-    Array.from(windowNumbers).sort().forEach(num => {
-      const group: { windowLeft?: Device, windowRight?: Device, curtain?: Device } = {};
-
-      group.windowLeft = windows.find(w =>
-        w.name.toLowerCase().includes(`window ${num}`) && w.name.toLowerCase().includes('left')
-      ) || windows.find(w =>
-        w.name.toLowerCase().includes(`window${num}`) && w.name.toLowerCase().includes('left')
-      );
-
-      group.windowRight = windows.find(w =>
-        w.name.toLowerCase().includes(`window ${num}`) && w.name.toLowerCase().includes('right')
-      ) || windows.find(w =>
-        w.name.toLowerCase().includes(`window${num}`) && w.name.toLowerCase().includes('right')
-      );
-
-      group.curtain = curtains.find(c =>
-        c.name.toLowerCase().includes(`curtain ${num}`) || c.name.toLowerCase().includes(`curtain${num}`)
-      );
-
-      groups.push(group);
-    });
-
-    return groups;
-  }
 
   // ... reloadAll ...
 
@@ -3291,7 +3937,7 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
       room.lights = !room.lights;
       this.lightPercent.set(room.lights ? 80 : 0);
 
-      const light = this.getLights().find(d => true);
+      const light = (this.groupedItems()['Light'] || []).find((d: Device) => true);
       if (light) {
         this.deviceService.controlDevice(light.id, 'toggle').subscribe();
       }
@@ -3338,12 +3984,12 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
   }
 
   toggleMoodLighting() {
-    this.moodLighting.update(v => !v);
+    this.moodLighting.update((v: boolean) => !v);
     if (this.moodLighting()) this.playClickSound();
   }
 
   toggleLightSlider() {
-    this.lightPercent.update(v => v === 0 ? 80 : 0);
+    this.lightPercent.update((v: number) => v === 0 ? 80 : 0);
   }
 
   triggerScene(mode: string) {

@@ -68,24 +68,63 @@
   font-size: 0.95rem;
 }
 
+/* NEW: Split Layout for Roles */
+.roles-split-layout {
+  display: grid;
+  grid-template-columns: minmax(300px, 1fr) 220px;
+  /* Roles List | Create Button */
+  gap: 24px;
+  height: 100%;
+}
+
+.roles-list-container,
+.create-role-container {
+  background: rgba(80, 80, 80, 0.25) !important;
+  /* Match security page glass */
+  /* Reduced from 0.35 */
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 20px;
+  padding: 24px;
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  overflow-y: hidden;
+  /* Internal scrolling handled by grid/flex */
+  display: flex;
+  flex-direction: column;
+}
+
+.create-role-container {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  /* No scroll for create button */
+}
+
 /* Role Cards */
 .roles-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: 20px;
+  display: flex;
+  /* Changed from grid to flex for horizontal layout */
+  flex-wrap: nowrap;
+  /* Keep in single row */
+  gap: 16px;
+  overflow-x: auto;
+  /* Horizontal scroll if needed */
 }
 
 .role-card {
-  background: var(--bg-card);
-  border: 1px solid var(--bord);
-  border-radius: 16px;
-  padding: 20px;
+  background: rgba(100, 100, 100, 0.3);
+  /* Slightly darker gray for cards inside */
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 12px;
+  padding: 16px;
   transition: all .3s;
   cursor: pointer !important;
   user-select: none;
   display: flex;
   flex-direction: column;
-  min-height: 160px;
+  min-height: 140px;
+  /* Reduced from 160px */
 }
 
 .role-card:hover {
@@ -477,14 +516,15 @@ input[type="text"]:focus {
 }
 
 /* Make disabled elements unclickable */
-input[disabled], button[disabled] {
+input[disabled],
+button[disabled] {
   pointer-events: none !important;
   opacity: 0.5 !important;
   cursor: not-allowed !important;
 }
 
-.permission-item input[disabled] + span,
-.access-item input[disabled] + span {
+.permission-item input[disabled]+span,
+.access-item input[disabled]+span {
   pointer-events: none !important;
   opacity: 0.5 !important;
   color: #999 !important;
@@ -495,4 +535,112 @@ input[disabled], button[disabled] {
   pointer-events: none !important;
   opacity: 0.5 !important;
   cursor: not-allowed !important;
+}
+
+/* ================== LIGHT MODE ARTISTIC OVERHAUL - ROLE SECTION FIX ================== */
+:host-context([data-theme='light']) .roles-list-container,
+:host-context([data-theme='light']) .create-role-container {
+  background: rgba(226, 232, 240, 0.45) !important;
+  /* Soft Arctic Mist */
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.03);
+  backdrop-filter: blur(40px) saturate(160%);
+  -webkit-backdrop-filter: blur(40px) saturate(160%);
+}
+
+:host-context([data-theme='light']) .role-card {
+  background: rgba(255, 255, 255, 0.6) !important;
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.02);
+}
+
+:host-context([data-theme='light']) .role-card:hover {
+  background: #ffffff !important;
+  border-color: #2563eb;
+  box-shadow: 0 12px 30px rgba(37, 99, 235, 0.1);
+}
+
+:host-context([data-theme='light']) .role-info h3 {
+  color: #0f172a !important;
+  font-weight: 850;
+}
+
+:host-context([data-theme='light']) .role-description {
+  color: #475569 !important;
+  font-weight: 600;
+}
+
+:host-context([data-theme='light']) .user-count {
+  background: #eff6ff !important;
+  color: #1e40af !important;
+  font-weight: 750;
+}
+
+/* Softened System Indicators */
+:host-context([data-theme='light']) .role-card.system-role {
+  border: 1px solid rgba(245, 158, 11, 0.3) !important;
+  /* Soft amber glow border */
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.7), rgba(245, 158, 11, 0.05)) !important;
+}
+
+:host-context([data-theme='light']) .system-badge {
+  background: #f59e0b !important;
+  color: #ffffff !important;
+  border-radius: 6px;
+  font-weight: 800;
+  box-shadow: 0 2px 8px rgba(245, 158, 11, 0.2);
+}
+
+:host-context([data-theme='light']) .hardcoded-notice {
+  background: rgba(245, 158, 11, 0.08) !important;
+  border-left: 3px solid #f59e0b !important;
+  color: #b45309 !important;
+  font-weight: 700;
+}
+
+/* Align Create Button precisely */
+:host-context([data-theme='light']) .create-card {
+  border: 1.5px dashed rgba(37, 99, 235, 0.4) !important;
+  background: rgba(255, 255, 255, 0.4) !important;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+:host-context([data-theme='light']) .create-card:hover {
+  border-style: solid;
+  border-color: #2563eb;
+  background: #ffffff !important;
+  transform: translateY(-5px);
+}
+
+:host-context([data-theme='light']) .create-icon {
+  color: #2563eb !important;
+  filter: drop-shadow(0 0 8px rgba(37, 99, 235, 0.3));
+}
+
+:host-context([data-theme='light']) .create-card h3 {
+  color: #1e40af !important;
+  font-weight: 850;
+}
+
+/* Role Editor Comfort */
+:host-context([data-theme='light']) .role-editor {
+  background: #f8fafc !important;
+  border: none !important;
+  box-shadow: 0 30px 100px rgba(0, 0, 0, 0.15) !important;
+}
+
+:host-context([data-theme='light']) .section h3 {
+  color: #1e40af !important;
+  font-weight: 800;
+}
+
+:host-context([data-theme='light']) input[type="text"] {
+  background: #ffffff !important;
+  border: 1.5px solid #e2e8f0 !important;
+  color: #0f172a !important;
+  font-weight: 600;
+}
+
+:host-context([data-theme='light']) input[type="text"]:focus {
+  border-color: #2563eb !important;
 }

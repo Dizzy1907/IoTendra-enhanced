@@ -58,7 +58,7 @@ import { ThemeService } from './services/theme.service';
     .app-container[data-theme='light'] .links a { color: #64748b; }
     .app-container[data-theme='light'] .links a:hover { color: #0f172a; background: rgba(0,0,0,0.05); border-color: rgba(0,0,0,0.1); }
     .app-container[data-theme='light'] .links a.active { color: #0891b2; background: rgba(6,182,212,0.1); border-color: rgba(6,182,212,0.3); }
-    .app-container[data-theme='light'] { background-color: #f1f5f9; } /* Global light background if needed */
+    .app-container[data-theme='light'] { background-color: transparent !important; } /* Allow global background */
   `]
 })
 export class AppComponent {

@@ -16,456 +16,764 @@ import { AuditLogService } from '../services/audit-log.service';
   standalone: true,
   imports: [CommonModule, FormsModule, RoleManagementComponent],
   template: `
-    <div class="cyber-shell" [attr.data-theme]="themeService.theme$ | async">
-      <!-- SHARED NAVBAR REMOVED -->
-      <div class="page-content">
-        <header class="page-header">
-          <h1>Security Dashboard</h1>
-          <div class="tabs">
-            <button [class.active]="activeTab === 'logs'" (click)="activeTab = 'logs'">Activity Logs</button>
-            <button [class.active]="activeTab === 'users'" (click)="activeTab = 'users'">User Management</button>
+    <div class="security-root">
+      <div class="bg-layer"></div>
+      <div class="glass-overlay"></div>
+
+      <div class="main-content">
+        <!-- Header -->
+        <header class="sec-header">
+          <div class="header-title">
+            <div class="icon-box">
+              <svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            </div>
+            <div>
+              <h1>Security Operations</h1>
+              <span class="subtitle">System Monitor & Access Control</span>
+            </div>
+          </div>
+          
+          <div class="header-controls">
+            <div class="tab-pill">
+              <button [class.active]="activeTab === 'logs'" (click)="activeTab = 'logs'">
+                <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
+                logs
+              </button>
+              <button [class.active]="activeTab === 'users'" (click)="activeTab = 'users'">
+                <svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                users
+              </button>
+            </div>
           </div>
         </header>
 
-        <!-- ACTIVITY LOGS PANEL -->
-        <section *ngIf="activeTab === 'logs'" class="panel">
-           <div class="panel-header">
-             <h2>Login/Logout Activity</h2>
-             <button class="refresh-btn" (click)="loadLogs()">
-               <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 4v6h-6"></path><path d="M1 20v-6h6"></path><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
-               Refresh
-             </button>
-           </div>
+        <!-- CONTENT AREA -->
+        <div class="content-body">
+          
+          <!-- === ACTIVITY LOGS === -->
+          <div *ngIf="activeTab === 'logs'" class="glass-card full-height fade-in">
+             <div class="card-header">
+               <h2>Activity Stream</h2>
+               <button class="action-btn-neon" (click)="loadLogs()">
+                 <svg [class.spinning]="isLoadingLogs" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+                 Refresh Data
+               </button>
+             </div>
 
-           <div class="table-wrapper">
-             <table>
-               <thead>
-                 <tr>
-                   <th>Timestamp</th>
-                   <th>User</th>
-                   <th>Event</th>
-                   <th>Actor</th>
-                   <th>Details</th>
-                 </tr>
-               </thead>
-               <tbody>
-                 <tr *ngFor="let log of logs">
-                   <td>{{ log.timestamp | date:'short' }}</td>
-                   <td class="high">{{ log.username }}</td>
-                   <td>
-                     <span class="badge" [class.success]="log.eventType?.includes('SUCCESS') || log.eventType === 'LOGIN'" 
-                                        [class.error]="log.eventType?.includes('FAIL')">
-                       {{ log.eventType || 'Unknown' }}
-                     </span>
-                   </td>
-                   <td>{{ log.actorUsername || '-' }}</td>
-                   <td class="details">{{ log.details || '-' }}</td>
-                 </tr>
-               </tbody>
-             </table>
-           </div>
-        </section>
+             <div class="table-container">
+               <table class="modern-table">
+                 <thead>
+                   <tr>
+                     <th>Time</th>
+                     <th>User</th>
+                     <th>Event Type</th>
+                     <th>Actor</th>
+                     <th>Details</th>
+                   </tr>
+                 </thead>
+                 <tbody>
+                   <tr *ngFor="let log of logs">
+                     <td class="time-col">{{ log.timestamp | date:'MMM d, HH:mm:ss' }}</td>
+                     <td class="user-col">{{ log.username }}</td>
+                     <td>
+                       <span class="status-pill" 
+                             [class.success]="log.eventType?.includes('SUCCESS') || log.eventType === 'LOGIN'" 
+                             [class.fail]="log.eventType?.includes('FAIL')">
+                         {{ log.eventType || 'Unknown' }}
+                       </span>
+                     </td>
+                     <td class="dim-col">{{ log.actorUsername || '-' }}</td>
+                     <td class="desc-col">{{ log.details || '-' }}</td>
+                   </tr>
+                 </tbody>
+               </table>
+             </div>
+          </div>
 
-        <!-- USER MANAGEMENT PANEL -->
-        <section *ngIf="activeTab === 'users'" class="security-grid">
-           <!-- LEFT: USER MANAGEMENT -->
-           <div class="panel users-col">
-              <div class="panel-header">
-                <h2>User Management</h2>
-                <div class="actions">
-                  <input type="text" placeholder="New Username" [(ngModel)]="newUsername" />
-                  <input type="email" placeholder="New Email" [(ngModel)]="newEmail" />
-                  <select [(ngModel)]="newRole" (change)="onNewRoleChange()">
-                      <option value="" disabled>-- Select Role --</option>
-                      <option *ngFor="let r of availableRoles" [value]="r.id">{{ r.name }}</option>
-                  </select>
-                  
-                  <div *ngIf="isChildRole" class="room-multiselect">
-                    <label class="section-label">Allowed Rooms (Restrict Access)</label>
-                    <div class="checkbox-grid">
-                      <div class="checkbox-item" *ngFor="let room of rooms" 
-                           [class.selected]="newAllowedRooms.includes(room.id)" 
-                           (click)="toggleRoomAccess(room.id)">
-                        <div class="cb-box">
-                           <svg *ngIf="newAllowedRooms.includes(room.id)" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
-                        </div>
-                        <span>{{ room.name }}</span>
-                      </div>
-                    </div>
+          <!-- === USER MANAGEMENT === -->
+          <div *ngIf="activeTab === 'users'" class="users-layout fade-in">
+             
+             <!-- 1. Authorized Users -->
+             <div class="glass-card user-list-card">
+                <div class="card-header">
+                  <h2>Authorized Users</h2>
+                  <div class="stats-mini">
+                    <span>Total: <strong>{{users.length}}</strong></span>
                   </div>
-                  <button class="create-btn" (click)="createUser()">Create User</button>
                 </div>
-              </div>
+                
+                <div class="user-grid-list">
+                  <div class="user-card-item" *ngFor="let u of users">
+                     <div class="u-avatar" [ngClass]="u.role.toLowerCase()">
+                        {{u.userName.charAt(0).toUpperCase()}}
+                     </div>
+                     <div class="u-info">
+                        <div class="u-name">{{u.userName}}</div>
+                        <div class="u-role">{{u.role}}</div>
+                     </div>
+                     <div class="u-status">
+                         <span class="dot" [class.active]="u.isActive"></span>
+                         {{u.isActive ? 'Active' : 'Disabled'}}
+                     </div>
+                     <div class="u-actions" *ngIf="u.role !== 'Admin'">
+                        <button (click)="viewChildStats(u)" *ngIf="u.role === 'Child'" title="Stats" class="icon-btn mb-1">📊</button>
+                        <button (click)="openEditUser(u)" title="Edit" class="icon-btn edit">✏️</button>
+                        <button (click)="deleteUser(u)" title="Delete" class="icon-btn delete">🗑️</button>
+                     </div>
+                  </div>
+                </div>
+             </div>
 
-              <div class="table-wrapper">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Username</th>
-                      <th>Email</th>
-                      <th>Role</th>
-                      <th>Status</th>
-                      <th>Last Login</th>
-                      <th>Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr *ngFor="let u of users">
-                      <td class="high">{{ u.userName }}</td>
-                      <td>{{ u.email }}</td>
-                      <td>
-                        <span class="user-role-badge" [ngClass]="u.role.toLowerCase()">{{u.role}}</span>
-                        <button *ngIf="u.role === 'Child'" class="action-btn small" (click)="viewChildStats(u)" title="View Child Stats">📊</button>
-                      </td>
-                      <td>
-                         <span class="badge" [class.success]="u.isActive" [class.error]="!u.isActive">{{ u.state }}</span>
-                      </td>
-                      <td class="dim">{{ u.lastLoginAt | date:'short' }}</td>
-                      <td>
-                        <div style="display: flex; gap: 6px;" *ngIf="u.role !== 'Admin'">
-                          <button class="edit-icon-btn" (click)="openEditUser(u)" title="Edit User">
-                            <svg viewBox="0 0 24 24"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
-                          </button>
-                          <button class="delete-icon-btn" (click)="deleteUser(u)" title="Delete User">
-                            <svg viewBox="0 0 24 24"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-           </div>
-           
-           <!-- RIGHT: ROLE MANAGEMENT EMBEDDED -->
-           <div class="roles-col">
-               <app-role-management [embedded]="true"></app-role-management>
-           </div>
-        </section>
-        <!-- CHILD STATS MODAL -->
-        <div class="modal-backdrop" *ngIf="viewingChildStats">
-            <div class="modal-content" style="max-width: 500px;">
-                <div class="modal-header">
-                    <h2>📊 {{ viewingChildStats.user.userName }}'s Progress</h2>
-                    <button class="close-btn" (click)="closeStats()">×</button>
+             <!-- 2. Create User Form -->
+             <div class="glass-card create-access-card">
+                <div class="card-header subheading">
+                   <h3>Create New Access</h3>
                 </div>
                 
-                <!-- Stats Grid -->
-                <div style="display:grid; grid-template-columns:1fr 1fr; gap:15px; margin-bottom:20px;">
-                     <div style="background:#fef3c7; color:#d97706; padding:15px; border-radius:12px; text-align:center;">
-                        <div style="font-size:2rem;">🌟 {{ viewingChildStats.stats.stars }}</div>
-                        <div style="font-weight:bold;">Total Stars</div>
-                        <button (click)="giveStar()" style="margin-top:10px; background:#f59e0b; color:white; border:none; padding:5px 12px; border-radius:99px; cursor:pointer; font-weight:bold;">+ Give Star</button>
-                     </div>
-                     <div style="background:#e0e7ff; color:#4f46e5; padding:15px; border-radius:12px; text-align:center;">
-                        <div style="font-size:2rem;">📚 {{ viewingChildStats.stats.studyTime }}m</div>
-                        <div style="font-weight:bold;">Study Time</div>
-                     </div>
-                </div>
-                
-                <h3 style="margin-bottom:10px; color:var(--pri);">Missions & Approvals</h3>
-                <div style="background:rgba(0,0,0,0.03); border-radius:12px; padding:10px; max-height:200px; overflow-y:auto;">
-                   <div *ngFor="let t of viewingChildStats.stats.tasks" style="padding:10px; border-bottom:1px solid rgba(0,0,0,0.05); display:flex; align-items:center; justify-content:space-between; gap:10px;">
-                      <div style="display:flex; flex-direction:column;">
-                          <span [style.opacity]="t.status==='approved' ? 0.5 : 1" 
-                                [style.text-decoration]="t.status==='approved' ? 'line-through' : 'none'" 
-                                style="color:var(--txt); font-weight:500;">
-                                {{ t.text }} <small style="color:#94a3b8">({{t.duration}}m)</small>
-                          </span>
-                          <span style="font-size:0.8rem;" 
-                                [style.color]="t.status==='pending' ? '#d97706' : (t.status==='approved' ? '#10b981' : '#94a3b8')">
-                                {{ t.status | uppercase }}
-                          </span>
-                      </div>
-                      
-                      <!-- ACTIONS -->
-                      <div *ngIf="t.status === 'pending'" style="display:flex; gap:5px;">
-                          <button (click)="approveTask(t)" style="background:#10b981; color:white; border:none; border-radius:4px; padding:5px 10px; cursor:pointer;" title="Approve & Give Star">✅</button>
-                          <button (click)="rejectTask(t)" style="background:#ef4444; color:white; border:none; border-radius:4px; padding:5px 10px; cursor:pointer;" title="Reject">❌</button>
-                      </div>
-                      <div *ngIf="t.status === 'approved'" style="color:#10b981;">⭐️ Awarded</div>
+                <div class="form-grid">
+                   <div class="input-group">
+                      <label>Username</label>
+                      <input type="text" [(ngModel)]="newUsername" placeholder="e.g. JohnDoe">
                    </div>
-                   <div *ngIf="!viewingChildStats.stats.tasks?.length" style="color:#94a3b8; text-align:center; padding:10px;">No missions recorded.</div>
-                </div>
-                
-                <div class="modal-footer" style="margin-top:20px; display:flex; justify-content:flex-end;">
-                    <button class="btn-cancel" (click)="closeStats()" style="padding:8px 20px; background:#f1f5f9; border:none; border-radius:8px; cursor:pointer;">Close</button>
-                </div>
-            </div>
-        </div>
-        <!-- EDIT USER MODAL -->
-        <div class="modal-backdrop" *ngIf="editingUser">
-            <div class="modal-content" style="max-width: 500px;">
-                <div class="modal-header">
-                    <h2>✏️ Edit {{ editingUser.userName }}</h2>
-                    <button class="close-btn" (click)="closeEditUser()">×</button>
-                </div>
-                
-                <!-- Role Selection -->
-                <div style="margin-bottom: 20px;">
-                    <label class="section-label">User Role</label>
-                    <select [(ngModel)]="editUserForm.roleId" style="width:100%; padding:10px; background:rgba(0,0,0,0.3); border:1px solid var(--bord); color:var(--txt); border-radius:6px;">
-                        <option *ngFor="let r of availableRoles" [value]="r.id">{{ r.name }}</option>
-                    </select>
-                </div>
-                
-                <!-- Room Access (shown for Child role) -->
-                <div *ngIf="isEditUserChildRole" style="margin-bottom: 20px;">
-                    <label class="section-label">Allowed Rooms (Restrict Access)</label>
-                    <div class="checkbox-grid">
-                      <div class="checkbox-item" *ngFor="let room of rooms" 
-                           [class.selected]="editUserForm.allowedRoomIds.includes(room.id)" 
-                           (click)="toggleEditUserRoomAccess(room.id)">
-                        <div class="cb-box">
-                           <svg *ngIf="editUserForm.allowedRoomIds.includes(room.id)" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
-                        </div>
-                        <span>{{ room.name }}</span>
+                   
+                   <div class="input-group">
+                      <label>Email Address</label>
+                      <input type="email" [(ngModel)]="newEmail" placeholder="john@example.com">
+                   </div>
+                   
+                   <div class="input-group">
+                      <label>Role Assignment</label>
+                      <select [(ngModel)]="newRole" (change)="onNewRoleChange()">
+                          <option value="" disabled>Select Role</option>
+                          <option *ngFor="let r of availableRoles" [value]="r.id">{{ r.name }}</option>
+                      </select>
+                   </div>
+
+                   <!-- Room Permission (Child) -->
+                   <div class="room-selector" *ngIf="isChildRole">
+                      <label>Room Access Permissions</label>
+                      <div class="room-chips">
+                         <div class="room-chip" *ngFor="let room of rooms"
+                              [class.selected]="newAllowedRooms.includes(room.id)"
+                              (click)="toggleRoomAccess(room.id)">
+                            {{room.name}}
+                         </div>
                       </div>
-                    </div>
+                   </div>
+
+                   <button class="create-submit-btn" (click)="createUser()">
+                      <svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                      Provision User
+                   </button>
                 </div>
-                
-                <div class="modal-footer" style="margin-top:20px; display:flex; justify-content:flex-end; gap:10px;">
-                    <button class="btn-cancel" (click)="closeEditUser()" style="padding:8px 20px; background:#f1f5f9; border:none; border-radius:8px; cursor:pointer; color:#333;">Cancel</button>
-                    <button class="create-btn" (click)="saveEditUser()" style="padding:8px 20px;">Save Changes</button>
+             </div>
+            
+             <!-- 3. Role Definitions -->
+             <div class="glass-card roles-card">
+                <div class="card-header subheading">
+                   <h3>Role Definitions</h3>
                 </div>
-            </div>
-        </div>
+                <app-role-management [embedded]="true"></app-role-management>
+             </div>
+          </div>
+
+        </div> <!-- End Content Body -->
+
+      </div>
+    
+      <!-- MODALS (Re-styled) -->
+      <div class="modal-overlay" *ngIf="viewingChildStats || editingUser">
+          
+          <!-- Child Stats Modal -->
+          <div class="modal-glass" *ngIf="viewingChildStats">
+              <div class="modal-head">
+                  <h3>User Progress: {{ viewingChildStats.user.userName }}</h3>
+                  <button class="close-icon" (click)="closeStats()">×</button>
+              </div>
+              <div class="modal-body">
+                   <div class="stats-row">
+                      <div class="stat-box gold">
+                         <div class="val">{{ viewingChildStats.stats.stars }}</div>
+                         <div class="lbl">Stars Earned</div>
+                         <button class="mini-btn gold" (click)="giveStar()">+ Award</button>
+                      </div>
+                      <div class="stat-box blue">
+                         <div class="val">{{ viewingChildStats.stats.studyTime }}m</div>
+                         <div class="lbl">Study Time</div>
+                      </div>
+                   </div>
+                   
+                   <h4>Pending Missions</h4>
+                   <div class="missions-list">
+                      <div class="mission-item" *ngFor="let t of viewingChildStats.stats.tasks">
+                          <div class="m-text">
+                             <span [class.done]="t.status==='approved'">{{ t.text }}</span>
+                             <small>{{t.duration}} min</small>
+                          </div>
+                          <div class="m-actions" *ngIf="t.status === 'pending'">
+                             <button class="action-check" (click)="approveTask(t)">✓</button>
+                             <button class="action-x" (click)="rejectTask(t)">✗</button>
+                          </div>
+                          <div class="m-status approved" *ngIf="t.status === 'approved'">Approved</div>
+                      </div>
+                      <div *ngIf="!viewingChildStats.stats.tasks?.length" class="empty-msg">No active missions</div>
+                   </div>
+              </div>
+          </div>
+
+          <!-- Edit User Modal -->
+          <div class="modal-glass" *ngIf="editingUser">
+              <div class="modal-head">
+                  <h3>Edit Profile: {{ editingUser.userName }}</h3>
+                  <button class="close-icon" (click)="closeEditUser()">×</button>
+              </div>
+              <div class="modal-body">
+                   <div class="input-group">
+                      <label>Update Role</label>
+                      <select [(ngModel)]="editUserForm.roleId">
+                          <option *ngFor="let r of availableRoles" [value]="r.id">{{ r.name }}</option>
+                      </select>
+                   </div>
+                   
+                   <div class="room-selector mt-4" *ngIf="isEditUserChildRole">
+                      <label>Access Areas</label>
+                      <div class="room-chips">
+                          <div class="room-chip" *ngFor="let room of rooms"
+                              [class.selected]="editUserForm.allowedRoomIds.includes(room.id)"
+                              (click)="toggleEditUserRoomAccess(room.id)">
+                            {{room.name}}
+                         </div>
+                      </div>
+                   </div>
+                   
+                   <div class="modal-footer">
+                       <button class="btn-ghost" (click)="closeEditUser()">Cancel</button>
+                       <button class="btn-primary" (click)="saveEditUser()">Save Changes</button>
+                   </div>
+              </div>
+          </div>
+
       </div>
     </div>
   `,
   styles: [`
-    /* MATCHING HOME THEME */
-    :host { display: block; font-family: 'Outfit', sans-serif; height: 100vh; overflow: hidden; }
-    .cyber-shell { height: 100%; color: var(--txt); display: flex; flex-direction: column; overflow-y: auto; overflow-x: hidden; }
-    
-    /* NAV */
-    .cyber-nav { display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px; padding: 20px 40px; }
-    .nav-left { display: flex; align-items: center; gap: 20px; }
-    .nav-links-row { display: flex; align-items: center; gap: 20px; background: var(--bg-surface-2); padding: 10px 20px; border-radius: 99px; border: 1px solid var(--border-subtle); }
-    
-    .nav-icon-btn { background: none; border: none; color: var(--pri); cursor: pointer; display:grid; place-items:center; }
-    .nav-icon-btn svg { width: 24px; height: 24px; stroke: currentColor; fill:none; stroke-width: 2; }
-    
-    .nav-link { color: var(--mut); text-decoration: none; font-weight: 500; cursor: pointer; transition: .2s; position: relative; }
-    .nav-link:hover, .nav-link.active { color: #fff; }
-    .nav-link.active::after { content:''; position: absolute; bottom: -6px; left: 0; right: 0; height: 2px; background: var(--pri); box-shadow: 0 0 10px var(--pri); }
+    :host {
+      display: block;
+      height: 100vh;
+      overflow: hidden;
+      font-family: 'Inter', sans-serif;
+    }
 
-    .nav-right { display: flex; align-items: center; gap: 20px; }
-    .user-avatars { display: flex; }
-    .avatar { width: 36px; height: 36px; border-radius: 50%; border: 2px solid var(--bg); }
+    /* BACKGROUND & LAYOUT */
+    .security-root {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      /* Background handled by bg-layer */
+    }
+    
+    .bg-layer {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      background-size: cover;
+      background-position: center;
+      background-repeat: no-repeat;
+      z-index: 0;
+      transition: opacity 0.3s ease;
+    }
 
-    /* LAYOUT */
-    .page-content { padding: 20px; max-width: 98%; margin: 0 auto; width: 100%; box-sizing: border-box; }
-    
-    .page-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px; border-bottom: 1px solid var(--bord); padding-bottom: 20px; }
-    h1 { color: var(--txt); margin: 0; font-weight: 300; font-size: 2rem; }
-    
-    .tabs { display: flex; gap: 10px; }
-    .tabs button {
-       background: transparent; border: 1px solid var(--bord); color: var(--mut); padding: 10px 20px; cursor: pointer; border-radius: 6px; transition: .2s;
+    /* Dark theme background */
+    :host[data-theme="dark"] .bg-layer {
+      background-image: url('/assets/backgrounds/security.png');
     }
-    .tabs button.active { background: var(--pri); color: #000; font-weight: bold; border-color: var(--pri); }
-    
-    .security-grid { display: grid; grid-template-columns: 65fr 35fr; gap: 20px; align-items: start; }
-    
-    /* Make roles list a grid inside the right panel */
-    .roles-list { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-    .role-card { margin-bottom: 0 !important; }
-    @media(max-width: 1200px) { .security-grid { grid-template-columns: 1fr; } }
-    
-    .panel { background: var(--bg-card); border-radius: 12px; padding: 20px; box-shadow: 0 4px 15px rgba(0,0,0,0.3); border: 1px solid var(--bord); backdrop-filter: blur(12px); }
-    .panel-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
-    h2 { color: var(--txt); font-size: 1.2rem; margin: 0; }
-    
-    .table-wrapper { overflow-x: auto; }
-    table { width: 100%; border-collapse: collapse; text-align: left; }
-    th { padding: 15px; background: var(--bg-surface-3); color: var(--mut); font-weight: 600; border-bottom: 1px solid var(--border-subtle); }
-    td { padding: 15px; border-bottom: 1px solid var(--border-subtle); color: var(--txt); }
-    
-    .badge { padding: 4px 8px; border-radius: 4px; font-size: 0.8rem; background: var(--mut); }
-    .badge.success { background: #059669; color: #fff; }
-    .badge.error { background: #e11d48; color: #fff; }
-    
-    .high { color: var(--pri); font-weight: bold; }
-    .details { font-family: monospace; font-size: 0.9rem; color: var(--mut); }
-    
-    .actions { display: flex; gap: 10px; align-items: flex-start; flex-wrap: wrap; }
-    input, select { padding: 8px; background: var(--bg-surface-2); border: 1px solid var(--border-subtle); color: var(--txt); border-radius: 4px; }
-    .room-multiselect select { height: 80px; min-width: 120px; vertical-align: middle; }
-    .create-btn { background: var(--pri); color: #000; padding: 8px 16px; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; }
-    
-    .role-badge { font-size: 0.8rem; padding: 2px 6px; border: 1px solid var(--mut); border-radius: 4px; color: var(--mut); }
-    .role-badge.admin { border-color: var(--sec); color: var(--sec); }
-    
-    .actions-cell button { background: rgba(255,255,255,0.1); color: var(--txt); border: none; padding: 4px 10px; border-radius: 4px; cursor: pointer; margin-right: 5px; }
-    .actions-cell button:hover { background: rgba(255,255,255,0.2); }
-    .actions-cell .delete-btn { background: rgba(239, 68, 68, 0.2); color: #f87171; }
-    .actions-cell .delete-btn:hover { background: rgba(239, 68, 68, 0.4); }
 
-    
-    .delete-icon-btn {
-      background: rgba(239, 68, 68, 0.1); 
-      color: #ef4444; 
-      width: 34px; height: 34px; 
-      border-radius: 8px; 
-      border: 1px solid rgba(239, 68, 68, 0.2); 
-      cursor: pointer; 
-      display: grid; 
-      place-items: center; 
-      transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    /* Light theme background */
+    :host[data-theme="light"] .bg-layer {
+      background-image: url('/assets/backgrounds/light.png');
+      filter: blur(15px) brightness(0.8); /* Added blur for background feel */
     }
-    .delete-icon-btn:hover {
-      background: #ef4444; 
-      color: white; 
-      transform: scale(1.1); 
-      box-shadow: 0 4px 12px rgba(239, 68, 68, 0.4);
-      border-color: #ef4444;
-    }
-    .delete-icon-btn svg { width: 18px; height: 18px; stroke: currentColor; stroke-width: 2; fill: none; }
-    .actions-cell .delete-btn:hover { background: rgba(239, 68, 68, 0.4); }
-    
-    .edit-icon-btn {
-      background: rgba(59, 130, 246, 0.1); 
-      color: #3b82f6; 
-      width: 34px; height: 34px; 
-      border-radius: 8px; 
-      border: 1px solid rgba(59, 130, 246, 0.2); 
-      cursor: pointer; 
-      display: grid; 
-      place-items: center; 
-      transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-      margin-right: 6px;
-    }
-    .edit-icon-btn:hover {
-      background: #3b82f6; 
-      color: white; 
-      transform: scale(1.1); 
-      box-shadow: 0 4px 12px rgba(59, 130, 246, 0.4);
-      border-color: #3b82f6;
-    }
-    .edit-icon-btn svg { width: 16px; height: 16px; stroke: currentColor; stroke-width: 2; fill: none; }
 
-    .refresh-btn { 
-      display: flex; align-items: center; gap: 8px; 
-      background: transparent; color: var(--mut); 
-      border: 1px solid var(--bord); padding: 6px 14px; 
-      border-radius: 8px; cursor: pointer; transition: .2s; font-size: 0.9rem; font-weight: 500;
-    }
-    .refresh-btn:hover { color: var(--pri); border-color: var(--pri); background: rgba(59, 130, 246, 0.05); }
-    .refresh-btn svg { transition: .4s; }
-    .refresh-btn:hover svg { transform: rotate(180deg); }
-    
-    .section-label { display: block; font-size: 0.85rem; color: #94a3b8; margin: 8px 0 4px; }
-    .room-multiselect { width: 100%; margin-top: 4px; }
-    .checkbox-grid {
-      display: grid; 
-      grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); 
-      gap: 8px; 
-      max-height: 180px; 
+    /* Overlay removed as requested */
+    .glass-overlay { display: none; }
+
+    .main-content {
+      position: relative;
+      z-index: 2;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      padding: 0 40px 80px; /* Increased bottom padding */
       overflow-y: auto;
-      background: var(--bg-surface-2);
-      padding: 10px;
-      border-radius: 8px;
-      border: 1px solid var(--border-subtle);
     }
-    .checkbox-item {
-      display: flex; align-items: center; gap: 8px;
-      padding: 8px 12px;
-      background: var(--bg-surface-1);
-      border-radius: 6px;
-      cursor: pointer;
-      font-size: 0.9rem;
-      transition: .2s;
-      user-select: none;
+
+    /* HEADER - Transparent & Clean */
+    .sec-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 0 20px; /* Reduced top padding to move it up */
+      /* No border, no background, directly on image */
+      margin-bottom: 20px;
     }
-    .checkbox-item:hover { background: rgba(255,255,255,0.1); }
-    .checkbox-item.selected { background: rgba(34, 211, 238, 0.15); border: 1px solid rgba(34, 211, 238, 0.3); color: #22d3ee; }
+    .header-title {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+    }
+    .icon-box {
+      width: 56px; height: 56px;
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      backdrop-filter: blur(10px);
+      border-radius: 16px;
+      display: grid; place-items: center;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
+    }
+    .icon-box svg { width: 32px; height: 32px; fill: white; }
     
-    .cb-box {
-      width: 18px; height: 18px;
-      border: 2px solid rgba(255,255,255,0.3);
-      border-radius: 4px;
-      display: flex; align-items: center; justify-content: center;
+    h1 {
+      font-size: 1.5rem;
+      font-weight: 800;
+      margin: 0;
+      color: #fff;
+      text-shadow: 0 4px 12px rgba(0,0,0,0.5);
+      letter-spacing: -0.5px;
     }
-    .checkbox-item.selected .cb-box { border-color: #22d3ee; background: #22d3ee; }
-    .cb-box svg { width: 14px; height: 14px; stroke: #0f172a; stroke-width: 3; fill: none; }
-    
-    /* Modals */
-    .modal-backdrop {
-      position: fixed; top: 0; left: 0; right: 0; bottom: 0;
-      background: rgba(0, 0, 0, 0.7); backdrop-filter: blur(4px);
-      display: flex; align-items: center; justify-content: center;
-      z-index: 1000;
+    .subtitle { 
+      font-size: 0.85rem; 
+      color: rgba(255, 255, 255, 0.8); 
+      font-weight: 500; 
+      text-shadow: 0 2px 4px rgba(0,0,0,0.5);
     }
-    .modal-content {
-      background: var(--bg-surface-1);
-      border: 1px solid var(--border-subtle);
-      border-radius: 16px; padding: 24px;
-      width: 90%; max-width: 600px; max-height: 80vh; overflow-y: auto;
-      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+
+    /* TABS - Floating Glass Buttons */
+    .tab-pill {
+      background: transparent;
+      padding: 0;
+      display: flex;
+      gap: 16px;
+      border: none;
     }
-    .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
-    .modal-header h2 { margin: 0; font-size: 1.3rem; color: var(--txt); }
-    .close-btn { background: transparent; border: none; color: var(--mut); font-size: 28px; cursor: pointer; }
-    .close-btn:hover { color: #ef4444; }
-    .section-label { display: block; color: var(--pri); font-size: 0.85rem; margin-bottom: 8px; font-weight: 500; }
-    
-    /* User Role Badges */
-    .user-role-badge {
-      font-size: 0.75rem;
-      padding: 4px 8px;
+    .tab-pill button {
+      background: rgba(0, 0, 0, 0.3);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      color: rgba(255, 255, 255, 0.7);
+      padding: 10px 24px;
       border-radius: 12px;
+      cursor: pointer;
       font-weight: 600;
+      font-size: 0.95rem;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      transition: all 0.3s ease;
       text-transform: uppercase;
       letter-spacing: 0.5px;
     }
-    .user-role-badge.child {
-      background: linear-gradient(135deg, #fef3c7, #fde68a);
-      color: #d97706;
-      border: 1px solid #f59e0b;
+    .tab-pill button:hover { 
+      background: rgba(255, 255, 255, 0.15); 
+      color: #fff; 
+      transform: translateY(-2px);
+      border-color: rgba(255, 255, 255, 0.3);
     }
-    .user-role-badge.manager {
-      background: linear-gradient(135deg, #dbeafe, #bfdbfe);
-      color: #2563eb;
-      border: 1px solid #3b82f6;
+    .tab-pill button.active {
+      background: rgba(56, 189, 248, 0.2);
+      color: #38bdf8;
+      border-color: rgba(56, 189, 248, 0.4);
+      box-shadow: 0 0 20px rgba(56, 189, 248, 0.2);
     }
-    .user-role-badge.operator {
-      background: linear-gradient(135deg, #d1fae5, #a7f3d0);
-      color: #059669;
-      border: 1px solid #10b981;
+    .tab-pill button.active svg { stroke: #38bdf8; }
+
+    /* CARDS & CONTAINERS */
+    .glass-card {
+      background: rgba(80, 80, 80, 0.25) !important; /* Unified transparent gray */
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 24px;
+      padding: 24px;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
     }
-    .user-role-badge.viewer {
-      background: linear-gradient(135deg, #f3e8ff, #e9d5ff);
-      color: #7c3aed;
-      border: 1px solid #8b5cf6;
-    }
-    .user-role-badge.tenantadmin {
-      background: linear-gradient(135deg, #fce7f3, #fbcfe8);
-      color: #be185d;
-      border: 1px solid #ec4899;
+    .full-height { 
+      flex: 1; 
+      overflow: hidden; 
+      display: flex; 
+      flex-direction: column; 
+      max-height: calc(100vh - 320px); /* Limit height to avoid bottom waves */
     }
     
-    .action-btn.small {
-      background: rgba(59, 130, 246, 0.1);
-      color: #3b82f6;
-      border: 1px solid rgba(59, 130, 246, 0.2);
-      padding: 4px 8px;
-      border-radius: 6px;
+    .card-header {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 24px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+    }
+    .card-header h2 { font-size: 1.4rem; font-weight: 700; color: #fff; margin: 0; }
+    .card-header.subheading h3 { font-size: 1.1rem; color: rgba(255,255,255,0.7); margin: 0; }
+
+    /* BUTTONS */
+    .action-btn-neon {
+      background: rgba(34, 211, 238, 0.1);
+      border: 1px solid rgba(34, 211, 238, 0.3);
+      color: #22d3ee;
+      padding: 8px 16px;
+      border-radius: 8px;
       cursor: pointer;
-      font-size: 0.8rem;
-      margin-left: 8px;
-      transition: all 0.2s;
+      font-weight: 600;
+      display: flex; align-items: center; gap: 8px;
+      transition: .3s;
     }
-    .action-btn.small:hover {
-      background: #3b82f6;
-      color: white;
+    .action-btn-neon:hover {
+      background: rgba(34, 211, 238, 0.2);
+      box-shadow: 0 0 15px rgba(34, 211, 238, 0.2);
     }
+    .action-btn-neon svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; }
+    
+    .create-submit-btn {
+      width: 100%;
+      background: linear-gradient(135deg, #10b981, #059669);
+      color: #fff;
+      border: none;
+      padding: 14px;
+      border-radius: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+      margin-top: 20px;
+      transition: .3s;
+      font-size: 1rem;
+    }
+    .create-submit-btn:hover { transform: translateY(-2px); box-shadow: 0 4px 20px rgba(16, 185, 129, 0.4); }
+    .create-submit-btn svg { width: 20px; height: 20px; stroke: currentColor; stroke-width: 2; }
+
+    /* TABLE */
+    .table-container {
+      flex: 1; overflow-y: auto; overflow-x: auto;
+      border-radius: 16px;
+      background: rgba(0, 0, 0, 0.15); /* Slightly darker table well */
+      border: 1px solid rgba(255,255,255,0.05);
+    }
+    .modern-table { width: 100%; border-collapse: collapse; min-width: 800px; }
+    .modern-table th {
+      text-align: left;
+      padding: 18px 20px;
+      color: rgba(255,255,255,0.8);
+      font-weight: 700;
+      text-transform: uppercase;
+      font-size: 0.75rem;
+      letter-spacing: 1px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      background: rgba(80, 80, 80, 0.4);
+      position: sticky; top: 0; backdrop-filter: blur(10px);
+      z-index: 10;
+    }
+    .modern-table td {
+      padding: 16px 20px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+      font-size: 0.95rem;
+      color: rgba(255,255,255,0.9);
+    }
+    .modern-table tr:last-child td { border-bottom: none; }
+    .modern-table tr:hover { background: rgba(255, 255, 255, 0.05); }
+    
+    .time-col { color: rgba(255,255,255,0.6); font-family: 'JetBrains Mono', monospace; font-size: 0.85rem !important; }
+    .user-col { font-weight: 600; color: #fff; }
+    .dim-col { color: rgba(255,255,255,0.5); }
+    
+    .status-pill {
+      padding: 6px 12px; border-radius: 99px;
+      font-size: 0.7rem; font-weight: 800;
+      background: rgba(255, 255, 255, 0.1);
+      color: #94a3b8;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .status-pill.success { background: rgba(16, 185, 129, 0.2); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.3); }
+    .status-pill.fail { background: rgba(239, 68, 68, 0.2); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.3); }
+    
+    /* USERS LIST LAYOUT - 4 COLUMNS */
+    .users-layout {
+      display: grid; 
+      /* Layout: [User List (Flexible)] [Create Access (Fixed)] [Roles Wrapper (Auto)] */
+      grid-template-columns: minmax(300px, 1fr) 340px minmax(500px, auto); 
+      gap: 30px;
+      height: 100%;
+      overflow: hidden;
+      padding-bottom: 20px;
+    }
+
+    @media (max-width: 1600px) {
+      .users-layout {
+         /* On smaller screens, allow it to wrap */
+         grid-template-columns: 1fr 340px; 
+         grid-template-rows: auto auto;
+         overflow-y: auto;
+      }
+      .roles-card { grid-column: 1 / -1; }
+    }
+    @media (max-width: 900px) { .users-layout { grid-template-columns: 1fr; } }
+
+    .user-list-card, .create-access-card, .roles-card {
+        max-height: calc(100vh - 320px); /* Reduced height to avoid waves */
+        display: flex; 
+        flex-direction: column;
+        overflow: hidden;
+    }
+
+    /* ROLES CARD WRAPPER - TRANSPARENT */
+    /* This wraps the app-role-management component. 
+       We make it transparent so the child containers show as separate cards on the background. */
+    .roles-card { 
+      background: transparent !important; 
+      border: none; 
+      box-shadow: none; 
+      backdrop-filter: none; 
+      padding: 0;
+      /* Ensure it fills height if needed, but let content dictate */
+      height: 100%;
+      max-height: calc(100vh - 320px); /* Match other cards */
+    }
+    
+    /* Hide the header inside the wrapper since individual cards have headers */
+    .roles-card > .card-header { display: none; }
+
+    .form-grid { overflow-y: auto; padding-right: 5px; }
+
+    .user-grid-list {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 20px;
+      overflow-y: auto; padding-right: 4px; flex: 1;
+    }
+    
+    .create-access-card { flex-shrink: 0; }
+    
+    /* USER CARDS ITEM */
+    .user-card-item {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 16px;
+      padding: 20px;
+      display: flex; flex-direction: column; align-items: center; text-align: center;
+      transition: .3s;
+      position: relative;
+    }
+    .user-card-item:hover {
+      background: rgba(255, 255, 255, 0.08);
+      transform: translateY(-4px);
+      border-color: rgba(255, 255, 255, 0.2);
+      box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+    }
+    
+    .u-avatar {
+      width: 56px; height: 56px; border-radius: 50%;
+      background: #334155; color: #fff;
+      display: grid; place-items: center; font-weight: 700; font-size: 1.4rem;
+      margin-bottom: 16px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+    }
+    .u-avatar.admin { background: linear-gradient(135deg, #6366f1, #4f46e5); box-shadow: 0 4px 15px rgba(99, 102, 241, 0.4); }
+    .u-avatar.child { background: linear-gradient(135deg, #f59e0b, #d97706); box-shadow: 0 4px 15px rgba(245, 158, 11, 0.4); }
+    
+    .u-name { font-weight: 700; font-size: 1.1rem; color: #fff; margin-bottom: 4px; }
+    .u-role { font-size: 0.8rem; color: rgba(255,255,255,0.6); margin-bottom: 16px; text-transform: uppercase; letter-spacing: 1px; font-weight: 600; }
+    
+    .u-status { 
+      font-size: 0.85rem; color: rgba(255,255,255,0.8); display: flex; align-items: center; gap: 8px; 
+      margin-bottom: 16px; background: rgba(0,0,0,0.2); padding: 4px 10px; border-radius: 20px;
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: #ef4444; }
+    .dot.active { background: #10b981; box-shadow: 0 0 8px #10b981; }
+    
+    .u-actions { display: flex; gap: 10px; justify-content: center; width: 100%; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 16px; }
+    .icon-btn {
+      width: 32px; height: 32px; border-radius: 8px;
+      border: none; background: rgba(255,255,255,0.05);
+      color: rgba(255,255,255,0.7); cursor: pointer; transition: .2s;
+      display: grid; place-items: center; font-size: 1rem;
+    }
+    .icon-btn:hover { background: rgba(255,255,255,0.15); color: #fff; transform: scale(1.1); }
+    .icon-btn.delete:hover { background: rgba(239, 68, 68, 0.2); color: #ef4444; }
+    
+    /* FORMS */
+    .form-grid { display: flex; flex-direction: column; gap: 20px; }
+    .input-group label { display: block; font-size: 0.9rem; color: rgba(255,255,255,0.7); margin-bottom: 8px; font-weight: 500; }
+    .input-group input, .input-group select {
+      width: 100%;
+      background: rgba(0, 0, 0, 0.2);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 10px;
+      padding: 12px;
+      color: #fff;
+      font-family: inherit;
+      transition: .2s;
+    }
+    .input-group input:focus, .input-group select:focus { 
+      outline: none; 
+      border-color: #38bdf8; 
+      background: rgba(0,0,0,0.3);
+      box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.1);
+    }
+    
+    .room-chips { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; }
+    .room-chip {
+      padding: 6px 12px; border-radius: 8px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid transparent;
+      font-size: 0.85rem; cursor: pointer; color: rgba(255,255,255,0.6);
+      transition: .2s;
+    }
+    .room-chip.selected {
+      background: rgba(56, 189, 248, 0.15);
+      border-color: rgba(56, 189, 248, 0.3);
+      color: #38bdf8;
+      font-weight: 600;
+    }
+    
+    .roles-embed { height: 100%; display: block; }
+
+    /* MODAL */
+    .modal-overlay {
+      position: fixed; inset: 0; z-index: 100;
+      background: rgba(0,0,0,0.7); backdrop-filter: blur(10px);
+      display: flex; align-items: center; justify-content: center;
+    }
+    .modal-glass {
+      background: #1e293b;
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 20px;
+      width: 500px; max-width: 90%;
+      padding: 30px;
+      box-shadow: 0 25px 60px rgba(0,0,0,0.6);
+    }
+    .modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 16px; }
+    .modal-head h3 { margin: 0; color: #fff; font-size: 1.3rem; }
+    .close-icon { background: none; border: none; font-size: 1.8rem; color: #94a3b8; cursor: pointer; transition: .2s; }
+    .close-icon:hover { color: #fff; }
+
+    /* ... rest of styles (child stats etc) ... */
+    .stats-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 20px; }
+    .stat-box { background: rgba(0,0,0,0.2); padding: 16px; border-radius: 12px; text-align: center; }
+    .stat-box.gold { border-top: 3px solid #f59e0b; color: #f59e0b; }
+    .stat-box.blue { border-top: 3px solid #3b82f6; color: #3b82f6; }
+    .val { font-size: 1.8rem; font-weight: 700; margin-bottom: 4px; }
+    .lbl { font-size: 0.8rem; opacity: 0.8; }
+    
+    .mission-item {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 10px; border-bottom: 1px solid rgba(255,255,255,0.05);
+    }
+    .m-text { display: flex; flex-direction: column; }
+    .m-text small { font-size: 0.75rem; color: #64748b; }
+    .action-check { background: #10b981; color: #fff; border: none; border-radius: 4px; padding: 4px 8px; margin-right: 4px; cursor: pointer; }
+    .action-x { background: #ef4444; color: #fff; border: none; border-radius: 4px; padding: 4px 8px; cursor: pointer; }
+    
+    /* ================== LIGHT MODE ARTISTIC OVERHAUL - EYE COMFORT REFINEMENT ==================  */
+    :host-context([data-theme="light"]) h1 {
+      color: #0f172a !important;
+      text-shadow: 0 2px 10px rgba(255, 255, 255, 0.8), 0 0 20px rgba(37, 99, 235, 0.1);
+      font-weight: 850;
+      letter-spacing: -0.6px;
+    }
+    :host-context([data-theme="light"]) .subtitle {
+      color: #334155 !important;
+      font-weight: 700;
+      text-shadow: 0 1px 2px rgba(255, 255, 255, 0.5);
+      letter-spacing: 0.2px;
+    }
+    :host-context([data-theme="light"]) .icon-box {
+      background: rgba(226, 232, 240, 0.6) !important;
+      border: 1px solid rgba(255, 255, 255, 0.7);
+      box-shadow: 0 8px 32px rgba(37, 99, 235, 0.08);
+    }
+    :host-context([data-theme="light"]) .icon-box svg { fill: #2563eb; filter: drop-shadow(0 0 4px rgba(37, 99, 235, 0.2)); }
+
+    /* Light Mode Tabs - Soft Liquid Sync */
+    :host-context([data-theme="light"]) .tab-pill button {
+      background: rgba(226, 232, 240, 0.4);
+      color: #475569;
+      border: 1px solid rgba(255, 255, 255, 0.6);
+      font-weight: 750;
+    }
+    :host-context([data-theme="light"]) .tab-pill button:hover {
+      background: rgba(255, 255, 255, 0.6);
+      color: #0f172a;
+    }
+
+    /* Soft Arctic Glass for Main Cards */
+    :host-context([data-theme="light"]) .glass-card {
+      background: rgba(226, 232, 240, 0.45) !important; /* Arctic tint break whiteness */
+      border: 1px solid rgba(255, 255, 255, 0.6);
+      box-shadow: 
+        0 15px 50px rgba(0, 0, 0, 0.03),
+        inset 0 1px 1px rgba(255, 255, 255, 0.5);
+      backdrop-filter: blur(45px) saturate(180%);
+      -webkit-backdrop-filter: blur(45px) saturate(180%);
+    }
+    :host-context([data-theme="light"]) .card-header h2 {
+      color: #0f172a !important;
+      font-weight: 850;
+    }
+
+    /* Softened Table Contrast */
+    :host-context([data-theme="light"]) .table-container {
+      background: rgba(255, 255, 255, 0.3) !important;
+      border: none;
+    }
+    :host-context([data-theme="light"]) .modern-table th {
+      background: rgba(203, 213, 225, 0.3) !important; /* Porcelain matte header */
+      color: #1e40af !important;
+      font-weight: 800;
+      border-bottom: 2px solid rgba(37, 99, 235, 0.05);
+    }
+    :host-context([data-theme="light"]) .modern-table td {
+      color: #1e293b !important;
+      border-bottom: 1px solid rgba(0, 0, 0, 0.02);
+      font-weight: 600;
+    }
+    :host-context([data-theme="light"]) .time-col { color: #64748b !important; font-weight: 700; }
+    :host-context([data-theme="light"]) .user-col { color: #0f172a !important; font-weight: 800; }
+    :host-context([data-theme="light"]) .dim-col { color: #94a3b8 !important; }
+
+    /* Light Mode Users List Comfort */
+    :host-context([data-theme="light"]) .user-card-item {
+      background: rgba(255, 255, 255, 0.5) !important;
+      border: 1px solid rgba(255, 255, 255, 0.8);
+    }
+    :host-context([data-theme="light"]) .u-name { color: #0f172a !important; }
+    :host-context([data-theme="light"]) .u-role { color: #475569 !important; font-weight: 700; }
+    :host-context([data-theme="light"]) .u-status { background: #f1f5f9 !important; color: #475569 !important; }
+
+    /* Modal Comfort Tuning */
+    :host-context([data-theme="light"]) .modal-glass {
+      background: #f8fafc !important; /* Off-white for comfort */
+      box-shadow: 0 40px 100px rgba(0, 0, 0, 0.15);
+    }
+
+    /* Background Softening */
+    :host-context([data-theme="light"]) .bg-layer {
+       filter: brightness(1.02) saturate(1.05);
+    }
+
+    .spinning { animation: spin 1s linear infinite; }
+    @keyframes spin { 100% { transform: rotate(360deg); } }
+    
+    .fade-in { animation: fadeIn 0.4s ease-out; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    
+    /* Scrollbar */
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.2); }
   `]
 })
 
 
 export class SecurityComponent implements OnInit {
   activeTab: 'logs' | 'users' = 'logs';
+  isLoadingLogs = false; // Added property
   logs: any[] = [];
   users: any[] = [];
   availableRoles: any[] = []; // Dynamic roles
@@ -516,9 +824,16 @@ export class SecurityComponent implements OnInit {
   // ... existing methods ...
 
   loadLogs() {
+    this.isLoadingLogs = true;
     this.auditLogService.getRecentLogs(100).subscribe({
-      next: (data) => this.logs = data,
-      error: (err) => console.error('Failed to load logs', err)
+      next: (data) => {
+        this.logs = data;
+        this.isLoadingLogs = false;
+      },
+      error: (err) => {
+        console.error('Failed to load logs', err);
+        this.isLoadingLogs = false;
+      }
     });
   }
 

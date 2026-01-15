@@ -11,26 +11,30 @@ import { SubAccountService, SubAccount } from '../services/sub-account.service';
   imports: [CommonModule, FormsModule],
   template: `
     <div class="management-shell">
+      <div class="bg-layer"></div>
+      <div class="glass-overlay"></div>
+      
       <!-- Header -->
 
       <!-- Stats Row -->
+      <!-- Stats Row -->
       <div class="stats-row">
         <div class="stat-card cyan">
-          <span class="stat-icon">📱</span>
+          <svg class="stat-svg" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2"><path d="M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6z M12 12h.01 M12 6v12" /></svg>
           <div class="stat-info">
             <span class="stat-value">{{devices.length}}</span>
             <span class="stat-label">Total Devices</span>
           </div>
         </div>
         <div class="stat-card green">
-          <span class="stat-icon">✅</span>
+          <svg class="stat-svg" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 1 1-18 0 9 9 0 0 1 18 0z" /></svg>
           <div class="stat-info">
             <span class="stat-value">{{getActiveCount()}}</span>
             <span class="stat-label">Active</span>
           </div>
         </div>
         <div class="stat-card purple">
-          <span class="stat-icon">🚪</span>
+          <svg class="stat-svg" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 21V5a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v5m-4 0h4" /></svg>
           <div class="stat-info">
             <span class="stat-value">{{subAccounts.length}}</span>
             <span class="stat-label">Rooms</span>
@@ -50,8 +54,10 @@ import { SubAccountService, SubAccount } from '../services/sub-account.service';
           
           <div class="devices-grid" *ngIf="unassignedDevices.length > 0; else noUnassigned">
             <div class="device-card warning" *ngFor="let device of unassignedDevices">
-              <div class="device-visual">
-                <span class="device-emoji">{{getDeviceEmoji(device)}}</span>
+              <div class="device-visual" [style.background]="getDeviceBgColor(device)">
+                <svg viewBox="0 0 24 24" class="device-svg-icon" [style.stroke]="getDeviceColor(device)">
+                   <path [attr.d]="getDeviceIconPath(device)" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" fill="none"/>
+                </svg>
                 <span class="status-dot" [class.online]="device.isActive"></span>
               </div>
               <div class="device-details">
@@ -88,8 +94,10 @@ import { SubAccountService, SubAccount } from '../services/sub-account.service';
           
           <div class="devices-grid" *ngIf="assignedDevices.length > 0; else noAssigned">
             <div class="device-card" *ngFor="let device of assignedDevices" [class.active]="device.isActive">
-              <div class="device-visual">
-                <span class="device-emoji">{{getDeviceEmoji(device)}}</span>
+              <div class="device-visual" [style.background]="getDeviceBgColor(device)">
+                <svg viewBox="0 0 24 24" class="device-svg-icon" [style.stroke]="getDeviceColor(device)">
+                   <path [attr.d]="getDeviceIconPath(device)" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" fill="none"/>
+                </svg>
                 <span class="status-dot" [class.online]="device.isActive"></span>
               </div>
               <div class="device-details">
@@ -148,76 +156,188 @@ import { SubAccountService, SubAccount } from '../services/sub-account.service';
   styles: [`
     @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap');
     
-    :host { display: block; font-family: 'Outfit', sans-serif; min-height: 100vh; background: var(--bg-base); color: var(--text-primary); }
+    :host { 
+      display: block; 
+      font-family: 'Outfit', sans-serif; 
+      min-height: 100vh; 
+      color: var(--text-primary);
+      position: relative;
+      overflow: hidden;
+    }
+
+    /* GLOBAL BACKGROUND LAYERS */
+    .bg-layer {
+      position: fixed;
+      inset: 0;
+      background-size: cover;
+      background-position: center;
+      background-repeat: no-repeat;
+      z-index: -2;
+      transition: opacity 0.3s ease;
+    }
+
+    /* Dark theme background */
+    :host[data-theme="dark"] .bg-layer {
+      background-image: url('/assets/backgrounds/security.png');
+    }
+
+    /* Light theme background */
+    :host[data-theme="light"] .bg-layer {
+      background-image: url('/assets/backgrounds/light.png');
+    }
+
+    .glass-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      transition: background 0.3s ease, backdrop-filter 0.3s ease;
+    }
+
+    /* Dark theme overlay */
+    :host[data-theme="dark"] .glass-overlay {
+      background: rgba(15, 23, 42, 0.85);
+      backdrop-filter: blur(10px);
+    }
+
+    /* Light theme overlay */
+    :host[data-theme="light"] .glass-overlay {
+      background: rgba(255, 255, 255, 0.75);
+      backdrop-filter: blur(10px);
+    }
     
     .management-shell { 
-      padding: 30px 50px; 
-      max-width: 1400px; 
+      padding: 24px 30px; 
+      max-width: 1800px; 
       margin: 0 auto; 
-      max-height: 90vh;
-      overflow-y: auto;
-      padding-bottom: 100px;
+      height: calc(100vh - 180px); /* Significantly reduced height to clear bottom waves */
+      overflow: hidden; 
+      display: flex;
+      flex-direction: column;
     }
-    
-    /* Custom Scrollbar */
-    .management-shell::-webkit-scrollbar {
-      width: 8px;
-    }
-    
-    .management-shell::-webkit-scrollbar-track {
-      background: rgba(255, 255, 255, 0.05);
-      border-radius: 10px;
-    }
-    
-    .management-shell::-webkit-scrollbar-thumb {
-      background: var(--pri);
-      border-radius: 10px;
-      transition: background 0.3s ease;
-    }
-    
-    .management-shell::-webkit-scrollbar-thumb:hover {
-      background: rgba(34, 211, 238, 0.8);
-    }
+
+    /* Scrollbars handled inside grids now */
     
     /* Header */
-    .page-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
-    .header-left { display: flex; align-items: center; gap: 20px; }
-    .back-btn { display: flex; align-items: center; gap: 8px; color: var(--text-secondary); text-decoration: none; padding: 10px 16px; border-radius: 12px; background: var(--bg-surface-2); border: 1px solid var(--border-subtle); transition: all .2s; }
-    .back-btn:hover { color: #22d3ee; border-color: #22d3ee; }
-    .back-btn svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 2; }
-    .title-group h1 { margin: 0; font-size: 1.8rem; font-weight: 700; }
-    .subtitle { margin: 4px 0 0; color: var(--text-tertiary); font-size: 0.95rem; }
-
-    /* Stats */
-    .stats-row { display: flex; gap: 16px; margin-bottom: 20px; flex-wrap: wrap; }
-    .stat-card { display: flex; align-items: center; gap: 14px; padding: 16px 24px; border-radius: 14px; flex: 1; min-width: 160px; max-width: 260px; }
-    .stat-card.cyan { background: linear-gradient(135deg, rgba(34,211,238,0.12), rgba(56,189,248,0.06)); border: 1px solid rgba(34,211,238,0.25); }
-    .stat-card.green { background: linear-gradient(135deg, rgba(34,197,94,0.12), rgba(22,163,74,0.06)); border: 1px solid rgba(34,197,94,0.25); }
-    .stat-card.purple { background: linear-gradient(135deg, rgba(168,85,247,0.12), rgba(139,92,246,0.06)); border: 1px solid rgba(168,85,247,0.25); }
-    .stat-icon { font-size: 1.8rem; }
-    .stat-info { display: flex; flex-direction: column; }
-    .stat-value { font-size: 1.5rem; font-weight: 700; }
-    .stat-card.cyan .stat-value { color: #22d3ee; }
-    .stat-card.green .stat-value { color: #22c55e; }
-    .stat-card.purple .stat-value { color: #a855f7; }
-    .stat-label { font-size: 0.85rem; color: #94a3b8; }
-
-    /* Cards */
-    .content-grid { display: grid; grid-template-columns: 1.4fr 1fr; gap: 24px; }
-    @media(max-width: 1000px) { .content-grid { grid-template-columns: 1fr; } }
+    .page-header { flex-shrink: 0; display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
     
-    .card { background: var(--bg-surface-1); border: 1px solid var(--border-subtle); border-radius: 20px; padding: 28px; backdrop-filter: var(--glass-blur); box-shadow: var(--shadow-md); }
-    .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; padding-bottom: 16px; border-bottom: 1px solid var(--border-subtle); }
-    .card-header h2 { margin: 0; font-size: 1.25rem; font-weight: 600; }
-    .badge-count { background: rgba(34,211,238,0.15); color: #22d3ee; padding: 6px 12px; border-radius: 20px; font-size: 0.85rem; font-weight: 500; }
+    /* Stats */
+    .stats-row { flex-shrink: 0; display: flex; gap: 20px; margin-bottom: 24px; flex-wrap: wrap; }
+    
+    .stat-card { 
+      display: flex; 
+      align-items: center; 
+      gap: 16px; 
+      padding: 16px 24px; 
+      border-radius: 20px; 
+      background: rgba(15, 23, 42, 0.6); 
+      backdrop-filter: blur(16px); 
+      border: 1px solid rgba(255, 255, 255, 0.15); 
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2); 
+      min-width: 180px;
+    }
+    
+    .stat-svg { width: 32px; height: 32px; stroke-width: 1.5; filter: drop-shadow(0 0 8px rgba(255,255,255,0.3)); }
+    .stat-card.cyan .stat-svg { color: #22d3ee; }
+    .stat-card.green .stat-svg { color: #4ade80; }
+    .stat-card.purple .stat-svg { color: #c084fc; }
+
+    .stat-info { display: flex; flex-direction: column; justify-content: center; }
+    .stat-value { font-size: 1.6rem; font-weight: 700; line-height: 1.1; }
+    .stat-label { font-size: 0.85rem; color: rgba(255, 255, 255, 0.8); font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; }
+
+    /* Cards Layout matching wideness */
+    .content-grid { 
+      display: grid; 
+      grid-template-columns: 1fr 1fr; /* Equal width for better horizontal spread */
+      gap: 30px; 
+      flex: 1; 
+      min-height: 0; /* Allow grid to shrink */
+    }
+    
+    @media(max-width: 1200px) { .content-grid { grid-template-columns: 1fr; } }
+
+    /* Base Card Style */
+    .card { 
+      border-radius: 24px; 
+      padding: 24px; 
+      backdrop-filter: blur(20px); 
+      -webkit-backdrop-filter: blur(20px);
+      box-shadow: 0 10px 30px rgba(0,0,0,0.2); 
+      border: 1px solid rgba(255,255,255,0.05);
+      transition: all 0.3s ease;
+      display: flex;
+      flex-direction: column;
+      max-height: 100%; /* Fill grid cell */
+    }
+
+    /* Unassigned List Specifics */
+    .card.unassigned-list {
+      background: linear-gradient(160deg, rgba(20, 20, 25, 0.85) 0%, rgba(45, 25, 20, 0.8) 100%);
+      border: 1px solid rgba(251, 146, 60, 0.15);
+      box-shadow: 0 0 40px rgba(251, 146, 60, 0.05);
+    }
+    .card.unassigned-list .card-header h2 { color: #fbbf24; text-shadow: 0 0 20px rgba(251, 191, 36, 0.2); }
+
+    /* Assigned List Specifics */
+    .card.assigned-list {
+      background: linear-gradient(160deg, rgba(15, 23, 42, 0.85) 0%, rgba(15, 30, 50, 0.8) 100%);
+      border: 1px solid rgba(34, 211, 238, 0.15);
+      box-shadow: 0 0 40px rgba(34, 211, 238, 0.05);
+    }
+    .card.assigned-list .card-header h2 { color: #22d3ee; text-shadow: 0 0 20px rgba(34, 211, 238, 0.2); }
+
+    .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; padding-bottom: 16px; border-bottom: 1px solid rgba(255,255,255,0.08); }
+    .card-header h2 { margin: 0; font-size: 1.4rem; font-weight: 700; letter-spacing: 0.5px; }
+    .badge-count { background: rgba(255,255,255,0.1); color: #fff; padding: 6px 14px; border-radius: 20px; font-size: 0.85rem; font-weight: 600; }
+    
+    .badge-count.warning { background: rgba(251, 146, 60, 0.2); color: #fbbf24; border: 1px solid rgba(251, 146, 60, 0.3); }
+    .badge-count.success { background: rgba(34, 211, 238, 0.2); color: #22d3ee; border: 1px solid rgba(34, 211, 238, 0.3); }
 
     /* Devices Grid */
-    .devices-grid { display: flex; flex-direction: column; gap: 14px; max-height: 500px; overflow-y: auto; }
-    .device-card { display: flex; align-items: center; gap: 18px; padding: 20px; background: var(--bg-surface-2); border: 1px solid var(--border-subtle); border-radius: 14px; transition: all .25s; }
-    .device-card:hover { background: var(--bg-surface-3); border-color: var(--primary); }
-    .device-card.active { border-left: 3px solid #22c55e; }
-    .device-visual { position: relative; width: 56px; height: 56px; background: linear-gradient(135deg, rgba(34,211,238,0.15), rgba(56,189,248,0.08)); border-radius: 14px; display: grid; place-items: center; }
-    .device-emoji { font-size: 1.8rem; }
+    /* Devices Grid */
+    .devices-grid { 
+      display: flex; 
+      flex-direction: column; 
+      gap: 12px; 
+      overflow-y: auto; 
+      padding-right: 6px; 
+      max-height: 42vh; /* Reduced to ~42% of viewport height */
+      min-height: 100px; /* Ensure at least some height */
+    }
+    
+    /* Grid Scrollbar */
+    .devices-grid::-webkit-scrollbar { width: 6px; }
+    .devices-grid::-webkit-scrollbar-track { background: rgba(0,0,0,0.1); border-radius: 4px; }
+    .devices-grid::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.15); border-radius: 4px; }
+    .devices-grid::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.25); }
+    
+    /* Device Card */
+    .device-card { 
+      display: flex; align-items: center; gap: 20px; 
+      padding: 18px 24px; 
+      background: rgba(255, 255, 255, 0.03); 
+      border: 1px solid rgba(255, 255, 255, 0.05); 
+      border-radius: 18px; 
+      transition: all .3s cubic-bezier(0.4, 0, 0.2, 1);
+      position: relative;
+    }
+    
+    .device-card:hover { 
+      background: rgba(255, 255, 255, 0.06); 
+      border-color: rgba(255, 255, 255, 0.15); 
+      transform: translateY(-2px) scale(1.01);
+      box-shadow: 0 8px 24px rgba(0,0,0,0.2);
+    }
+    
+    .device-card.active { border-left: none; }
+    .device-card.active::before {
+      content: '';
+      position: absolute; left: 0; top: 15%; bottom: 15%; width: 4px;
+      background: #22c55e; border-radius: 0 4px 4px 0;
+      box-shadow: 0 0 12px #22c55e;
+    }
+    .device-visual { position: relative; width: 56px; height: 56px; border-radius: 14px; display: grid; place-items: center; transition: all .2s; border: 1px solid rgba(255,255,255,0.1); box-shadow: inset 0 0 10px rgba(255,255,255,0.05); }
+    .device-svg-icon { width: 30px; height: 30px; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.3)); }
     .status-dot { position: absolute; bottom: 4px; right: 4px; width: 12px; height: 12px; border-radius: 50%; background: #64748b; border: 2px solid #0f172a; }
     .status-dot.online { background: #22c55e; box-shadow: 0 0 8px #22c55e; }
     .device-details { flex: 1; }
@@ -263,17 +383,110 @@ import { SubAccountService, SubAccount } from '../services/sub-account.service';
     .rename-btn { background: none; border: none; cursor: pointer; opacity: 0.5; transition: opacity .2s; margin-left: 8px; font-size: 0.9rem; }
     .rename-btn:hover { opacity: 1; }
 
-    /* Modal */
-    .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.7); backdrop-filter: var(--glass-blur); z-index: 1000; display: flex; align-items: center; justify-content: center; }
-    .rename-modal { background: var(--bg-surface-1); border: 1px solid var(--border-subtle); border-radius: 20px; padding: 30px; width: 400px; max-width: 90vw; color: var(--text-primary); box-shadow: var(--shadow-lg); }
-    .rename-modal h3 { margin: 0 0 8px; font-size: 1.3rem; }
-    .modal-hint { color: var(--text-secondary); font-size: 0.9rem; margin: 0 0 20px; }
-    .rename-input { width: 100%; padding: 14px 18px; border-radius: 12px; border: 1px solid var(--border-subtle); background: var(--bg-surface-2); color: var(--text-primary); font-size: 1rem; }
-    .rename-input:focus { outline: none; border-color: var(--primary); }
-    .modal-actions { display: flex; gap: 12px; margin-top: 24px; justify-content: flex-end; }
-    .modal-actions .btn-cancel { background: transparent; border: 1px solid var(--border-subtle); color: var(--text-secondary); padding: 10px 20px; border-radius: 10px; cursor: pointer; }
-    .modal-actions .btn-save { background: linear-gradient(135deg, #22d3ee, #0891b2); border: none; color: #0f172a; padding: 10px 24px; border-radius: 10px; font-weight: 600; cursor: pointer; }
-    .modal-actions .btn-save:disabled { opacity: 0.4; cursor: not-allowed; }
+    /* --- LIGHT MODE ARTISTIC OVERHAUL - EYE COMFORT & BADGE REFINEMENT --- */
+    :host-context([data-theme='light']) .management-shell { color: #0f172a; }
+    
+    :host-context([data-theme='light']) .stat-card {
+      background: rgba(226, 232, 240, 0.6) !important;
+      border: 1px solid rgba(255, 255, 255, 0.7);
+      box-shadow: 0 8px 32px rgba(37, 99, 235, 0.08);
+      color: #0f172a;
+    }
+    :host-context([data-theme='light']) .stat-label { color: #475569; font-weight: 700; }
+    
+    /* Soft Arctic Glass for Lists - Broken Whiteness */
+    :host-context([data-theme='light']) .card.unassigned-list,
+    :host-context([data-theme='light']) .card.assigned-list {
+      background: rgba(226, 232, 240, 0.45) !important;
+      backdrop-filter: blur(40px) saturate(160%);
+      -webkit-backdrop-filter: blur(40px) saturate(160%);
+      border: 1px solid rgba(255, 255, 255, 0.6);
+      box-shadow: 0 15px 50px rgba(0, 0, 0, 0.03);
+    }
+    
+    :host-context([data-theme='light']) .card.unassigned-list .card-header h2 { 
+      color: #0f172a !important; 
+      font-weight: 850;
+      text-shadow: none;
+    }
+    :host-context([data-theme='light']) .card.assigned-list .card-header h2 { 
+      color: #0f172a !important; 
+      font-weight: 850;
+      text-shadow: none;
+    }
+    
+    :host-context([data-theme='light']) .device-card {
+      background: rgba(255, 255, 255, 0.65);
+      border: 1px solid rgba(255, 255, 255, 0.9);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.02);
+    }
+    
+    :host-context([data-theme='light']) .device-details h3 { color: #0f172a; font-weight: 800; }
+    :host-context([data-theme='light']) .device-serial { color: #475569; font-weight: 600; }
+    :host-context([data-theme='light']) .device-details strong { color: #1e40af; font-weight: 750; }
+    
+    /* Badge Visibility Boost */
+    :host-context([data-theme='light']) .badge-count.warning { 
+      background: #f59e0b !important; /* Vibrant Amber */
+      color: #ffffff !important; 
+      border: none;
+      box-shadow: 0 4px 12px rgba(245, 158, 11, 0.3);
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    :host-context([data-theme='light']) .badge-count.success { 
+      background: #10b981 !important; /* Vibrant Emerald */
+      color: #ffffff !important; 
+      border: none;
+      box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3);
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    
+    :host-context([data-theme='light']) .room-select {
+      background: #ffffff;
+      border: 1.5px solid #e2e8f0;
+      color: #0f172a;
+      font-weight: 700;
+    }
+    :host-context([data-theme='light']) .room-select:hover { border-color: #2563eb; }
+    
+    :host-context([data-theme='light']) .room-select.highlight {
+      background: #eff6ff;
+      border-color: #3b82f6;
+      color: #1e40af;
+    }
+    
+    :host-context([data-theme='light']) .empty-state h3 { color: #475569; font-weight: 750; }
+    
+    /* Device Visual Contrast */
+    :host-context([data-theme='light']) .device-visual {
+       background: #ffffff !important;
+       border: 1.5px solid #f1f5f9;
+       box-shadow: inset 0 2px 4px rgba(0,0,0,0.02);
+    }
+
+    /* Modal Styling Comfort */
+    :host-context([data-theme='light']) .rename-modal {
+      background: #f8fafc;
+      border: none;
+      box-shadow: 0 30px 100px rgba(0, 0, 0, 0.15);
+      color: #0f172a;
+    }
+    :host-context([data-theme='light']) .modal-hint { color: #475569; font-weight: 600; }
+    :host-context([data-theme='light']) .rename-input {
+      background: #ffffff;
+      border-color: #e2e8f0;
+      color: #0f172a;
+      font-weight: 600;
+    }
+    :host-context([data-theme='light']) .form-group label { color: #334155; font-weight: 750; }
+
+    /* Rename Button */
+    .rename-btn { background: none; border: none; cursor: pointer; opacity: 0.5; transition: opacity .2s; margin-left: 8px; font-size: 0.9rem; }
+    .rename-btn:hover { opacity: 1; }
   `]
 })
 export class DeviceManagementComponent implements OnInit {
@@ -346,29 +559,73 @@ export class DeviceManagementComponent implements OnInit {
     return this.devices.filter(d => d.isActive).length;
   }
 
-  getDeviceEmoji(device: Device): string {
-    if (device.sensorType) {
-      const st = device.sensorType.toLowerCase();
-      if (st.includes('motion')) return '👁️';
-      if (st.includes('heat')) return '🌡️';
-      if (st.includes('temp')) return '🌡️';
-      if (st.includes('humidity')) return '💧';
-      if (st.includes('light')) return '☀️';
-      if (st.includes('smoke') || st.includes('co2')) return '☁️';
-    }
+  getDeviceIconPath(device: Device): string {
+    const name = (device.name || '').toLowerCase();
+    const type = (device.sensorType || '').toLowerCase();
 
-    const name = device.name.toLowerCase();
-    if (name.includes('light')) return '💡';
-    if (name.includes('temp') || name.includes('sensor')) return '🌡️';
-    if (name.includes('door') || name.includes('lock')) return '🚪';
-    if (name.includes('camera') || name.includes('cam')) return '📹';
-    if (name.includes('switch')) return '🔌';
-    if (name.includes('motion')) return '👁️';
-    if (name.includes('smoke') || name.includes('co2')) return '☁️';
-    if (name.includes('curtain')) return '🌗';
-    if (name.includes('window')) return '🪟';
-    if (name.includes('water')) return '💧';
-    return '🔌'; // Default to plug instead of phone
+    // Light / Bulb
+    if (name.includes('light') || type.includes('light'))
+      return 'M12 2a7 7 0 0 1 7 7c0 2.38-1.19 4.47-3 5.74V17a2 2 0 0 1-2 2H10a2 2 0 0 1-2-2v-2.26C6.19 13.47 5 11.38 5 9a7 7 0 0 1 7-7z M9 21h6';
+
+    // Thermometer / Heat / Temp
+    if (name.includes('temp') || type.includes('temp') || type.includes('heat'))
+      return 'M14 14.76V3.5a2.5 2.5 0 0 0-5 0v11.26a4.5 4.5 0 1 0 5 0z';
+
+    // Humidity / Water
+    if (name.includes('humid') || type.includes('humid') || name.includes('water') || type.includes('water'))
+      return 'M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z';
+
+    // Door / Window
+    if (name.includes('door') || type.includes('door'))
+      return 'M18 20V6a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v14 M2 22h20 M14 12v0';
+    if (name.includes('window') || type.includes('window'))
+      return 'M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z M4 12h16 M12 4v16';
+
+    // Camera
+    if (name.includes('cam'))
+      return 'M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z M12 13a4 4 0 1 0 0-8 4 4 0 0 0 0 8z';
+
+    // Plug / Switch
+    if (name.includes('plug') || name.includes('socket'))
+      return 'M9 2v6 M15 2v6 M12 17v5 M5 8h14v9a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V8z';
+
+    // Motion / Sensor
+    if (name.includes('motion') || type.includes('motion'))
+      return 'M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z M12 12a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z';
+
+    // Smoke / CO2
+    if (name.includes('smoke') || type.includes('smoke') || type.includes('co2'))
+      return 'M17.5 19c0-1.7-1.3-3-3-3s-3 1.3-3 3-1.3 3-3 3-3-1.3-3-3c0-1 1-3 5-4V4c0-1.1.9-2 2-2s2 .9 2 2v11c2.7 0 4 2.2 4 5 0 .3-.1.7-.2 1';
+
+    // Default Chip/Sensor
+    return 'M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z M9 9h6v6H9z';
+  }
+
+  getDeviceColor(device: Device): string {
+    const p = this.getDeviceIconPath(device);
+    // Simple color mapping based on path "signature" or name
+    const n = (device.name + device.sensorType).toLowerCase();
+    if (n.includes('temp') || n.includes('heat')) return '#f87171'; // Red
+    if (n.includes('water') || n.includes('humid')) return '#38bdf8'; // Blue
+    if (n.includes('light')) return '#facc15'; // Yellow
+    if (n.includes('door') || n.includes('security')) return '#a78bfa'; // Purple
+    if (n.includes('motion')) return '#4ade80'; // Green
+    return '#94a3b8'; // Default Slate
+  }
+
+  getDeviceBgColor(device: Device): string {
+    const c = this.getDeviceColor(device);
+    // Return CSS var or rgba
+    return `rgba(${this.hexToRgb(c)}, 0.1)`;
+  }
+
+  // Helper
+  private hexToRgb(hex: string): string {
+    // Expand shorthand form (e.g. "03F") to full form (e.g. "0033FF")
+    const shorthandRegex = /^#?([a-f\d])([a-f\d])([a-f\d])$/i;
+    hex = hex.replace(shorthandRegex, (m, r, g, b) => r + r + g + g + b + b);
+    const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
+    return result ? `${parseInt(result[1], 16)}, ${parseInt(result[2], 16)}, ${parseInt(result[3], 16)}` : '148, 163, 184';
   }
 
   getDeviceTypeLabel(device: Device): string {

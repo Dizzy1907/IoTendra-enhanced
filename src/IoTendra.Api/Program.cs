@@ -273,6 +273,12 @@ using (var scope = app.Services.CreateScope())
             var sensorRepo = services.GetRequiredService<ISensorReadingRepository>();
             await DatabaseSeeder.SeedReadingsAsync(context, sensorRepo);
         } catch { }
+
+        try {
+            await DatabaseSeeder.SeedSmartScenesAsync(context);
+        } catch (Exception ex) { 
+            Console.WriteLine("Error seeding scenes: " + ex.Message);
+        }
     }
     catch (Exception ex)
     {
@@ -290,7 +296,7 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI();
 }
 
-app.UseHttpsRedirection();
+// app.UseHttpsRedirection(); // HTTPS redirection disabled for dev
 app.UseCors("AllowAngularApp"); // CORS politikası ekle
 app.UseStaticFiles();
 
