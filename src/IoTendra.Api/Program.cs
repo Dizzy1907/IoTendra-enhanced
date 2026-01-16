@@ -257,12 +257,15 @@ using (var scope = app.Services.CreateScope())
         // Seed Permissions (Critical for Role Editing)
 
         // Seed system roles if none exist
-        try { 
+        try {
             var roleService = services.GetRequiredService<IRoleService>();
             await roleService.InitializeSystemRolesAsync();
         } catch { }
-        
+
         // Seed system tenant and admin user
+        try {
+            await DatabaseSeeder.SeedAdminUserAsync(context);
+        } catch { }
 
         // Seed role permissions based on hardcoded rules
 

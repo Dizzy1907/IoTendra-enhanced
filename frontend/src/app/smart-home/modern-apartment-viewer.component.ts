@@ -207,6 +207,7 @@ export class ModernApartmentViewerComponent implements AfterViewInit, OnDestroy,
     private mouse = new THREE.Vector2();
     public meshes: THREE.Mesh[] = [];
     private openStates = new Map<string, boolean>();
+    private meshToDeviceId = new Map<THREE.Mesh, string>(); // Track which mesh controls which device
 
     // Config
     private initialRotations = new Map<string, THREE.Euler>();
@@ -267,22 +268,32 @@ export class ModernApartmentViewerComponent implements AfterViewInit, OnDestroy,
     private syncWithDevices() {
         if (!this.devices || this.devices.length === 0 || this.meshes.length === 0) return;
 
+        // Track which devices have been assigned to avoid duplicates
+        const assignedDeviceIds = new Set<string>();
+
         this.meshes.forEach(mesh => {
             const displayName = this.getObjectDisplayName(mesh.name).toLowerCase();
             const meshName = mesh.name.toLowerCase();
 
-            // Find matching device
+            // Find matching device that hasn't been assigned yet
             const device = this.devices.find(d => {
+                if (assignedDeviceIds.has(d.id)) return false; // Skip already assigned devices
+
                 const dName = d.name.toLowerCase();
                 const dSerial = d.serialNumber.toLowerCase();
-                // Match by exact name, or if name is part of display label, or serial matches
+                const dNameWithoutRoom = dName.replace(/^(kitchen|parent bedroom|kids room|garage|corridor|bathroom|living room)\s+/i, '');
+
+                // Match by exact name, serial, or name without room prefix
                 return dName === displayName ||
-                    displayName.includes(dName) ||
-                    dName.includes(displayName) ||
+                    dNameWithoutRoom === displayName ||
                     meshName.includes(dSerial);
             });
 
             if (device) {
+                // Store the mapping from mesh to device ID
+                this.meshToDeviceId.set(mesh, device.id);
+                assignedDeviceIds.add(device.id);
+
                 const isOpen = this.openStates.get(mesh.name) || false;
                 if (device.isActive !== isOpen) {
                     console.log(`Syncing mesh ${mesh.name} state to ${device.isActive} (matched with ${device.name})`);
@@ -306,7 +317,7 @@ export class ModernApartmentViewerComponent implements AfterViewInit, OnDestroy,
         this.scene.background = new THREE.Color(0x1a1a1a);
 
         this.camera = new THREE.PerspectiveCamera(75, width / height, 0.1, 1000);
-        this.camera.position.set(0, 1.6, 0); // Eye level at origin
+        this.camera.position.set(0, 2, -8); // Position camera back and slightly up
 
         this.renderer = new THREE.WebGLRenderer({ antialias: true });
         this.renderer.setSize(width, height);
@@ -315,7 +326,7 @@ export class ModernApartmentViewerComponent implements AfterViewInit, OnDestroy,
 
         this.controls = new OrbitControls(this.camera, this.renderer.domElement);
         this.controls.enableDamping = true;
-        this.controls.target.set(0, 1.6, 5); // Look forward
+        this.controls.target.set(0, 1.6, 0); // Look at center
         this.controls.update();
 
         // Lights
@@ -700,15 +711,8 @@ export class ModernApartmentViewerComponent implements AfterViewInit, OnDestroy,
                 // Close the opposite panel
                 this.setMeshState(oppositePanel, false);
 
-                // Find device ID for partner
-                let partnerDeviceId = '';
-                const partnerDisplayName = this.getObjectDisplayName(oppositePanelName).toLowerCase();
-                const partnerMatchedDevice = this.devices.find(d => {
-                    const dName = d.name.toLowerCase();
-                    const dSerial = d.serialNumber.toLowerCase();
-                    return dName === partnerDisplayName || partnerDisplayName.includes(dName) || dName.includes(partnerDisplayName) || oppositePanelName.toLowerCase().includes(dSerial);
-                });
-                if (partnerMatchedDevice) partnerDeviceId = partnerMatchedDevice.id;
+                // Use pre-mapped device ID for partner
+                const partnerDeviceId = this.meshToDeviceId.get(oppositePanel) || '';
 
                 this.deviceToggled.emit({ deviceId: partnerDeviceId, name: oppositePanelName, state: false });
             }
@@ -718,19 +722,8 @@ export class ModernApartmentViewerComponent implements AfterViewInit, OnDestroy,
         this.setMeshState(mesh, newState);
         this.meshSelected.emit(mesh.name);
 
-        // Find device ID for real-world control
-        let deviceId = '';
-        const displayName = this.getObjectDisplayName(mesh.name).toLowerCase();
-        const meshName = mesh.name.toLowerCase();
-        const matchedDevice = this.devices.find(d => {
-            const dName = d.name.toLowerCase();
-            const dSerial = d.serialNumber.toLowerCase();
-            return dName === displayName || displayName.includes(dName) || dName.includes(displayName) || meshName.includes(dSerial);
-        });
-
-        if (matchedDevice) {
-            deviceId = matchedDevice.id;
-        }
+        // Use pre-mapped device ID from syncWithDevices
+        const deviceId = this.meshToDeviceId.get(mesh) || '';
 
         // Emit event for Parent to call API
         this.deviceToggled.emit({ deviceId, name: mesh.name, state: newState });
