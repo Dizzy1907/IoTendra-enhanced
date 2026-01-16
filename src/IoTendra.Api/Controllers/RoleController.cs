@@ -45,10 +45,62 @@ namespace IoTendra.Api.Controllers
         }
 
         /// <summary>
+        /// Gets all rooms for role assignment.
+        /// </summary>
+        [HttpGet("rooms")]
+        public async Task<ActionResult<IEnumerable<RoomDto>>> GetRooms()
+        {
+            var rooms = await _roleService.GetAllRoomsAsync();
+            var result = rooms.Select(roomName => new RoomDto
+            {
+                Id = roomName,
+                Name = roomName
+            }).ToList();
+            
+            return Ok(result);
+        }
+
+        /// <summary>
+        /// Gets all devices for role assignment.
+        /// </summary>
+        [HttpGet("devices")]
+        public async Task<ActionResult<IEnumerable<DeviceDto>>> GetDevices()
+        {
+            var devices = await _roleService.GetAllDevicesAsync();
+            var result = devices.Select(d => new DeviceDto
+            {
+                Id = d.Id.ToString(),
+                Name = d.Name,
+                Room = d.Room
+            }).ToList();
+            
+            return Ok(result);
+        }
+
+        /// <summary>
+        /// Deletes a role. Only non-system roles can be deleted.
+        /// </summary>
+        [HttpDelete("{id:guid}")]
+        public async Task<ActionResult> Delete(Guid id)
+        {
+            var role = await _roleService.GetRoleByIdAsync(id);
+            if (role == null)
+                return NotFound(new { message = $"Role with ID {id} not found" });
+
+            if (role.IsSystemRole)
+                return BadRequest(new { message = "System roles cannot be deleted" });
+
+            await _roleService.DeleteRoleAsync(id);
+            return Ok(new { message = "Role deleted successfully" });
+        }
+
+        /// <summary>
         /// Maps a Role entity to RoleDto.
         /// </summary>
         private static RoleDto MapToDto(Role role)
         {
+            var permissions = role.GetHardcodedPermissions();
+            
             return new RoleDto
             {
                 Id = role.Id.ToString(),
@@ -57,7 +109,18 @@ namespace IoTendra.Api.Controllers
                 IsActive = true,
                 IsSystemRole = role.IsSystemRole,
                 Icon = GetRoleIcon(role.Type),
-                Category = role.Type.ToString()
+                Category = role.Type.ToString(),
+                Permissions = new PermissionsDto
+                {
+                    CanManageUsers = permissions.Contains("User.Manage"),
+                    CanManageRoles = permissions.Contains("Role.Manage"),
+                    CanManageDevices = permissions.Contains("Device.Manage"),
+                    CanManageRules = permissions.Contains("Device.Manage"), // Rules access same as devices
+                    CanManageScenes = permissions.Contains("Device.Manage"), // Scenes access same as devices
+                    CanManageSystem = permissions.Contains("System.Manage")
+                },
+                AllowedRooms = role.GetAllowedRoomIds().ToList(),
+                AllowedDevices = role.GetAllowedDeviceIds().ToList()
             };
         }
 
@@ -89,5 +152,37 @@ namespace IoTendra.Api.Controllers
         public bool IsSystemRole { get; init; }
         public string Icon { get; init; } = string.Empty;
         public string Category { get; init; } = string.Empty;
+        public PermissionsDto Permissions { get; init; } = new();
+        public List<string> AllowedRooms { get; init; } = new();
+        public List<string> AllowedDevices { get; init; } = new();
+    }
+
+    public record PermissionsDto
+    {
+        public bool CanManageUsers { get; init; }
+        public bool CanManageRoles { get; init; }
+        public bool CanManageDevices { get; init; }
+        public bool CanManageRules { get; init; }
+        public bool CanManageScenes { get; init; }
+        public bool CanManageSystem { get; init; }
+    }
+
+    /// <summary>
+    /// Data Transfer Object for Room.
+    /// </summary>
+    public record RoomDto
+    {
+        public string Id { get; init; } = string.Empty;
+        public string Name { get; init; } = string.Empty;
+    }
+
+    /// <summary>
+    /// Data Transfer Object for Device.
+    /// </summary>
+    public record DeviceDto
+    {
+        public string Id { get; init; } = string.Empty;
+        public string Name { get; init; } = string.Empty;
+        public string Room { get; init; } = string.Empty;
     }
 }

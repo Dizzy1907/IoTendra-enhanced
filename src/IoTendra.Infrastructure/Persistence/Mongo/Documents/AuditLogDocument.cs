@@ -48,7 +48,10 @@ namespace IoTendra.Infrastructure.Persistence.Mongo.Documents
         /// </summary>
         public IoTendra.Domain.Entities.AuditLog ToEntity()
         {
-            return new IoTendra.Domain.Entities.AuditLog(Username, EventType, ActorUsername, Details);
+            return new IoTendra.Domain.Entities.AuditLog(Username, EventType, ActorUsername, Details)
+            {
+                Timestamp = this.Timestamp // Preserve the actual timestamp from database
+            };
         }
     }
 }

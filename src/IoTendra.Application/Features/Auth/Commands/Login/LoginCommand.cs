@@ -28,5 +28,8 @@ namespace IoTendra.Application.Features.Auth.Commands.Login
         public string Email { get; init; } = string.Empty;
         public string Role { get; init; } = string.Empty;
         public Guid TenantId { get; init; }
+        public string? ProfilePictureUrl { get; init; }
+        public string? PhoneNumber { get; init; }
+        public string? Preferences { get; init; }
     }
 }

@@ -28,70 +28,19 @@ import { AuditLogService } from '../services/audit-log.service';
               <svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
             </div>
             <div>
-              <h1>Security Operations</h1>
-              <span class="subtitle">System Monitor & Access Control</span>
+              <h1>User Management</h1>
+              <span class="subtitle">Users & Access Control</span>
             </div>
           </div>
           
-          <div class="header-controls">
-            <div class="tab-pill">
-              <button [class.active]="activeTab === 'logs'" (click)="activeTab = 'logs'">
-                <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
-                logs
-              </button>
-              <button [class.active]="activeTab === 'users'" (click)="activeTab = 'users'">
-                <svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-                users
-              </button>
-            </div>
-          </div>
+
         </header>
 
         <!-- CONTENT AREA -->
         <div class="content-body">
           
-          <!-- === ACTIVITY LOGS === -->
-          <div *ngIf="activeTab === 'logs'" class="glass-card full-height fade-in">
-             <div class="card-header">
-               <h2>Activity Stream</h2>
-               <button class="action-btn-neon" (click)="loadLogs()">
-                 <svg [class.spinning]="isLoadingLogs" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
-                 Refresh Data
-               </button>
-             </div>
-
-             <div class="table-container">
-               <table class="modern-table">
-                 <thead>
-                   <tr>
-                     <th>Time</th>
-                     <th>User</th>
-                     <th>Event Type</th>
-                     <th>Actor</th>
-                     <th>Details</th>
-                   </tr>
-                 </thead>
-                 <tbody>
-                   <tr *ngFor="let log of logs">
-                     <td class="time-col">{{ log.timestamp | date:'MMM d, HH:mm:ss' }}</td>
-                     <td class="user-col">{{ log.username }}</td>
-                     <td>
-                       <span class="status-pill" 
-                             [class.success]="log.eventType?.includes('SUCCESS') || log.eventType === 'LOGIN'" 
-                             [class.fail]="log.eventType?.includes('FAIL')">
-                         {{ log.eventType || 'Unknown' }}
-                       </span>
-                     </td>
-                     <td class="dim-col">{{ log.actorUsername || '-' }}</td>
-                     <td class="desc-col">{{ log.details || '-' }}</td>
-                   </tr>
-                 </tbody>
-               </table>
-             </div>
-          </div>
-
           <!-- === USER MANAGEMENT === -->
-          <div *ngIf="activeTab === 'users'" class="users-layout fade-in">
+          <div class="users-layout fade-in">
              
              <!-- 1. Authorized Users -->
              <div class="glass-card user-list-card">
@@ -103,7 +52,7 @@ import { AuditLogService } from '../services/audit-log.service';
                 </div>
                 
                 <div class="user-grid-list">
-                  <div class="user-card-item" *ngFor="let u of users">
+                  <div class="user-row-item" *ngFor="let u of users">
                      <div class="u-avatar" [ngClass]="u.role.toLowerCase()">
                         {{u.userName.charAt(0).toUpperCase()}}
                      </div>
@@ -143,27 +92,15 @@ import { AuditLogService } from '../services/audit-log.service';
                    
                    <div class="input-group">
                       <label>Role Assignment</label>
-                      <select [(ngModel)]="newRole" (change)="onNewRoleChange()">
+                      <select [(ngModel)]="newRole">
                           <option value="" disabled>Select Role</option>
                           <option *ngFor="let r of availableRoles" [value]="r.id">{{ r.name }}</option>
                       </select>
                    </div>
 
-                   <!-- Room Permission (Child) -->
-                   <div class="room-selector" *ngIf="isChildRole">
-                      <label>Room Access Permissions</label>
-                      <div class="room-chips">
-                         <div class="room-chip" *ngFor="let room of rooms"
-                              [class.selected]="newAllowedRooms.includes(room.id)"
-                              (click)="toggleRoomAccess(room.id)">
-                            {{room.name}}
-                         </div>
-                      </div>
-                   </div>
-
                    <button class="create-submit-btn" (click)="createUser()">
                       <svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-                      Provision User
+                      Create User
                    </button>
                 </div>
              </div>
@@ -248,7 +185,7 @@ import { AuditLogService } from '../services/audit-log.service';
                    
                    <div class="modal-footer">
                        <button class="btn-ghost" (click)="closeEditUser()">Cancel</button>
-                       <button class="btn-primary" (click)="saveEditUser()">Save Changes</button>
+                       <button class="btn-primary-modal" (click)="saveEditUser()">Save Changes</button>
                    </div>
               </div>
           </div>
@@ -543,50 +480,74 @@ import { AuditLogService } from '../services/audit-log.service';
     .form-grid { overflow-y: auto; padding-right: 5px; }
 
     .user-grid-list {
-      display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 20px;
-      overflow-y: auto; padding-right: 4px; flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      overflow-y: auto;
+      padding-right: 4px;
+      flex: 1;
     }
     
     .create-access-card { flex-shrink: 0; }
     
-    /* USER CARDS ITEM */
-    .user-card-item {
+    /* USER ROW ITEM */
+    .user-row-item {
       background: rgba(255, 255, 255, 0.05);
       border: 1px solid rgba(255, 255, 255, 0.1);
-      border-radius: 16px;
-      padding: 20px;
-      display: flex; flex-direction: column; align-items: center; text-align: center;
+      border-radius: 12px;
+      padding: 16px 20px;
+      display: flex;
+      align-items: center;
+      gap: 20px;
       transition: .3s;
-      position: relative;
     }
-    .user-card-item:hover {
+    .user-row-item:hover {
       background: rgba(255, 255, 255, 0.08);
-      transform: translateY(-4px);
+      transform: translateX(4px);
       border-color: rgba(255, 255, 255, 0.2);
-      box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+      box-shadow: 0 4px 12px rgba(0,0,0,0.2);
     }
     
     .u-avatar {
-      width: 56px; height: 56px; border-radius: 50%;
-      background: #334155; color: #fff;
-      display: grid; place-items: center; font-weight: 700; font-size: 1.4rem;
-      margin-bottom: 16px;
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      background: #334155;
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-weight: 700;
+      font-size: 1.2rem;
+      flex-shrink: 0;
       box-shadow: 0 4px 12px rgba(0,0,0,0.3);
     }
     .u-avatar.admin { background: linear-gradient(135deg, #6366f1, #4f46e5); box-shadow: 0 4px 15px rgba(99, 102, 241, 0.4); }
     .u-avatar.child { background: linear-gradient(135deg, #f59e0b, #d97706); box-shadow: 0 4px 15px rgba(245, 158, 11, 0.4); }
     
-    .u-name { font-weight: 700; font-size: 1.1rem; color: #fff; margin-bottom: 4px; }
-    .u-role { font-size: 0.8rem; color: rgba(255,255,255,0.6); margin-bottom: 16px; text-transform: uppercase; letter-spacing: 1px; font-weight: 600; }
+    .u-info {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .u-name { font-weight: 700; font-size: 1rem; color: #fff; }
+    .u-role { font-size: 0.75rem; color: rgba(255,255,255,0.6); text-transform: uppercase; letter-spacing: 1px; font-weight: 600; }
     
     .u-status { 
-      font-size: 0.85rem; color: rgba(255,255,255,0.8); display: flex; align-items: center; gap: 8px; 
-      margin-bottom: 16px; background: rgba(0,0,0,0.2); padding: 4px 10px; border-radius: 20px;
+      font-size: 0.85rem;
+      color: rgba(255,255,255,0.8);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(0,0,0,0.2);
+      padding: 6px 12px;
+      border-radius: 20px;
+      flex-shrink: 0;
     }
     .dot { width: 8px; height: 8px; border-radius: 50%; background: #ef4444; }
     .dot.active { background: #10b981; box-shadow: 0 0 8px #10b981; }
     
-    .u-actions { display: flex; gap: 10px; justify-content: center; width: 100%; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 16px; }
+    .u-actions { display: flex; gap: 8px; flex-shrink: 0; }
     .icon-btn {
       width: 32px; height: 32px; border-radius: 8px;
       border: none; background: rgba(255,255,255,0.05);
@@ -669,6 +630,73 @@ import { AuditLogService } from '../services/audit-log.service';
     .action-check { background: #10b981; color: #fff; border: none; border-radius: 4px; padding: 4px 8px; margin-right: 4px; cursor: pointer; }
     .action-x { background: #ef4444; color: #fff; border: none; border-radius: 4px; padding: 4px 8px; cursor: pointer; }
     
+    /* Modal Footer Buttons */
+    .modal-footer { display: flex; gap: 12px; justify-content: flex-end; margin-top: 24px; padding-top: 20px; border-top: 1px solid rgba(255,255,255,0.05); }
+    
+    .btn-ghost {
+      padding: 14px 32px;
+      border-radius: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all .3s cubic-bezier(0.4, 0, 0.2, 1);
+      font-size: 1rem;
+      letter-spacing: 0.3px;
+      text-transform: uppercase;
+      background: rgba(255, 255, 255, 0.08);
+      color: #cbd5e1;
+      border: 2px solid rgba(255, 255, 255, 0.2);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+    }
+    
+    .btn-ghost:hover {
+      background: rgba(255, 255, 255, 0.15);
+      color: #fff;
+      border-color: rgba(255, 255, 255, 0.4);
+      transform: translateY(-2px);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+    }
+    
+    .btn-primary-modal {
+      padding: 14px 32px;
+      border-radius: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all .3s cubic-bezier(0.4, 0, 0.2, 1);
+      border: none;
+      font-size: 1rem;
+      letter-spacing: 0.3px;
+      text-transform: uppercase;
+      background: linear-gradient(135deg, #22d3ee 0%, #0891b2 100%);
+      color: #fff;
+      box-shadow: 0 4px 15px rgba(34, 211, 238, 0.4), 0 0 0 0 rgba(34, 211, 238, 0);
+      position: relative;
+      overflow: hidden;
+    }
+    
+    .btn-primary-modal::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: -100%;
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.3), transparent);
+      transition: left 0.5s;
+    }
+    
+    .btn-primary-modal:hover::before {
+      left: 100%;
+    }
+    
+    .btn-primary-modal:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 8px 25px rgba(34, 211, 238, 0.5), 0 0 20px rgba(34, 211, 238, 0.3);
+    }
+    
+    .btn-primary-modal:active {
+      transform: translateY(-1px);
+    }
+    
     /* ================== LIGHT MODE ARTISTIC OVERHAUL - EYE COMFORT REFINEMENT ==================  */
     :host-context([data-theme="light"]) h1 {
       color: #0f172a !important;
@@ -737,7 +765,7 @@ import { AuditLogService } from '../services/audit-log.service';
     :host-context([data-theme="light"]) .dim-col { color: #94a3b8 !important; }
 
     /* Light Mode Users List Comfort */
-    :host-context([data-theme="light"]) .user-card-item {
+    :host-context([data-theme="light"]) .user-row-item {
       background: rgba(255, 255, 255, 0.5) !important;
       border: 1px solid rgba(255, 255, 255, 0.8);
     }
@@ -772,7 +800,7 @@ import { AuditLogService } from '../services/audit-log.service';
 
 
 export class SecurityComponent implements OnInit {
-  activeTab: 'logs' | 'users' = 'logs';
+  activeTab: 'logs' | 'users' = 'users';
   isLoadingLogs = false; // Added property
   logs: any[] = [];
   users: any[] = [];
@@ -847,9 +875,8 @@ export class SecurityComponent implements OnInit {
   loadRoles() {
     this.http.get<any[]>('http://localhost:5083/api/Role?assignableOnly=true').subscribe({
       next: (data) => {
-        this.availableRoles = data;
+        this.availableRoles = data.filter(r => r.name !== 'Admin');
         console.log('Loaded assignable roles (excluding Admin):', this.availableRoles);
-        // Set default role if none selected
         if (this.availableRoles.length > 0 && !this.newRole) {
           this.newRole = this.availableRoles[0].id;
         }
@@ -951,14 +978,6 @@ export class SecurityComponent implements OnInit {
       roleId: this.newRole
     };
 
-    if (this.isChildRole) {
-      const prefs = {
-        allowedRoomIds: this.newAllowedRooms,
-        theme: 'child'
-      };
-      payload.preferences = JSON.stringify(prefs);
-    }
-
     this.http.post(`${this.apiUrl}/user`, payload).subscribe({
       next: () => {
         // Reset form
@@ -968,7 +987,10 @@ export class SecurityComponent implements OnInit {
         this.newAllowedRooms = [];
         this.loadUsers();
       },
-      error: (err) => console.error('Failed to create user', err)
+      error: (err) => {
+        console.error('Failed to create user', err);
+        alert(`Failed to create user: ${err.error?.message || JSON.stringify(err.error) || 'Unknown error'}`);
+      }
     });
   }
 

@@ -82,7 +82,8 @@ var connectionString = builder.Configuration.GetConnectionString("DefaultConnect
                       ?? "Data Source=IoTendra_Local.db";
 
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
-    options.UseSqlite(connectionString));
+    options.UseSqlite(connectionString,
+        b => b.MigrationsAssembly("IoTendra.Infrastructure")));
 
 // --- MongoDB Configuration (High-Frequency Data: SensorReading, AuditLog) ---
 builder.Services.Configure<MongoDbSettings>(
@@ -247,8 +248,9 @@ using (var scope = app.Services.CreateScope())
     try 
     {
         var context = services.GetRequiredService<ApplicationDbContext>();
-        
-        // Use migrations instead of EnsureCreated to preserve data
+
+        // Create database schema (EnsureCreated for fresh setup)
+        context.Database.EnsureCreated();
 
         // 0. Cleanup Legacy Rooms
         

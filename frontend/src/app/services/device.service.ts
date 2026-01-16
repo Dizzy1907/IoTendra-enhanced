@@ -81,12 +81,33 @@ export class DeviceService {
 
     controlDevice(deviceId: string, command: string, value?: any): Observable<any> {
         const payload: DeviceControlRequest = { command, value };
+
+        // Optimistic update: immediately update local state before backend responds
+        if (command === 'toggle') {
+            this.updateDeviceStateOptimistically(deviceId);
+        }
+
         return this.http.post(`${this.apiUrl}/${deviceId}/control`, payload).pipe(
             tap(() => {
                 // Delay reload to allow backend to process the change
                 setTimeout(() => this.loadDevices(), 300);
             })
         );
+    }
+
+    /**
+     * Immediately update device state in the local BehaviorSubject for instant UI sync
+     * This provides real-time synchronization between 3D model and room cards
+     */
+    private updateDeviceStateOptimistically(deviceId: string): void {
+        const currentDevices = this.devicesSubject.value;
+        const updatedDevices = currentDevices.map(device => {
+            if (device.id === deviceId) {
+                return { ...device, isActive: !device.isActive };
+            }
+            return device;
+        });
+        this.devicesSubject.next(updatedDevices);
     }
 
     renameDevice(deviceId: string, newName: string): Observable<any> {

@@ -17,8 +17,8 @@ export interface Role {
         canManageUsers: boolean;
         canManageRoles: boolean;
         canManageDevices: boolean;
-        canManageRooms: boolean;
-        canViewReports: boolean;
+        canManageRules: boolean;
+        canManageScenes: boolean;
         canManageSystem: boolean;
     };
     allowedRooms?: string[];
@@ -46,8 +46,8 @@ export interface UpdateRoleRequest {
         canManageUsers: boolean;
         canManageRoles: boolean;
         canManageDevices: boolean;
-        canManageRooms: boolean;
-        canViewReports: boolean;
+        canManageRules: boolean;
+        canManageScenes: boolean;
         canManageSystem: boolean;
     };
     allowedRooms: string[];

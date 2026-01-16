@@ -44,15 +44,29 @@ namespace IoTendra.Api.Controllers
         [HttpPost("user")]
         public async Task<IActionResult> CreateUser([FromBody] CreateUserRequest request)
         {
-            // TODO: Create CreateUserCommand
-            return Ok(new { message = "User created" });
+            var command = new IoTendra.Application.Features.Users.Commands.CreateUser.CreateUserCommand(
+                request.UserName,
+                request.Email,
+                request.RoleId,
+                request.Preferences
+            );
+            
+            var result = await _mediator.Send(command);
+            
+            if (!result.Success)
+            {
+                return BadRequest(new { message = result.Message });
+            }
+            
+            return Ok(new { message = result.Message, userId = result.UserId });
         }
 
         [HttpGet("users")]
         public async Task<IActionResult> GetUsers()
         {
-            // TODO: Create GetUsersQuery
-            return Ok(new List<object>());
+            var query = new IoTendra.Application.Features.Users.Queries.GetUsers.GetUsersQuery();
+            var result = await _mediator.Send(query);
+            return Ok(result);
         }
 
         [HttpGet("roles")]
@@ -79,22 +93,52 @@ namespace IoTendra.Api.Controllers
         [HttpPut("user/{id}/preferences")]
         public async Task<IActionResult> UpdateUserPreferences(Guid id, [FromBody] UpdateUserPreferencesRequest request)
         {
-            // TODO: Create UpdateUserPreferencesCommand
-            return Ok(new { message = "Preferences updated" });
+            var command = new IoTendra.Application.Features.Users.Commands.UpdateUserPreferences.UpdateUserPreferencesCommand(
+                id,
+                request.Preferences
+            );
+            
+            var result = await _mediator.Send(command);
+            
+            if (!result.Success)
+            {
+                return BadRequest(new { message = result.Message });
+            }
+            
+            return Ok(new { message = result.Message });
         }
 
         [HttpPut("user/{id}")]
         public async Task<IActionResult> UpdateUser(Guid id, [FromBody] UpdateUserRequest request)
         {
-            // TODO: Create UpdateUserCommand
-            return Ok(new { message = "User updated" });
+            var command = new IoTendra.Application.Features.Users.Commands.UpdateUser.UpdateUserCommand(
+                id,
+                request.RoleId,
+                request.AllowedRoomIds
+            );
+            
+            var result = await _mediator.Send(command);
+            
+            if (!result.Success)
+            {
+                return BadRequest(new { message = result.Message });
+            }
+            
+            return Ok(new { message = result.Message });
         }
 
         [HttpGet("user/{id}")]
         public async Task<IActionResult> GetUser(Guid id)
         {
-            // TODO: Create GetUserByIdQuery
-            return Ok(new { id, message = "User details" });
+            var query = new IoTendra.Application.Features.Users.Queries.GetUserById.GetUserByIdQuery(id);
+            var result = await _mediator.Send(query);
+            
+            if (result == null)
+            {
+                return NotFound(new { message = "User not found" });
+            }
+            
+            return Ok(result);
         }
     }
 }

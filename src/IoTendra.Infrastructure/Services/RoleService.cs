@@ -122,5 +122,22 @@ namespace IoTendra.Infrastructure.Services
 
             await _context.SaveChangesAsync(CancellationToken.None);
         }
+
+        public async Task<List<string>> GetAllRoomsAsync()
+        {
+            return await _context.Devices
+                .Where(d => !string.IsNullOrEmpty(d.Room))
+                .Select(d => d.Room!)
+                .Distinct()
+                .OrderBy(r => r)
+                .ToListAsync();
+        }
+
+        public async Task<List<Device>> GetAllDevicesAsync()
+        {
+            return await _context.Devices
+                .OrderBy(d => d.Name)
+                .ToListAsync();
+        }
     }
 }

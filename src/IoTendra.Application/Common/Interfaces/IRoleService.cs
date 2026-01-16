@@ -1,4 +1,7 @@
 using IoTendra.Domain.Entities;
+using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
 
 namespace IoTendra.Application.Common.Interfaces
 {
@@ -24,6 +27,8 @@ namespace IoTendra.Application.Common.Interfaces
         Task<List<Permission>> GetRolePermissionsAsync(Guid roleId);
         Task<bool> DeleteRoleAsync(Guid roleId);
         Task InitializeSystemRolesAsync();
+        Task<List<string>> GetAllRoomsAsync();
+        Task<List<Device>> GetAllDevicesAsync();
     }
 
     public interface IPermissionService

@@ -24,8 +24,8 @@ export class RoleManagementComponent implements OnInit {
     canManageUsers: false,
     canManageRoles: false,
     canManageDevices: false,
-    canManageRooms: false,
-    canViewReports: false,
+    canManageRules: false,
+    canManageScenes: false,
     canManageSystem: false
   };
 
@@ -36,8 +36,8 @@ export class RoleManagementComponent implements OnInit {
       canManageUsers: false,
       canManageRoles: false,
       canManageDevices: false,
-      canManageRooms: false,
-      canViewReports: false,
+      canManageRules: false,
+      canManageScenes: false,
       canManageSystem: false
     },
     allowedRooms: [],
@@ -52,8 +52,8 @@ export class RoleManagementComponent implements OnInit {
       canManageUsers: false,
       canManageRoles: false,
       canManageDevices: false,
-      canManageRooms: false,
-      canViewReports: false,
+      canManageRules: false,
+      canManageScenes: false,
       canManageSystem: false
     },
     allowedRooms: [],
@@ -98,13 +98,15 @@ export class RoleManagementComponent implements OnInit {
     this.selectRole(role);
   }
 
-  selectRole(role: Role) {
-    // Prevent editing system roles (Admin, HomeOwner, Adult, Child)
-    if (role.isSystemRole) {
-      alert(`The ${role.name} role has hardcoded permissions that cannot be modified.`);
-      return;
-    }
+  get editingRole(): Role {
+    return this.selectedRole!;
+  }
 
+  get isSystemRole(): boolean {
+    return this.selectedRole?.isSystemRole === true && this.selectedRole?.name === 'Admin';
+  }
+
+  selectRole(role: Role) {
     this.selectedRole = role;
     this.roleService.getRoleById(role.id).subscribe({
       next: (roleDetails) => {
@@ -116,8 +118,8 @@ export class RoleManagementComponent implements OnInit {
             canManageUsers: false,
             canManageRoles: false,
             canManageDevices: false,
-            canManageRooms: false,
-            canViewReports: false,
+            canManageRules: false,
+            canManageScenes: false,
             canManageSystem: false
           },
           allowedRooms: roleDetails.allowedRooms || [],
@@ -126,7 +128,6 @@ export class RoleManagementComponent implements OnInit {
       },
       error: (err) => {
         console.error('Failed to load role details', err);
-        // Still show editor with basic info
         this.editForm = {
           name: role.name,
           description: role.description,
@@ -135,8 +136,8 @@ export class RoleManagementComponent implements OnInit {
             canManageUsers: false,
             canManageRoles: false,
             canManageDevices: false,
-            canManageRooms: false,
-            canViewReports: false,
+            canManageRules: false,
+            canManageScenes: false,
             canManageSystem: false
           },
           allowedRooms: [],
@@ -176,9 +177,9 @@ export class RoleManagementComponent implements OnInit {
   saveRole() {
     if (!this.selectedRole) return;
 
-    // Prevent saving system roles
-    if (this.selectedRole.isSystemRole) {
-      alert('System roles cannot be modified.');
+    // Only Admin role cannot be modified
+    if (this.selectedRole.isSystemRole && this.selectedRole.name === 'Admin') {
+      alert('Admin role cannot be modified.');
       return;
     }
 
@@ -192,7 +193,7 @@ export class RoleManagementComponent implements OnInit {
   }
 
   deleteRole(role: Role) {
-    // Prevent deletion of system roles (Admin, HomeOwner, Adult, Child)
+    // System roles cannot be deleted
     if (role.isSystemRole) {
       alert(`The ${role.name} role is a system role and cannot be deleted.`);
       return;
@@ -231,8 +232,8 @@ export class RoleManagementComponent implements OnInit {
         canManageUsers: false,
         canManageRoles: false,
         canManageDevices: false,
-        canManageRooms: false,
-        canViewReports: false,
+        canManageRules: false,
+        canManageScenes: false,
         canManageSystem: false
       },
       allowedRooms: [],

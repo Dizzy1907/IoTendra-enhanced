@@ -124,7 +124,10 @@ namespace IoTendra.Application.Features.Auth.Commands.Login
                     UserName = user.UserName,
                     Email = user.Email,
                     Role = user.UserRole.Name,
-                    TenantId = user.TenantId
+                    TenantId = user.TenantId,
+                    ProfilePictureUrl = user.ProfilePictureUrl,
+                    PhoneNumber = user.PhoneNumber,
+                    Preferences = user.Preferences
                 },
                 RequiresMfa = false // TODO: Implement MFA in future
             };

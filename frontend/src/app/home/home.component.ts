@@ -127,7 +127,7 @@ export interface RoomVM {
                           <div class="current-main compact-main">
                               <span class="main-icon">{{currentWeather()?.icon || '☀️'}}</span>
                               <div class="main-temp">
-                                 <span class="val">{{currentWeather()?.temp || 0}}°</span>
+                                 <span class="val">{{formatTemp(currentWeather()?.temp || 0)}}</span>
                               </div>
                           </div>
                       </div>
@@ -137,7 +137,7 @@ export interface RoomVM {
                           <div class="day-card compact-day" *ngFor="let d of weather7Days(); let i = index" [class.today]="i===0">
                               <span class="d-name">{{d.day}}</span>
                               <span class="d-icon">{{d.icon}}</span>
-                              <span class="d-range">{{d.max}}°/{{d.min}}°</span>
+                              <span class="d-range">{{formatTemp(d.max)}}/{{formatTemp(d.min)}}</span>
                           </div>
                       </div>
                   </div>
@@ -341,7 +341,6 @@ export interface RoomVM {
       </div>
     </div>
 
-
   <!-- 🏠 ROOM DETAILS MODAL -->
   <div class="view-detail-overlay" *ngIf="selectedRoom()" (click)="clearSelection()">
     <div class="room-detail-modal" (click)="$event.stopPropagation()">
@@ -369,13 +368,35 @@ export interface RoomVM {
               <div class="sv-header">
                 <span class="sv-type-label">{{type}}</span>
                 
-                <!-- Multi-item Selector -->
-                <div class="sv-selector" *ngIf="groupedItems()[type].length > 1">
+                <!-- Multi-item Selector (for non-Window types) -->
+                <div class="sv-selector" *ngIf="groupedItems()[type].length > 1 && type !== 'Window'">
                   <button *ngFor="let item of groupedItems()[type]" 
                           (click)="selectSensorForType(type, item.id)"
                           [class.active]="selectedSensorIds()[type] === item.id"
                           class="sv-select-pill">
                     {{ item.name.split(' ').pop() }}
+                  </button>
+                </div>
+                
+                <!-- Window Selector: Number + Left/Right -->
+                <div class="sv-selector" *ngIf="type === 'Window' && groupedItems()[type].length > 2">
+                  <!-- Window Numbers -->
+                  <button *ngFor="let num of getWindowNumbers(type)" 
+                          (click)="selectWindowNumber(type, num)"
+                          [class.active]="selectedWindowNum()[type] === num"
+                          class="sv-select-pill">
+                    {{num}}
+                  </button>
+                  <!-- Left/Right -->
+                  <button (click)="selectWindowSideInCard(type, 'Left')"
+                          [class.active]="isWindowSideSelected(type, 'Left')"
+                          class="sv-select-pill">
+                    Left
+                  </button>
+                  <button (click)="selectWindowSideInCard(type, 'Right')"
+                          [class.active]="isWindowSideSelected(type, 'Right')"
+                          class="sv-select-pill">
+                    Right
                   </button>
                 </div>
                 
@@ -1319,6 +1340,8 @@ export interface RoomVM {
     .vm-content h2 { font-size: 2rem; margin-bottom: 10px; font-weight: 300; }
     .vm-content p { color: #94a3b8; }
 @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+
 
     /* ========== FLOATING ALARM TOASTS ========== */
     .alarm-toast-container {
@@ -2906,6 +2929,7 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
 
   // ITEM GROUPING & SELECTION (Sensors & Actuators)
   selectedSensorIds = signal<Record<string, string>>({});
+  selectedWindowNum = signal<Record<string, number>>({});
 
   groupedItems = computed(() => {
     const devices = this.roomDevices();
@@ -2972,8 +2996,6 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
       return newVal;
     });
   }
-
-  // Duplicate implementation removed
 
   // Sensor Analytics (Restored)
   historyData = signal<any[]>([]);
@@ -3241,7 +3263,20 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
     // Load initial sensor history immediately
     this.fetchSensorHistory('Temperature');
 
-    this.loadDevices();
+    // Subscribe to device service for real-time updates
+    this.subs.add(
+      this.deviceService.devices$.subscribe((data: Device[]) => {
+        this.devices.set(data);
+
+        // Fetch stats for all sensors
+        data.filter(d => this.isSensor(d)).forEach(sensor => {
+          this.fetchDeviceStats(sensor.name);
+        });
+      })
+    );
+
+    // Initial device load
+    this.deviceService.loadDevices();
 
     // Auto-refresh sensor data every 2 seconds
     this.historyPollingInterval = setInterval(() => {
@@ -3284,17 +3319,6 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
     } catch (e) {
       // Create minimal noise if polling fails
     }
-  }
-
-  loadDevices() {
-    this.deviceService.getMyDevices().subscribe((data: Device[]) => {
-      this.devices.set(data);
-
-      // Fetch stats for all sensors
-      data.filter(d => this.isSensor(d)).forEach(sensor => {
-        this.fetchDeviceStats(sensor.name);
-      });
-    });
   }
 
   filterRoomsForChild() {
@@ -3698,11 +3722,19 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
     // Initialize groupings after a microtask to ensure roomDevices computed has updated
     setTimeout(() => {
       this.selectedSensorIds.set({});
+      this.selectedWindowNum.set({});
       const types = this.getGroupedTypes();
       types.forEach(type => {
         const first = this.groupedItems()[type]?.[0];
         if (first) {
           this.selectSensorForType(type, first.id);
+          // For windows, also set default window number
+          if (type === 'Window') {
+            const nums = this.getWindowNumbers(type);
+            if (nums.length > 0) {
+              this.selectedWindowNum.update(s => ({ ...s, [type]: nums[0] }));
+            }
+          }
         }
       });
 
@@ -3897,7 +3929,6 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
     const newStatus = !device.isActive;
 
     if (isWindow && newStatus) {
-      // Mutual exclusion: if opening Left, close Right; if opening Right, close Left
       const name = device.name;
       let partnerName = '';
       if (name.includes(' - Left')) partnerName = name.replace(' - Left', ' - Right');
@@ -3906,28 +3937,63 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
       if (partnerName) {
         const partner = this.roomDevices().find(d => d.name === partnerName);
         if (partner && partner.isActive) {
-          partner.isActive = false; // Optimistic update
-          this.deviceService.controlDevice(partner.id, 'toggle').subscribe({
-            next: () => console.log(`Auto-closed partner window: ${partnerName}`),
-            error: (err) => console.error(`Failed to auto-close partner window: ${partnerName}`, err)
-          });
+          // Close the partner window - DeviceService will handle state update
+          this.deviceService.controlDevice(partner.id, 'toggle').subscribe();
         }
       }
     }
 
-    device.isActive = newStatus; // Optimistic update
+    // Note: No need to update device.isActive here - the DeviceService
+    // will handle optimistic updates and notify all subscribers via devices$
 
     this.deviceService.controlDevice(device.id, 'toggle').subscribe({
       next: () => {
         this.toast(`${device.name} updated`, 'success');
-        // Reload all devices to sync state everywhere (including 3D model)
-        this.loadDevices();
+        // No need to call loadDevices() - subscription handles it
       },
       error: () => {
-        device.isActive = !newStatus; // Revert
         this.toast(`Failed to update ${device.name}`, 'error');
+        // Force reload on error to sync with backend state
+        this.deviceService.loadDevices();
       }
     });
+  }
+
+
+
+  getWindowNumbers(type: string): number[] {
+    const windows = this.groupedItems()[type] || [];
+    const numbers = new Set<number>();
+    windows.forEach(w => {
+      const match = w.name.match(/Window (\d+)/);
+      if (match) numbers.add(parseInt(match[1]));
+    });
+    return Array.from(numbers).sort();
+  }
+
+  selectWindowNumber(type: string, num: number) {
+    this.selectedWindowNum.update(s => ({ ...s, [type]: num }));
+    // Auto-select left side of this window
+    const windows = this.groupedItems()[type] || [];
+    const leftWindow = windows.find(w => w.name.includes(`Window ${num} - Left`));
+    if (leftWindow) {
+      this.selectSensorForType(type, leftWindow.id);
+    }
+  }
+
+  selectWindowSideInCard(type: string, side: string) {
+    const currentNum = this.selectedWindowNum()[type] || 1;
+    const windows = this.groupedItems()[type] || [];
+    const targetWindow = windows.find(w => w.name.includes(`Window ${currentNum} - ${side}`));
+    if (targetWindow) {
+      this.selectSensorForType(type, targetWindow.id);
+    }
+  }
+
+  isWindowSideSelected(type: string, side: string): boolean {
+    const selected = this.getSelectedItem(type);
+    if (!selected) return false;
+    return selected.name.includes(` - ${side}`);
   }
 
   toggleLights() {
@@ -4587,3 +4653,4 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
   }
 
 }
+
