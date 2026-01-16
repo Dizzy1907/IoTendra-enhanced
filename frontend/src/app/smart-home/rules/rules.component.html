@@ -40,7 +40,11 @@
     </div>
 
     <button class="btn-primary create-btn" (click)="openForm()">
-      <span class="btn-icon">+</span> New Rule
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5">
+        <line x1="12" y1="5" x2="12" y2="19"/>
+        <line x1="5" y1="12" x2="19" y2="12"/>
+      </svg>
+      New Rule
     </button>
   </div>
 
@@ -48,9 +52,6 @@
   <div class="rules-grid" *ngIf="filteredRules.length > 0; else emptyState">
 
     <div class="rule-card" *ngFor="let rule of filteredRules" [class.inactive]="!rule.isActive">
-      <!-- Status Indicator Line -->
-      <div class="status-line" [class.active]="rule.isActive"></div>
-
       <div class="card-header">
         <!-- Icon based on name (simple heuristic) -->
         <div class="rule-icon">
@@ -77,31 +78,9 @@
       </div>
 
       <div class="card-body">
-        <!-- Visual Story -->
-        <div class="story-flow">
-          <!-- Trigger -->
-          <div class="story-step trigger">
-            <span class="step-label">WHEN</span>
-            <div class="step-content">
-              <span class="highlight">{{rule.triggerDevice}}</span>
-              <span class="detail">{{rule.condition}}</span>
-            </div>
-          </div>
-
-          <!-- Connector -->
-          <div class="story-connector">
-            <div class="connector-line"></div>
-            <div class="connector-arrow">➔</div>
-          </div>
-
-          <!-- Action -->
-          <div class="story-step action">
-            <span class="step-label">THEN</span>
-            <div class="step-content">
-              <span class="highlight">{{rule.action}}</span>
-              <span class="detail">{{rule.actionDevice}}</span>
-            </div>
-          </div>
+        <!-- User-Friendly Description -->
+        <div class="rule-description">
+          {{getFriendlyDescription(rule).when}}
         </div>
       </div>
 

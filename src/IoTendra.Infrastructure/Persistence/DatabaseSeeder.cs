@@ -180,86 +180,86 @@ namespace IoTendra.Infrastructure.Persistence
             var devicesToSeed = new (string Name, string Serial, string Topic, DeviceType Type, string Room)[]
             {
                 // Kitchen (13 devices)
-                ("Window 1 - Left", "KITCH-WIN-L1", "kitchen/window/L1", DeviceType.Actuator, "Kitchen"),
-                ("Window 1 - Right", "KITCH-WIN-R1", "kitchen/window/R1", DeviceType.Actuator, "Kitchen"),
-                ("Window 2 - Left", "KITCH-WIN-L2", "kitchen/window/L2", DeviceType.Actuator, "Kitchen"),
-                ("Window 2 - Right", "KITCH-WIN-R2", "kitchen/window/R2", DeviceType.Actuator, "Kitchen"),
-                ("Window 3 - Left", "KITCH-WIN-L3", "kitchen/window/L3", DeviceType.Actuator, "Kitchen"),
-                ("Window 3 - Right", "KITCH-WIN-R3", "kitchen/window/R3", DeviceType.Actuator, "Kitchen"),
-                ("Curtain 1", "KITCH-CURT-1", "kitchen/curtain/1", DeviceType.Actuator, "Kitchen"),
-                ("Curtain 2", "KITCH-CURT-2", "kitchen/curtain/2", DeviceType.Actuator, "Kitchen"),
-                ("Curtain 3", "KITCH-CURT-3", "kitchen/curtain/3", DeviceType.Actuator, "Kitchen"),
-                ("Ceiling Light", "KITCH-LIT-1", "kitchen/light/1", DeviceType.Actuator, "Kitchen"),
-                ("Ceiling Light", "KITCH-LIT-2", "kitchen/light/2", DeviceType.Actuator, "Kitchen"),
-                ("Night Light", "KITCH-LIT-3", "kitchen/light/3", DeviceType.Actuator, "Kitchen"),
+                ("Kitchen Window 1 - Left", "KITCH-WIN-L1", "kitchen/window/L1", DeviceType.Actuator, "Kitchen"),
+                ("Kitchen Window 1 - Right", "KITCH-WIN-R1", "kitchen/window/R1", DeviceType.Actuator, "Kitchen"),
+                ("Kitchen Window 2 - Left", "KITCH-WIN-L2", "kitchen/window/L2", DeviceType.Actuator, "Kitchen"),
+                ("Kitchen Window 2 - Right", "KITCH-WIN-R2", "kitchen/window/R2", DeviceType.Actuator, "Kitchen"),
+                ("Kitchen Window 3 - Left", "KITCH-WIN-L3", "kitchen/window/L3", DeviceType.Actuator, "Kitchen"),
+                ("Kitchen Window 3 - Right", "KITCH-WIN-R3", "kitchen/window/R3", DeviceType.Actuator, "Kitchen"),
+                ("Kitchen Curtain 1", "KITCH-CURT-1", "kitchen/curtain/1", DeviceType.Actuator, "Kitchen"),
+                ("Kitchen Curtain 2", "KITCH-CURT-2", "kitchen/curtain/2", DeviceType.Actuator, "Kitchen"),
+                ("Kitchen Curtain 3", "KITCH-CURT-3", "kitchen/curtain/3", DeviceType.Actuator, "Kitchen"),
+                ("Kitchen Ceiling Light 1", "KITCH-LIT-1", "kitchen/light/1", DeviceType.Actuator, "Kitchen"),
+                ("Kitchen Ceiling Light 2", "KITCH-LIT-2", "kitchen/light/2", DeviceType.Actuator, "Kitchen"),
+                ("Kitchen Night Light", "KITCH-LIT-3", "kitchen/light/3", DeviceType.Actuator, "Kitchen"),
                 ("Kitchen Door", "KITCH-DOOR-1", "kitchen/door/1", DeviceType.Actuator, "Kitchen"),
-                
+
                 // Parent Bedroom (6 devices)
-                ("Bedroom Door", "PBEDROOM-DOOR-1", "parent_bedroom/door/1", DeviceType.Actuator, "Parent Bedroom"),
-                ("Ceiling Light", "PBEDROOM-LIT-1", "parent_bedroom/light/1", DeviceType.Actuator, "Parent Bedroom"),
-                ("Night Light", "PBEDROOM-LIT-2", "parent_bedroom/light/2", DeviceType.Actuator, "Parent Bedroom"),
-                ("Curtain 1", "PBEDROOM-CURT-1", "parent_bedroom/curtain/1", DeviceType.Actuator, "Parent Bedroom"),
-                ("Window 1 - Left", "PBEDROOM-WIN-L1", "parent_bedroom/window/L1", DeviceType.Actuator, "Parent Bedroom"),
-                ("Window 1 - Right", "PBEDROOM-WIN-R1", "parent_bedroom/window/R1", DeviceType.Actuator, "Parent Bedroom"),
-                
+                ("Parent Bedroom Door", "PBEDROOM-DOOR-1", "parent_bedroom/door/1", DeviceType.Actuator, "Parent Bedroom"),
+                ("Parent Bedroom Ceiling Light", "PBEDROOM-LIT-1", "parent_bedroom/light/1", DeviceType.Actuator, "Parent Bedroom"),
+                ("Parent Bedroom Night Light", "PBEDROOM-LIT-2", "parent_bedroom/light/2", DeviceType.Actuator, "Parent Bedroom"),
+                ("Parent Bedroom Curtain", "PBEDROOM-CURT-1", "parent_bedroom/curtain/1", DeviceType.Actuator, "Parent Bedroom"),
+                ("Parent Bedroom Window - Left", "PBEDROOM-WIN-L1", "parent_bedroom/window/L1", DeviceType.Actuator, "Parent Bedroom"),
+                ("Parent Bedroom Window - Right", "PBEDROOM-WIN-R1", "parent_bedroom/window/R1", DeviceType.Actuator, "Parent Bedroom"),
+
                 // Child Bedroom (9 devices)
-                ("Bedroom Door", "CBEDROOM-DOOR-1", "child_bedroom/door/1", DeviceType.Actuator, "Kids Room"),
-                ("Ceiling Light", "CBEDROOM-LIT-1", "child_bedroom/light/1", DeviceType.Actuator, "Kids Room"),
-                ("Night Light", "CBEDROOM-LIT-2", "child_bedroom/light/2", DeviceType.Actuator, "Kids Room"),
-                ("Curtain 1", "CBEDROOM-CURT-1", "child_bedroom/curtain/1", DeviceType.Actuator, "Kids Room"),
-                ("Curtain 2", "CBEDROOM-CURT-2", "child_bedroom/curtain/2", DeviceType.Actuator, "Kids Room"),
-                ("Window 1 - Left", "CBEDROOM-WIN-L1", "child_bedroom/window/L1", DeviceType.Actuator, "Kids Room"),
-                ("Window 1 - Right", "CBEDROOM-WIN-R1", "child_bedroom/window/R1", DeviceType.Actuator, "Kids Room"),
-                ("Window 2 - Left", "CBEDROOM-WIN-L2", "child_bedroom/window/L2", DeviceType.Actuator, "Kids Room"),
-                ("Window 2 - Right", "CBEDROOM-WIN-R2", "child_bedroom/window/R2", DeviceType.Actuator, "Kids Room"),
-                
+                ("Kids Room Door", "CBEDROOM-DOOR-1", "child_bedroom/door/1", DeviceType.Actuator, "Kids Room"),
+                ("Kids Room Ceiling Light", "CBEDROOM-LIT-1", "child_bedroom/light/1", DeviceType.Actuator, "Kids Room"),
+                ("Kids Room Night Light", "CBEDROOM-LIT-2", "child_bedroom/light/2", DeviceType.Actuator, "Kids Room"),
+                ("Kids Room Curtain 1", "CBEDROOM-CURT-1", "child_bedroom/curtain/1", DeviceType.Actuator, "Kids Room"),
+                ("Kids Room Curtain 2", "CBEDROOM-CURT-2", "child_bedroom/curtain/2", DeviceType.Actuator, "Kids Room"),
+                ("Kids Room Window 1 - Left", "CBEDROOM-WIN-L1", "child_bedroom/window/L1", DeviceType.Actuator, "Kids Room"),
+                ("Kids Room Window 1 - Right", "CBEDROOM-WIN-R1", "child_bedroom/window/R1", DeviceType.Actuator, "Kids Room"),
+                ("Kids Room Window 2 - Left", "CBEDROOM-WIN-L2", "child_bedroom/window/L2", DeviceType.Actuator, "Kids Room"),
+                ("Kids Room Window 2 - Right", "CBEDROOM-WIN-R2", "child_bedroom/window/R2", DeviceType.Actuator, "Kids Room"),
+
                 // Garage (3 devices)
-                ("Main Entry", "GARAGE-DOOR-1", "garage/door/1", DeviceType.Actuator, "Garage"),
-                ("Exit Door", "GARAGE-DOOR-2", "garage/door/2", DeviceType.Actuator, "Garage"),
-                ("Ceiling Light", "GARAGE-LIT-1", "garage/light/1", DeviceType.Actuator, "Garage"),
-                
+                ("Garage Main Entry", "GARAGE-DOOR-1", "garage/door/1", DeviceType.Actuator, "Garage"),
+                ("Garage Exit Door", "GARAGE-DOOR-2", "garage/door/2", DeviceType.Actuator, "Garage"),
+                ("Garage Ceiling Light", "GARAGE-LIT-1", "garage/light/1", DeviceType.Actuator, "Garage"),
+
                 // Hall (3 devices)
-                ("Front Door", "HALL-DOOR-1", "hall/door/1", DeviceType.Actuator, "Hall"),
-                ("Closet Door", "HALL-DOOR-2", "hall/door/2", DeviceType.Actuator, "Hall"),
-                ("Chandelier", "HALL-LIT-1", "hall/light/1", DeviceType.Actuator, "Hall"),
-                
+                ("Hall Front Door", "HALL-DOOR-1", "hall/door/1", DeviceType.Actuator, "Hall"),
+                ("Hall Closet Door", "HALL-DOOR-2", "hall/door/2", DeviceType.Actuator, "Hall"),
+                ("Hall Chandelier", "HALL-LIT-1", "hall/light/1", DeviceType.Actuator, "Hall"),
+
                 // Corridor (2 devices)
-                ("Ceiling Light", "CORRIDOR-LIT-1", "corridor/light/1", DeviceType.Actuator, "Corridor"),
-                ("Ceiling Light", "CORRIDOR-LIT-2", "corridor/light/2", DeviceType.Actuator, "Corridor"),
-                
+                ("Corridor Ceiling Light 1", "CORRIDOR-LIT-1", "corridor/light/1", DeviceType.Actuator, "Corridor"),
+                ("Corridor Ceiling Light 2", "CORRIDOR-LIT-2", "corridor/light/2", DeviceType.Actuator, "Corridor"),
+
                 // ========== SENSORS ==========
                 // Kitchen Sensors
-                ("Temperature Sensor", "KITCH-TEMP-1", "kitchen/sensor/temperature", DeviceType.Sensor, "Kitchen"),
-                ("Light Sensor", "KITCH-LIGHT-1", "kitchen/sensor/light", DeviceType.Sensor, "Kitchen"),
-                ("Motion Sensor", "KITCH-MOTION-1", "kitchen/sensor/motion", DeviceType.Sensor, "Kitchen"),
-                ("Smoke Sensor", "KITCH-SMOKE-1", "kitchen/sensor/smoke", DeviceType.Sensor, "Kitchen"),
-                
+                ("Kitchen Temperature Sensor", "KITCH-TEMP-1", "kitchen/sensor/temperature", DeviceType.Sensor, "Kitchen"),
+                ("Kitchen Light Sensor", "KITCH-LIGHT-1", "kitchen/sensor/light", DeviceType.Sensor, "Kitchen"),
+                ("Kitchen Motion Sensor", "KITCH-MOTION-1", "kitchen/sensor/motion", DeviceType.Sensor, "Kitchen"),
+                ("Kitchen Smoke Sensor", "KITCH-SMOKE-1", "kitchen/sensor/smoke", DeviceType.Sensor, "Kitchen"),
+
                 // Parent Bedroom Sensors
-                ("Temperature Sensor", "PBEDROOM-TEMP-1", "parent_bedroom/sensor/temperature", DeviceType.Sensor, "Parent Bedroom"),
-                ("Light Sensor", "PBEDROOM-LIGHT-1", "parent_bedroom/sensor/light", DeviceType.Sensor, "Parent Bedroom"),
-                ("Motion Sensor", "PBEDROOM-MOTION-1", "parent_bedroom/sensor/motion", DeviceType.Sensor, "Parent Bedroom"),
-                
+                ("Parent Bedroom Temperature Sensor", "PBEDROOM-TEMP-1", "parent_bedroom/sensor/temperature", DeviceType.Sensor, "Parent Bedroom"),
+                ("Parent Bedroom Light Sensor", "PBEDROOM-LIGHT-1", "parent_bedroom/sensor/light", DeviceType.Sensor, "Parent Bedroom"),
+                ("Parent Bedroom Motion Sensor", "PBEDROOM-MOTION-1", "parent_bedroom/sensor/motion", DeviceType.Sensor, "Parent Bedroom"),
+
                 // Kids Room Sensors
-                ("Temperature Sensor", "CBEDROOM-TEMP-1", "child_bedroom/sensor/temperature", DeviceType.Sensor, "Kids Room"),
-                ("Light Sensor", "CBEDROOM-LIGHT-1", "child_bedroom/sensor/light", DeviceType.Sensor, "Kids Room"),
-                ("Motion Sensor", "CBEDROOM-MOTION-1", "child_bedroom/sensor/motion", DeviceType.Sensor, "Kids Room"),
-                
+                ("Kids Room Temperature Sensor", "CBEDROOM-TEMP-1", "child_bedroom/sensor/temperature", DeviceType.Sensor, "Kids Room"),
+                ("Kids Room Light Sensor", "CBEDROOM-LIGHT-1", "child_bedroom/sensor/light", DeviceType.Sensor, "Kids Room"),
+                ("Kids Room Motion Sensor", "CBEDROOM-MOTION-1", "child_bedroom/sensor/motion", DeviceType.Sensor, "Kids Room"),
+
                 // Hall Sensors
-                ("Temperature Sensor", "HALL-TEMP-1", "hall/sensor/temperature", DeviceType.Sensor, "Hall"),
-                ("Motion Sensor", "HALL-MOTION-1", "hall/sensor/motion", DeviceType.Sensor, "Hall"),
-                
+                ("Hall Temperature Sensor", "HALL-TEMP-1", "hall/sensor/temperature", DeviceType.Sensor, "Hall"),
+                ("Hall Motion Sensor", "HALL-MOTION-1", "hall/sensor/motion", DeviceType.Sensor, "Hall"),
+
                 // Garage Sensors
-                ("Motion Sensor", "GARAGE-MOTION-1", "garage/sensor/motion", DeviceType.Sensor, "Garage"),
-                ("Smoke Sensor", "GARAGE-SMOKE-1", "garage/sensor/smoke", DeviceType.Sensor, "Garage"),
-                
+                ("Garage Motion Sensor", "GARAGE-MOTION-1", "garage/sensor/motion", DeviceType.Sensor, "Garage"),
+                ("Garage Smoke Sensor", "GARAGE-SMOKE-1", "garage/sensor/smoke", DeviceType.Sensor, "Garage"),
+
                 // Corridor Sensors
-                ("Motion Sensor", "CORRIDOR-MOTION-1", "corridor/sensor/motion", DeviceType.Sensor, "Corridor"),
-                ("Light Sensor", "CORRIDOR-LIGHT-1", "corridor/sensor/light", DeviceType.Sensor, "Corridor"),
-                
+                ("Corridor Motion Sensor", "CORRIDOR-MOTION-1", "corridor/sensor/motion", DeviceType.Sensor, "Corridor"),
+                ("Corridor Light Sensor", "CORRIDOR-LIGHT-1", "corridor/sensor/light", DeviceType.Sensor, "Corridor"),
+
                 // Bathroom Sensors
-                ("Temperature Sensor", "BATH-TEMP-1", "bathroom/sensor/temperature", DeviceType.Sensor, "Bathroom"),
-                ("Humidity Sensor", "BATH-HUMID-1", "bathroom/sensor/humidity", DeviceType.Sensor, "Bathroom"),
-                ("Motion Sensor", "BATH-MOTION-1", "bathroom/sensor/motion", DeviceType.Sensor, "Bathroom")
+                ("Bathroom Temperature Sensor", "BATH-TEMP-1", "bathroom/sensor/temperature", DeviceType.Sensor, "Bathroom"),
+                ("Bathroom Humidity Sensor", "BATH-HUMID-1", "bathroom/sensor/humidity", DeviceType.Sensor, "Bathroom"),
+                ("Bathroom Motion Sensor", "BATH-MOTION-1", "bathroom/sensor/motion", DeviceType.Sensor, "Bathroom")
             };
 
             // EXPLICIT REMOVAL OF DUMMY DEVICES

@@ -4,12 +4,11 @@ import { RouterOutlet, Router } from '@angular/router';
 import { AuthService } from '../../services/auth.service';
 import { ThemeService } from '../../services/theme.service';
 import { NavbarComponent } from '../../shared/components/navbar/navbar.component';
-import { VoiceAssistantComponent } from '../../shared/components/voice-assistant/voice-assistant.component';
 
 @Component({
   selector: 'app-role-layout',
   standalone: true,
-  imports: [CommonModule, RouterOutlet, NavbarComponent, VoiceAssistantComponent],
+  imports: [CommonModule, RouterOutlet, NavbarComponent],
   template: `
     <div class="cyberbell" [attr.data-theme]="theme$ | async" [class.child-theme]="isChildUser">
       <!-- GLOBAL NAVIGATION BAR -->
@@ -17,9 +16,6 @@ import { VoiceAssistantComponent } from '../../shared/components/voice-assistant
 
       <!-- MAIN CONTENT AREA -->
       <router-outlet></router-outlet>
-      
-      <!-- VOICE ASSISTANT -->
-      <app-voice-assistant></app-voice-assistant>
     </div>
   `,
   styles: [`

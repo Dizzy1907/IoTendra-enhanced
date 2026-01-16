@@ -11,26 +11,18 @@ import { DashboardApiService, NotificationDto } from '../../../services/dashboar
   imports: [CommonModule, RouterLink, RouterLinkActive],
   template: `
     <nav class="premium-nav">
-      <!-- LEFT: Logo & Dashboard Button -->
+      <!-- LEFT: Logo + Navigation Links -->
       <div class="nav-section left">
-        <div class="brand-logo">
+        <a [routerLink]="['/' + userRole + '/home']" class="brand-logo">
            <svg viewBox="0 0 24 24" class="logo-icon"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
            <span class="brand-name">IoTendra</span>
-        </div>
-        
-        <a [routerLink]="['/' + userRole + '/home']" class="dashboard-btn" routerLinkActive="active">
-           <svg viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
-           Dashboard
         </a>
-      </div>
 
-      <!-- CENTER: Navigation Links -->
-      <div class="nav-section center">
-         <a class="nav-item" [routerLink]="['/' + userRole + '/scenes']" routerLinkActive="active">Scenes</a>
-         <a class="nav-item" *ngIf="canViewDevices" [routerLink]="['/' + userRole + '/devices']" routerLinkActive="active">Devices</a>
-         <a class="nav-item" *ngIf="canViewSecurity" [routerLink]="['/' + userRole + '/security']" routerLinkActive="active">Security</a>
-         <a class="nav-item" *ngIf="canViewRules" [routerLink]="['/' + userRole + '/rules']" routerLinkActive="active">Rules</a>
-         <a class="nav-item" [routerLink]="['/' + userRole + '/settings']" routerLinkActive="active">Settings</a>
+        <a class="nav-item" [routerLink]="['/' + userRole + '/tour']" routerLinkActive="active">Tour</a>
+        <a class="nav-item" [routerLink]="['/' + userRole + '/scenes']" routerLinkActive="active">Scenes</a>
+        <a class="nav-item" *ngIf="canViewDevices" [routerLink]="['/' + userRole + '/devices']" routerLinkActive="active">Devices</a>
+        <a class="nav-item" *ngIf="canViewSecurity" [routerLink]="['/' + userRole + '/security']" routerLinkActive="active">Security</a>
+        <a class="nav-item" *ngIf="canViewRules" [routerLink]="['/' + userRole + '/rules']" routerLinkActive="active">Rules</a>
       </div>
 
       <!-- RIGHT: System Info & Profile -->
@@ -43,11 +35,6 @@ import { DashboardApiService, NotificationDto } from '../../../services/dashboar
                <svg viewBox="0 0 24 24"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
                <span class="dot" *ngIf="notifications.length > 0"></span>
             </button>
-            
-            <!-- Mic (Placehoder or specific usage) -->
-            <button class="icon-btn">
-               <svg viewBox="0 0 24 24"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
-            </button>
 
             <!-- Theme Toggle -->
             <button class="icon-btn" (click)="themeService.toggleTheme()">
@@ -58,19 +45,28 @@ import { DashboardApiService, NotificationDto } from '../../../services/dashboar
 
          <!-- Profile -->
          <div class="profile-section" (click)="toggleProfileMenu($event)">
-             <svg viewBox="0 0 24 24" class="profile-icon"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+             <img [src]="profilePicUrl" (error)="handleImageError($event)" class="profile-avatar" alt="Profile">
          </div>
 
-         <!-- DROPDOWNS (Kept from previous implementation but simplified style) -->
+         <!-- DROPDOWNS -->
          <div class="dropdown-menu" *ngIf="showProfileMenu">
-             <button class="dd-item" [routerLink]="['/' + userRole + '/profile']">Profile</button>
-             <button class="dd-item" (click)="logout()">Logout</button>
+             <button class="dd-item" [routerLink]="['/' + userRole + '/profile']" (click)="showProfileMenu = false">
+                <svg viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                Profile
+             </button>
+             <button class="dd-item logout-btn" (click)="logout()">
+                <svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+                Logout
+             </button>
          </div>
-         
+
          <div class="dropdown-menu notif-menu" *ngIf="showNotifications">
-             <div class="dd-header">Notifications <button (click)="markAllRead()">Clear</button></div>
+             <div class="dd-header">
+                <span>Notifications</span>
+                <button class="clear-btn" (click)="markAllRead()">Clear</button>
+             </div>
              <div class="dd-item" *ngFor="let n of notifications">{{n.message}}</div>
-             <div class="dd-item" *ngIf="notifications.length===0">No new notifications</div>
+             <div class="dd-item empty-state" *ngIf="notifications.length===0">No new notifications</div>
          </div>
       </div>
     </nav>
@@ -99,20 +95,27 @@ import { DashboardApiService, NotificationDto } from '../../../services/dashboar
     }
 
     /* SECTIONS */
-    .nav-section { display: flex; align-items: center; gap: 24px; }
-    .nav-section.center { gap: 32px; }
+    .nav-section { display: flex; align-items: center; gap: 16px; }
+    .nav-section.left { flex: 1; }
     .nav-section.right { gap: 20px; font-size: 0.85rem; }
 
     /* BRAND */
-    .brand-logo { 
-      display: flex; align-items: center; gap: 8px; 
-      color: #22d3ee; 
-      font-weight: 700; font-size: 1.1rem; margin-right: 12px; 
+    .brand-logo {
+      display: flex; align-items: center; gap: 8px;
+      color: #22d3ee;
+      font-weight: 700; font-size: 1.1rem; margin-right: 24px;
       text-shadow: 0 0 15px rgba(34, 211, 238, 0.4);
+      text-decoration: none;
+      cursor: pointer;
+      transition: all 0.3s ease;
     }
-    .logo-icon { 
-      width: 24px; height: 24px; 
-      stroke: #22d3ee; fill: none; stroke-width: 2; 
+    .brand-logo:hover {
+      color: #67e8f9;
+      transform: scale(1.05);
+    }
+    .logo-icon {
+      width: 24px; height: 24px;
+      stroke: #22d3ee; fill: none; stroke-width: 2;
       filter: drop-shadow(0 0 5px rgba(34, 211, 238, 0.5));
     }
 
@@ -137,21 +140,21 @@ import { DashboardApiService, NotificationDto } from '../../../services/dashboar
     .dashboard-btn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; }
 
 
-    /* CENTER LINKS */
+    /* NAV LINKS */
     .nav-item {
-      color: #64748b;
+      color: #94a3b8;
       text-decoration: none;
-      font-weight: 500;
-      font-size: 0.9rem;
+      font-weight: 600;
+      font-size: 0.95rem;
       transition: color 0.2s;
     }
-    .nav-item:hover { 
-      color: #fff; 
-      text-shadow: 0 0 8px rgba(255,255,255,0.3); 
+    .nav-item:hover {
+      color: #e2e8f0;
+      text-shadow: 0 0 8px rgba(255,255,255,0.3);
     }
-    .nav-item.active { 
-      color: #22d3ee; 
-      font-weight: 700; 
+    .nav-item.active {
+      color: #22d3ee;
+      font-weight: 700;
       text-shadow: 0 0 12px rgba(34, 211, 238, 0.3);
     }
 
@@ -163,7 +166,7 @@ import { DashboardApiService, NotificationDto } from '../../../services/dashboar
     }
     @media (min-width: 1200px) { .date-display { display: block; } }
 
-    .icon-group { display: flex; align-items: center; gap: 12px; border-right: 1px solid rgba(255,255,255,0.1); padding-right: 20px; margin-right: 0px; }
+    .icon-group { display: flex; align-items: center; gap: 12px; padding-right: 12px; }
     
     .icon-btn {
       background: none; border: none;
@@ -183,36 +186,92 @@ import { DashboardApiService, NotificationDto } from '../../../services/dashboar
       border: 1px solid #0f172a;
     }
 
-    .profile-icon {
-      width: 24px; height: 24px;
-      fill: none; stroke: #64748b; stroke-width: 2;
+    .profile-avatar {
+      width: 36px; height: 36px;
+      border-radius: 50%;
+      object-fit: cover;
       cursor: pointer;
-      transition: stroke 0.2s;
+      border: 2px solid rgba(255, 255, 255, 0.2);
+      transition: all 0.3s ease;
     }
-    .profile-icon:hover { stroke: #fff; }
+    .profile-avatar:hover {
+      border-color: #22d3ee;
+      box-shadow: 0 0 12px rgba(34, 211, 238, 0.4);
+      transform: scale(1.1);
+    }
 
     /* DROPDOWNS */
     .dropdown-menu {
       position: absolute;
       top: 70px; right: 20px;
-      background: #1e293b;
+      background: rgba(30, 41, 59, 0.98);
       border: 1px solid #334155;
-      border-radius: 8px;
+      border-radius: 12px;
       padding: 8px 0;
-      min-width: 150px;
-      box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+      min-width: 180px;
+      box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
     }
     .dd-item {
-      display: block;
-      width: 100%; text-align: left;
-      padding: 8px 16px;
-      background: none; border: none;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      width: 100%;
+      text-align: left;
+      padding: 10px 16px;
+      background: none;
+      border: none;
       color: #cbd5e1;
       cursor: pointer;
       font-size: 0.9rem;
+      transition: all 0.2s ease;
     }
-    .dd-item:hover { background: #334155; color: #fff; }
-    .dd-header { padding: 8px 16px; font-weight: 700; border-bottom: 1px solid #334155; color: #fff; display: flex; justify-content: space-between; }
+    .dd-item svg {
+      width: 18px;
+      height: 18px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 2;
+    }
+    .dd-item:hover {
+      background: rgba(255, 255, 255, 0.1);
+      color: #fff;
+    }
+    .dd-item.logout-btn {
+      color: #f87171;
+    }
+    .dd-item.logout-btn:hover {
+      background: rgba(239, 68, 68, 0.1);
+      color: #ef4444;
+    }
+    .dd-header {
+      padding: 12px 16px;
+      font-weight: 700;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      color: #fff;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .clear-btn {
+      background: none;
+      border: none;
+      color: #22d3ee;
+      font-size: 0.85rem;
+      cursor: pointer;
+      padding: 4px 8px;
+      border-radius: 6px;
+      transition: all 0.2s ease;
+    }
+    .clear-btn:hover {
+      background: rgba(34, 211, 238, 0.1);
+      color: #67e8f9;
+    }
+    .empty-state {
+      opacity: 0.5;
+      text-align: center;
+    }
     /* Light Mode Override - Highly Distinct & Unique Artistic Style */
     :host-context([data-theme='light']) .premium-nav,
     :host-context(.cyber-shell[data-theme='light']) .premium-nav {
@@ -262,28 +321,20 @@ import { DashboardApiService, NotificationDto } from '../../../services/dashboar
       box-shadow: 0 8px 25px rgba(37, 99, 235, 0.4);
     }
 
-    /* Light Mode Navigation Pills - Liquid Artistry */
-    :host-context([data-theme='light']) .nav-item { 
-      color: #475569; 
+    /* Light Mode Navigation - Match Dark Theme Layout */
+    :host-context([data-theme='light']) .nav-item {
+      color: #64748b;
+      font-weight: 600;
+      font-size: 0.95rem;
+    }
+    :host-context([data-theme='light']) .nav-item:hover {
+      color: #1e293b;
+      text-shadow: 0 0 8px rgba(37, 99, 235, 0.3);
+    }
+    :host-context([data-theme='light']) .nav-item.active {
+      color: #2563eb;
       font-weight: 700;
-      padding: 10px 24px;
-      border-radius: 99px;
-      transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
-      font-size: 0.88rem;
-      letter-spacing: 0.3px;
-    }
-    :host-context([data-theme='light']) .nav-item:hover { 
-      color: #0f172a; 
-      background: rgba(255, 255, 255, 0.8);
-      transform: translateY(-2px) scale(1.05);
-      box-shadow: 0 6px 16px rgba(0,0,0,0.05);
-    }
-    :host-context([data-theme='light']) .nav-item.active { 
-      color: #ffffff !important; 
-      background: linear-gradient(135deg, #2563eb 0%, #4f46e5 50%, #7c3aed 100%);
-      box-shadow: 0 10px 25px rgba(37, 99, 235, 0.45);
-      transform: translateY(-3px) scale(1.05);
-      text-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+      text-shadow: 0 0 12px rgba(37, 99, 235, 0.3);
     }
     
     /* Light Mode System Info & Icons */
@@ -301,19 +352,45 @@ import { DashboardApiService, NotificationDto } from '../../../services/dashboar
       box-shadow: 0 6px 18px rgba(0,0,0,0.06);
       transform: scale(1.1);
     }
-    :host-context([data-theme='light']) .profile-section {
-       background: rgba(255, 255, 255, 0.6);
-       padding: 8px;
-       border-radius: 12px;
-       transition: 0.3s;
-       cursor: pointer;
+    :host-context([data-theme='light']) .profile-avatar {
+       border-color: rgba(37, 99, 235, 0.3);
     }
-    :host-context([data-theme='light']) .profile-section:hover {
-       background: #ffffff;
-       transform: scale(1.05);
-       box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+    :host-context([data-theme='light']) .profile-avatar:hover {
+       border-color: #2563eb;
+       box-shadow: 0 0 12px rgba(37, 99, 235, 0.4);
     }
-    :host-context([data-theme='light']) .profile-icon { stroke: #0f172a; stroke-width: 2.8; }
+
+    /* Light Theme Dropdowns */
+    :host-context([data-theme='light']) .dropdown-menu {
+       background: rgba(255, 255, 255, 0.98);
+       border: 1px solid rgba(0, 0, 0, 0.1);
+       box-shadow: 0 10px 40px rgba(0,0,0,0.15);
+    }
+    :host-context([data-theme='light']) .dd-item {
+       color: #334155;
+    }
+    :host-context([data-theme='light']) .dd-item:hover {
+       background: rgba(37, 99, 235, 0.08);
+       color: #0f172a;
+    }
+    :host-context([data-theme='light']) .dd-item.logout-btn {
+       color: #dc2626;
+    }
+    :host-context([data-theme='light']) .dd-item.logout-btn:hover {
+       background: rgba(220, 38, 38, 0.08);
+       color: #b91c1c;
+    }
+    :host-context([data-theme='light']) .dd-header {
+       color: #0f172a;
+       border-bottom-color: rgba(0, 0, 0, 0.1);
+    }
+    :host-context([data-theme='light']) .clear-btn {
+       color: #2563eb;
+    }
+    :host-context([data-theme='light']) .clear-btn:hover {
+       background: rgba(37, 99, 235, 0.1);
+       color: #1d4ed8;
+    }
   `]
 })
 export class NavbarComponent implements OnInit {
@@ -323,6 +400,9 @@ export class NavbarComponent implements OnInit {
   showNotifications = false;
   showProfileMenu = false;
   currentDate = new Date();
+  profilePicUrl: string = '';
+
+  readonly fallbackAvatar = 'data:image/svg+xml;charset=utf-8,%3Csvg xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22 viewBox%3D%220 0 24 24%22 fill%3D%22none%22 stroke%3D%22%2394a3b8%22 stroke-width%3D%222%22 stroke-linecap%3D%22round%22 stroke-linejoin%3D%22round%22%3E%3Cpath d%3D%22M20 21v-2a4 4 0 0 0-4-4H4a4 4 0 0 0-4 4v2%22%2F%3E%3Ccircle cx%3D%2212%22 cy%3D%227%22 r%3D%224%22%2F%3E%3C%2Fsvg%3E';
 
   constructor(
     public authService: AuthService,
@@ -336,8 +416,26 @@ export class NavbarComponent implements OnInit {
   }
 
   ngOnInit(): void {
-    this.authService.currentUser$.subscribe(u => this.currentUser = u);
+    this.authService.currentUser$.subscribe(u => {
+      this.currentUser = u;
+      if (u?.profilePictureUrl) {
+        this.profilePicUrl = this.resolveUrl(u.profilePictureUrl);
+      } else {
+        this.profilePicUrl = this.fallbackAvatar;
+      }
+    });
     this.dashboardApi.getNotifications().subscribe(n => this.notifications = n);
+  }
+
+  resolveUrl(url: string): string {
+    if (!url) return this.fallbackAvatar;
+    if (url.startsWith('http')) return url;
+    const baseUrl = `http://localhost:5083${url}`;
+    return `${baseUrl}?v=${new Date().getTime()}`;
+  }
+
+  handleImageError(event: any) {
+    event.target.src = this.fallbackAvatar;
   }
 
   get userRole(): string {

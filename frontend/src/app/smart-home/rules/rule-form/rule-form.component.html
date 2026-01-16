@@ -96,23 +96,24 @@
                     </div>
                 </div>
 
-                <!-- Step 5: Choose Action -->
+                <!-- Step 5: Choose Actions -->
                 <div class="form-section">
                     <div class="section-number">5</div>
                     <div class="section-content">
-                        <label class="section-label">What should happen?</label>
+                        <label class="section-label">What should happen? (Select one or more)</label>
                         <div class="action-grid">
                             <button type="button" *ngFor="let act of actions" class="action-btn"
-                                [class.active]="formData.action === act.value" (click)="formData.action = act.value">
+                                [class.active]="hasAction(act.value)" (click)="toggleAction(act.value)">
                                 <span class="action-icon">{{act.icon}}</span>
                                 <span class="action-label">{{act.label}}</span>
+                                <span class="check-mark" *ngIf="hasAction(act.value)">✓</span>
                             </button>
                         </div>
                     </div>
                 </div>
 
-                <!-- Step 6: Notification Methods (only if action is notify) -->
-                <div class="form-section" *ngIf="formData.action === 'notify'">
+                <!-- Step 6: Notification Methods (only if notify action is selected) -->
+                <div class="form-section" *ngIf="hasAction('notify')">
                     <div class="section-number">6</div>
                     <div class="section-content">
                         <label class="section-label">How would you like to be notified?</label>
@@ -128,13 +129,27 @@
                     </div>
                 </div>
 
-                <!-- Target Device (for non-notify actions) -->
-                <div class="form-section" *ngIf="formData.action !== 'notify'">
+                <!-- Device Selection for Turn On action -->
+                <div class="form-section" *ngIf="hasAction('turn_on')">
                     <div class="section-number">6</div>
                     <div class="section-content">
-                        <label class="section-label">Target Device</label>
-                        <select [(ngModel)]="formData.actionDevice" name="actionDevice" class="form-input select">
-                            <option value="System">System</option>
+                        <label class="section-label">Which device to turn ON?</label>
+                        <select [(ngModel)]="formData.actionDevices.turn_on" name="actionDeviceTurnOn" class="form-input select" required>
+                            <option value="">Select device...</option>
+                            <option *ngFor="let device of devices" [value]="device.name">
+                                {{device.name}}
+                            </option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Device Selection for Turn Off action -->
+                <div class="form-section" *ngIf="hasAction('turn_off')">
+                    <div class="section-number">6</div>
+                    <div class="section-content">
+                        <label class="section-label">Which device to turn OFF?</label>
+                        <select [(ngModel)]="formData.actionDevices.turn_off" name="actionDeviceTurnOff" class="form-input select" required>
+                            <option value="">Select device...</option>
                             <option *ngFor="let device of devices" [value]="device.name">
                                 {{device.name}}
                             </option>

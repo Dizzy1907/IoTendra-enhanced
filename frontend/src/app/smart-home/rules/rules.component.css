@@ -37,16 +37,7 @@
   flex-direction: column;
 }
 
-.rule-card::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 4px;
-  height: 100%;
-  background: var(--pri);
-  transition: .3s;
-}
+/* Blue left border removed per user request */
 
 .rule-card:hover {
   transform: translateY(-6px);
@@ -59,9 +50,7 @@
   filter: grayscale(0.8);
 }
 
-.rule-card.inactive::before {
-  background: var(--mut);
-}
+/* Inactive card border also removed */
 
 /* TOGGLE SWITCH */
 /* TOGGLE SWITCH - REDESIGNED */
@@ -214,6 +203,29 @@ input:checked+.slider:before {
 .create-btn {
   margin-left: auto;
   white-space: nowrap;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: linear-gradient(135deg, #3b82f6 0%, #06b6d4 100%);
+  border: none;
+  color: white;
+  padding: 12px 24px;
+  border-radius: 12px;
+  font-size: 0.95rem;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 8px 24px rgba(59, 130, 246, 0.4);
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.create-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 32px rgba(59, 130, 246, 0.5);
+  background: linear-gradient(135deg, #2563eb 0%, #0891b2 100%);
+}
+
+.create-btn svg {
+  stroke: white;
 }
 
 @media (max-width: 1000px) {
@@ -266,21 +278,7 @@ input:checked+.slider:before {
   background: rgba(100, 100, 100, 0.3);
 }
 
-.status-line {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 3px;
-  background: var(--mut);
-  opacity: 0.3;
-  transition: .3s;
-}
-
-.status-line.active {
-  background: linear-gradient(90deg, #3b82f6, #06b6d4);
-  opacity: 1;
-}
+/* Status line removed per user request */
 
 /* HEADER */
 .card-header {
@@ -350,6 +348,13 @@ input:checked+.slider:before {
   display: flex;
   flex-direction: column;
   justify-content: center;
+}
+
+.rule-description {
+  color: #cbd5e1;
+  font-size: 0.95rem;
+  line-height: 1.6;
+  font-weight: 500;
 }
 
 .story-flow {
@@ -512,6 +517,11 @@ input:checked+.slider:before {
 :host-context([data-theme='light']) .detail {
   color: #475569 !important;
   /* Slate */
+  font-weight: 600;
+}
+
+:host-context([data-theme='light']) .rule-description {
+  color: #334155 !important;
   font-weight: 600;
 }
 

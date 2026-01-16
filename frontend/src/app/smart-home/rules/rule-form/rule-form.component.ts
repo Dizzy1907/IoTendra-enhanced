@@ -20,9 +20,9 @@ export class RuleFormComponent implements OnInit, OnChanges {
   devices: RuleDevice[] = [];
 
   ruleTypes: { value: RuleType; label: string; description: string; icon: string }[] = [
-    { value: 'threshold', label: 'Threshold Alert', description: 'Trigger when value crosses a limit', icon: '📊' },
-    { value: 'no_data', label: 'Sensor Offline', description: 'Trigger when sensor stops sending data', icon: '📡' },
-    { value: 'spike', label: 'Spike Detection', description: 'Trigger when value changes rapidly', icon: '⚡' }
+    { value: 'threshold', label: 'Value Limit', description: 'When sensor value crosses a limit', icon: '📊' },
+    { value: 'no_data', label: 'Device Offline', description: 'When device stops responding', icon: '📡' },
+    { value: 'spike', label: 'Sudden Change', description: 'When value changes quickly', icon: '⚡' }
   ];
 
   operators: { value: Operator; label: string }[] = [
@@ -36,8 +36,7 @@ export class RuleFormComponent implements OnInit, OnChanges {
   actions: { value: string; label: string; icon: string }[] = [
     { value: 'notify', label: 'Send Notification', icon: '🔔' },
     { value: 'turn_on', label: 'Turn On Device', icon: '💡' },
-    { value: 'turn_off', label: 'Turn Off Device', icon: '🔌' },
-    { value: 'set_color', label: 'Set Color', icon: '🎨' }
+    { value: 'turn_off', label: 'Turn Off Device', icon: '🔌' }
   ];
 
   notificationOptions: { value: NotificationMethod; label: string; icon: string }[] = [
@@ -53,8 +52,13 @@ export class RuleFormComponent implements OnInit, OnChanges {
     ruleType: 'threshold' as RuleType,
     operator: '>' as Operator,
     threshold: 25,
+    actions: ['notify'] as string[],
     action: 'notify',
     actionDevice: 'System',
+    actionDevices: {
+      turn_on: '',
+      turn_off: ''
+    },
     notificationMethods: ['web'] as NotificationMethod[],
     isActive: true
   };
@@ -68,14 +72,20 @@ export class RuleFormComponent implements OnInit, OnChanges {
   ngOnChanges() {
     if (this.rule) {
       // Parse existing rule into form data
+      const action = this.rule.action || 'notify';
       this.formData = {
         name: this.rule.name || '',
         triggerDevice: this.rule.triggerDevice || '',
         ruleType: this.parseRuleType(this.rule.condition),
         operator: this.parseOperator(this.rule.condition),
         threshold: this.parseThreshold(this.rule.condition),
-        action: this.rule.action || 'notify',
+        actions: [action],
+        action: action,
         actionDevice: this.rule.actionDevice || 'System',
+        actionDevices: {
+          turn_on: action === 'turn_on' ? (this.rule.actionDevice || '') : '',
+          turn_off: action === 'turn_off' ? (this.rule.actionDevice || '') : ''
+        },
         notificationMethods: this.rule.notificationMethods || ['web'],
         isActive: this.rule.isActive ?? true
       };
@@ -101,6 +111,21 @@ export class RuleFormComponent implements OnInit, OnChanges {
         this.devices = [];
       }
     });
+  }
+
+  toggleAction(actionValue: string) {
+    const idx = this.formData.actions.indexOf(actionValue);
+    if (idx > -1) {
+      this.formData.actions.splice(idx, 1);
+    } else {
+      this.formData.actions.push(actionValue);
+    }
+    // Update legacy action field for backward compatibility
+    this.formData.action = this.formData.actions[0] || 'notify';
+  }
+
+  hasAction(actionValue: string): boolean {
+    return this.formData.actions.includes(actionValue);
   }
 
   toggleNotification(method: NotificationMethod) {
@@ -140,28 +165,59 @@ export class RuleFormComponent implements OnInit, OnChanges {
       return;
     }
 
+    // Validate that at least one action is selected
+    if (this.formData.actions.length === 0) {
+      alert('Please select at least one action.');
+      return;
+    }
+
     const condition = this.rulesService.buildCondition(
       this.formData.ruleType,
       this.formData.operator,
       this.formData.threshold
     );
 
-    const ruleToSave: AutomationRule = {
-      id: this.rule?.id,
-      name: this.formData.name,
-      triggerDevice: this.formData.triggerDevice,
-      condition: condition,
-      actionDevice: this.formData.actionDevice,
-      action: this.formData.action,
-      actionParameters: JSON.stringify({ notificationMethods: this.formData.notificationMethods }),
-      isActive: this.formData.isActive,
-      ruleType: this.formData.ruleType,
-      operator: this.formData.operator,
-      threshold: this.formData.threshold,
-      notificationMethods: this.formData.notificationMethods
-    };
+    // Note: Currently saving as separate rules for each action
+    // The backend expects one action per rule
+    this.formData.actions.forEach((actionType, index) => {
+      let actionDevice = 'System';
+      let actionValue = actionType;
 
-    this.save.emit(ruleToSave);
+      // Determine action device based on action type
+      if (actionType === 'turn_on') {
+        actionDevice = this.formData.actionDevices.turn_on || 'System';
+        actionValue = 'TurnOn';
+      } else if (actionType === 'turn_off') {
+        actionDevice = this.formData.actionDevices.turn_off || 'System';
+        actionValue = 'TurnOff';
+      } else if (actionType === 'notify') {
+        actionDevice = 'System';
+        actionValue = 'SystemAlert';
+      }
+
+      const ruleName = this.formData.actions.length > 1
+        ? `${this.formData.name} - Action ${index + 1}`
+        : this.formData.name;
+
+      const ruleToSave: AutomationRule = {
+        id: index === 0 ? this.rule?.id : undefined, // Only first rule keeps the original ID when editing
+        name: ruleName,
+        triggerDevice: this.formData.triggerDevice,
+        condition: condition,
+        actionDevice: actionDevice,
+        action: actionValue,
+        actionParameters: JSON.stringify({
+          notificationMethods: actionType === 'notify' ? this.formData.notificationMethods : []
+        }),
+        isActive: this.formData.isActive,
+        ruleType: this.formData.ruleType,
+        operator: this.formData.operator,
+        threshold: this.formData.threshold,
+        notificationMethods: actionType === 'notify' ? this.formData.notificationMethods : []
+      };
+
+      this.save.emit(ruleToSave);
+    });
   }
 
   // Parsing helpers for editing existing rules

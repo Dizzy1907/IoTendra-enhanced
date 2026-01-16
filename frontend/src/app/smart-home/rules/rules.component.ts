@@ -143,4 +143,46 @@ export class RulesComponent implements OnInit {
     this.showForm = false;
     this.selectedRule = null;
   }
+
+  // Convert technical rule format to plain, user-friendly language
+  getFriendlyDescription(rule: AutomationRule): { when: string; then: string } {
+    const condition = rule.condition || '';
+    const action = rule.action || '';
+    const actionDevice = rule.actionDevice || '';
+    const triggerDevice = rule.triggerDevice || '';
+
+    let description = '';
+
+    // Build natural language description
+    if (condition.includes('NoData')) {
+      const minutes = parseInt(condition.match(/\d+/)?.[0] || '5');
+      description = `If device did not send data in last ${minutes} minute${minutes > 1 ? 's' : ''}, notify the user`;
+    } else if (condition.includes('Value >') || condition.includes('>')) {
+      const value = condition.match(/\d+/)?.[0] || '';
+      if (action.includes('SystemAlert') || action.includes('Alert')) {
+        description = `If value exceeds ${value}, notify the user`;
+      } else if (action.includes('TurnOn') || action === 'ON') {
+        description = `If value exceeds ${value}, turn on ${actionDevice}`;
+      } else if (action.includes('TurnOff') || action === 'OFF') {
+        description = `If value exceeds ${value}, turn off ${actionDevice}`;
+      }
+    } else if (condition.includes('Value <') || condition.includes('<')) {
+      const value = condition.match(/\d+/)?.[0] || '';
+      if (action.includes('SystemAlert') || action.includes('Alert')) {
+        description = `If value drops below ${value}, notify the user`;
+      } else if (action.includes('TurnOn') || action === 'ON') {
+        description = `If value drops below ${value}, turn on ${actionDevice}`;
+      } else if (action.includes('TurnOff') || action === 'OFF') {
+        description = `If value drops below ${value}, turn off ${actionDevice}`;
+      }
+    } else if (condition.includes('SpikePercent')) {
+      const percent = condition.match(/\d+/)?.[0] || '';
+      description = `If value changes by more than ${percent}%, notify the user`;
+    } else {
+      // Fallback for unknown patterns
+      description = `When ${condition}, ${action}`;
+    }
+
+    return { when: description, then: '' };
+  }
 }
