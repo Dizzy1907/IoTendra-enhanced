@@ -101,13 +101,41 @@ export class DeviceService {
      */
     private updateDeviceStateOptimistically(deviceId: string): void {
         const currentDevices = this.devicesSubject.value;
+        const targetDevice = currentDevices.find(d => d.id === deviceId);
+
+        if (!targetDevice) return;
+
         const updatedDevices = currentDevices.map(device => {
+            // Toggle the clicked device
             if (device.id === deviceId) {
                 return { ...device, isActive: !device.isActive };
             }
+
+            // Auto-close pair window when opening one side
+            if (!targetDevice.isActive && this.isWindowDevice(targetDevice.name)) {
+                const pairWindowName = this.getPairWindowName(targetDevice.name);
+                if (pairWindowName && device.name === pairWindowName && device.isActive) {
+                    return { ...device, isActive: false };
+                }
+            }
+
             return device;
         });
         this.devicesSubject.next(updatedDevices);
+    }
+
+    private isWindowDevice(deviceName: string): boolean {
+        return deviceName.toLowerCase().includes('window');
+    }
+
+    private getPairWindowName(deviceName: string): string | null {
+        // Kitchen Window 1 - Left <-> Kitchen Window 1 - Right
+        if (deviceName.includes('- Left')) {
+            return deviceName.replace('- Left', '- Right');
+        } else if (deviceName.includes('- Right')) {
+            return deviceName.replace('- Right', '- Left');
+        }
+        return null;
     }
 
     renameDevice(deviceId: string, newName: string): Observable<any> {
