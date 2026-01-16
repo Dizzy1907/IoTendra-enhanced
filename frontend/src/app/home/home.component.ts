@@ -15,7 +15,7 @@ import {
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { CommonModule, DatePipe } from '@angular/common';
-import { RouterLink, ActivatedRoute, Router } from '@angular/router';
+import { Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { Chart, registerables } from 'chart.js';
 import { Subscription, combineLatest } from 'rxjs';
@@ -56,7 +56,7 @@ export interface RoomVM {
 @Component({
   selector: 'app-home',
   standalone: true,
-  imports: [CommonModule, FormsModule, HttpClientModule, RouterLink],
+  imports: [CommonModule, FormsModule, HttpClientModule],
   providers: [DatePipe],
   template: `
     <div class="cyber-shell" [attr.data-theme]="theme$ | async" [class.child-theme]="isChildUser" [ngClass]="{'child-theme': isChildUser}">
@@ -3000,7 +3000,6 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
   // Dependencies
   public api = inject(DashboardApiService);
   public themeService = inject(ThemeService);
-  private route = inject(ActivatedRoute);
   private ngZone = inject(NgZone);
   private router = inject(Router);
   public authService = inject(AuthService);
