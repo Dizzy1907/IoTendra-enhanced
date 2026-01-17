@@ -16,12 +16,11 @@ namespace IoTendra.Application.Features.SmartScenes.Queries.GetTemplates
         {
             var templates = new List<object>
             {
-                new { type = SceneTemplateType.GoodMorning, allowedSensors = new[] { "Curtain" }, description = "Opens curtains in the morning." },
-                new { type = SceneTemplateType.CinemaMode, allowedSensors = new[] { "Light" }, description = "Dims lights for movies." },
-                new { type = SceneTemplateType.Away, allowedSensors = new[] { "Motion", "WaterLeak" }, description = "Monitors for activity and leaks." },
-                new { type = SceneTemplateType.Relax, allowedSensors = new[] { "Temperature" }, description = "Sets comfortable temperature." },
-                new { type = SceneTemplateType.Safety, allowedSensors = new[] { "Smoke", "CO2" }, description = "Monitors smoke and CO2 levels." },
-                new { type = SceneTemplateType.Custom, allowedSensors = new[] { "Any" }, description = "Custom configuration." }
+                new { type = SceneTemplateType.GoodMorning, allowedSensors = new[] { "Curtain" }, description = "Opens all curtains at 8:00 AM in Kitchen, Parent Bedroom, and Kids Room" },
+                new { type = SceneTemplateType.CinemaMode, allowedSensors = new[] { "Light", "Curtain" }, description = "Closes all curtains and lights in Kids Room for movie time" },
+                new { type = SceneTemplateType.Away, allowedSensors = new[] { "Light", "Window", "Door", "Curtain" }, description = "Closes all lights, windows, doors, and curtains for home security" },
+                new { type = SceneTemplateType.Relax, allowedSensors = new[] { "Light", "Window", "Door", "Curtain" }, description = "Parent Bedroom: Opens left window, dims ceiling lights, turns on night light, closes door, opens curtain" },
+                new { type = SceneTemplateType.Custom, allowedSensors = new[] { "Any" }, description = "Custom configuration" }
             };
             
             return await Task.FromResult(templates);

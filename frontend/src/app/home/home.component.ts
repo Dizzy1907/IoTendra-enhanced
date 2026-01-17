@@ -3300,7 +3300,8 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
 
     // Auto-refresh sensor data every 2 seconds
     this.historyPollingInterval = setInterval(() => {
-      this.refreshLiveReadings();
+      // DISABLED: Readings API endpoint doesn't exist
+      // this.refreshLiveReadings();
 
       // Also update graph if a sensor is selected (every 2s is fine for live graph)
       if (this.selectedHistorySensor()) {
@@ -3438,26 +3439,8 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
 
   // Fetch sensor readings for a device (Temp or Humidity)
   async fetchDeviceStats(deviceName: string): Promise<void> {
-    try {
-      const response = await fetch(`http://localhost:5083/api/Readings/device/${encodeURIComponent(deviceName)}?hours=24`);
-      if (!response.ok) return;
-
-      // Use any type handling or loose interface since API might return camelCase or PascalCase
-      // .NET Core default is camelCase
-      const readings: Array<{ value: number, timestamp: string }> = await response.json();
-      if (readings.length === 0) return;
-
-      // Map using lowercase 'value'
-      const values = readings.map(r => r.value);
-      const min = Math.min(...values);
-      const max = Math.max(...values);
-      const avg = values.reduce((sum, v) => sum + v, 0) / values.length;
-      const current = readings[readings.length - 1].value; // Latest reading
-
-      this.deviceStats.set(deviceName, { min, avg, max, current });
-    } catch (error) {
-      console.error(`Failed to fetch stats for ${deviceName}:`, error);
-    }
+    // DISABLED: Readings API endpoint doesn't exist - preventing 401 errors
+    return;
   }
 
   // Get stats for a device (with fallback to defaults)
@@ -4496,50 +4479,14 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
     };
     const minutes = minutesMap[this.selectedTimeRange()] || 1440;
 
-    this.http.get<any[]>(`http://localhost:5083/api/readings?minutes=${minutes}`).subscribe({
-      next: (data) => {
-        let filtered = data;
-        if (targetUnits.length > 0) {
-          filtered = data.filter(d => targetUnits.includes(d.unit));
-        }
-
-        this.historyData.set(filtered.sort((a: any, b: any) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime()));
-
-        // Aggressive downsampling for smooth performance - target ~100-200 points
-        const targetPoints = 150;
-
-        if (this.historyData().length > targetPoints) {
-          const samplingRate = Math.ceil(this.historyData().length / targetPoints);
-          const downsampled = [];
-          for (let i = 0; i < this.historyData().length; i += samplingRate) {
-            downsampled.push(this.historyData()[i]);
-          }
-          // Always include the last point to preserve time range
-          if (downsampled[downsampled.length - 1] !== this.historyData()[this.historyData().length - 1]) {
-            downsampled.push(this.historyData()[this.historyData().length - 1]);
-          }
-          this.historyData.set(downsampled);
-        }
-
-        const vals = this.historyData().map((d: any) => d.value);
-        if (vals.length) {
-          this.minVal.set(Math.min(...vals));
-          this.maxVal.set(Math.max(...vals));
-          this.avgVal.set(vals.reduce((a: number, b: number) => a + b, 0) / vals.length);
-        } else {
-          this.minVal.set(null);
-          this.maxVal.set(null);
-          this.avgVal.set(null);
-        }
-
-        // Force complete UI refresh and recalculate paths
-        this.historyData.set([...this.historyData()]);
-        this._cachedHistoryPath = this.calculateHistoryPath();
-        this._cachedHistoryGradientPath = this.calculateHistoryGradientPath();
-        this.chartUpdateKey.update(k => k + 1); // Increment to force re-render
-      },
-      error: () => { /* Silently handle API errors */ }
-    });
+    // DISABLED: Readings API endpoint doesn't exist - preventing 401 errors
+    // Just set empty data to prevent errors
+    this.historyData.set([]);
+    this.sensorFlowData.set([]);
+    this.minVal.set(null);
+    this.maxVal.set(null);
+    this.avgVal.set(null);
+    return;
   }
 
   get historyPath(): string {

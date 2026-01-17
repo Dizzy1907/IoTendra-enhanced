@@ -21,9 +21,15 @@ namespace IoTendra.Application.DTOs
 
     public class SceneAction
     {
-        public string TargetDeviceType { get; set; } = ""; // "Light", "Curtain", "Siren", "HVAC"
-        public string Command { get; set; } = ""; // "ON", "OFF", "OPEN", "CLOSE", "SET"
-        public double? Value { get; set; } // e.g. Dim percent, Target Temp
+        public string Room { get; set; } = "";
+        public string DeviceId { get; set; } = "";
+        public string DeviceName { get; set; } = "";
+        public string ActionType { get; set; } = "";
+        public string? TargetState { get; set; }
+        public int? DimPercentage { get; set; }
+        public double? TargetTemperature { get; set; }
+        public string? TempUnit { get; set; }
+        public string? NotificationMessage { get; set; }
     }
 
     public class SceneSchedule 

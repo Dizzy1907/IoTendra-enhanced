@@ -60,7 +60,7 @@
                   </div>
                   <div class="ac-meta">
                     <span class="ac-template">{{ getTemplateName(s.templateType) }} Template</span>
-                    <span class="ac-sched" *ngIf="s.cronExpression">⏰ {{s.cronExpression}}</span>
+                    <span class="ac-sched" *ngIf="s.cronExpression">⏰ {{getReadableTime(s.cronExpression)}}</span>
                   </div>
                 </div>
               </div>
@@ -90,10 +90,9 @@
                 <h3>{{ customName }}</h3>
                 <div class="steps-nav">
                   <div class="step-dot" [class.active]="wizardStep >= 1">1. Rooms</div>
-                  <div class="step-dot" [class.active]="wizardStep >= 2">2. Sensors</div>
-                  <div class="step-dot" [class.active]="wizardStep >= 3">3. Actions</div>
-                  <div class="step-dot" [class.active]="wizardStep >= 4">4. Roles</div>
-                  <div class="step-dot" [class.active]="wizardStep >= 5">5. Schedule</div>
+                  <div class="step-dot" [class.active]="wizardStep >= 2">2. Actions</div>
+                  <div class="step-dot" [class.active]="wizardStep >= 3">3. Roles</div>
+                  <div class="step-dot" [class.active]="wizardStep >= 4">4. Schedule</div>
                 </div>
               </div>
             </div>
@@ -123,122 +122,66 @@
                 </div>
               </div>
 
-              <!-- STEP 2: SENSOR SELECTION -->
+              <!--STEP 2: EDIT ACTIONS -->
               <div *ngIf="wizardStep === 2" class="wizard-step">
-                <label class="step-label">Select Trigger Sensors</label>
+                <label class="step-label">Select Devices & Actions</label>
                 <div class="scroll-area">
                   <div *ngFor="let room of selectedRooms" class="room-group">
                     <h5 class="room-header">{{room.name}}</h5>
-                    <div class="sensor-list">
-                      <div *ngFor="let dev of configSensors[room.name]" class="sensor-chip"
-                        [class.active]="hasTrigger(room.name, dev.name)"
-                        (click)="hasTrigger(room.name, dev.name) ? removeTrigger(room.name, dev.name) : addTrigger(room.name, dev)">
-                        <span class="chip-icon">{{getSensorIcon(dev.name)}}</span>
-                        <span class="chip-name">{{dev.name}}</span>
-                        <span class="chip-check" *ngIf="hasTrigger(room.name, dev.name)">✓</span>
-                      </div>
-                      <div *ngIf="!configSensors[room.name]?.length" class="no-sensors">
-                        No matching sensors found in this room.
+                    <div class="device-list">
+                      <div *ngFor="let device of getDevicesForRoom(room.name)" class="device-row">
+                        <input type="checkbox" [checked]="isDeviceSelected(device.id)" (change)="toggleDevice(device)"
+                          class="device-checkbox">
+                        <span class="device-icon">{{getDeviceIcon(device.name)}}</span>
+                        <span class="device-name">{{device.name}}</span>
+                        <select *ngIf="isDeviceSelected(device.id)" [(ngModel)]="getDeviceAction(device.id).targetState"
+                          class="device-select">
+                          <option value="ON">Turn ON</option>
+                          <option value="OFF">Turn OFF</option>
+                        </select>
                       </div>
                     </div>
                   </div>
                 </div>
               </div>
 
-              <!-- STEP 3: EDIT ACTIONS -->
+              <!-- STEP 3: ROLE SELECTION -->
               <div *ngIf="wizardStep === 3" class="wizard-step">
-                <label class="step-label">Configure Actions</label>
-                <div class="scroll-area">
-                  <div *ngFor="let trigger of wizardConfig.triggers" class="action-card">
-                    <!-- Trigger Header -->
-                    <div class="act-header">
-                      <span class="act-icon">⚡</span>
-                      <div>
-                        <strong>If {{trigger.sensorType}}</strong>
-                        <div class="act-sub">in {{trigger.room}} detects activity</div>
-                      </div>
-                    </div>
-                    <div class="act-arrow">⬇️</div>
-
-                    <!-- Editable Actions Grid -->
-                    <div class="action-grid">
-                      <div *ngFor="let action of trigger.actions" class="action-edit">
-                        <div class="action-device-name">
-                          <span class="action-device-icon">{{getActionIcon(action)}}</span>
-                          <strong>{{action.deviceName}}</strong>
-                        </div>
-
-                        <!-- SET_STATE: Lights/Curtains -->
-                        <div *ngIf="action.actionType === 'SET_STATE'" class="action-controls">
-                          <select [(ngModel)]="action.targetState" class="action-select">
-                            <option value="ON">Turn ON</option>
-                            <option value="OFF">Turn OFF</option>
-                            <option value="DIM">Dim / Adjust</option>
-                          </select>
-
-                          <div *ngIf="action.targetState === 'DIM'" class="dim-control">
-                            <input type="range" min="0" max="100" [(ngModel)]="action.dimPercentage" class="dim-slider">
-                            <span class="dim-value">{{action.dimPercentage}}%</span>
-                          </div>
-                        </div>
-
-                        <!-- SET_TEMPERATURE -->
-                        <div *ngIf="action.actionType === 'SET_TEMPERATURE'" class="action-controls">
-                          <label class="temp-label">Target:</label>
-                          <div class="temp-control">
-                            <input type="number" [(ngModel)]="action.targetTemperature" min="10" max="35" step="0.5"
-                              class="temp-input">
-                            <span class="temp-unit">°{{action.tempUnit}}</span>
-                          </div>
-                        </div>
-
-                        <!-- NOTIFY: Alarm sensors -->
-                        <div *ngIf="action.actionType === 'NOTIFY'" class="action-controls">
-                          <input type="text" [(ngModel)]="action.notificationMessage" placeholder="Alert message"
-                            class="notify-input">
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div *ngIf="wizardConfig.triggers.length === 0" class="empty-state-text">
-                    No triggers configured.
-                  </div>
-                </div>
-              </div>
-
-              <!-- STEP 4: ROLE SELECTION -->
-              <div *ngIf="wizardStep === 4" class="wizard-step">
                 <label class="step-label">Select Roles That Can See This Scene</label>
                 <div class="role-grid">
-                  <div class="role-card" *ngFor="let role of availableRoles" 
-                       (click)="toggleRole(role.id)"
-                       [class.selected]="isRoleSelected(role.id)">
+                  <div class="role-card" *ngFor="let role of availableRoles" (click)="toggleRole(role.id)"
+                    [class.selected]="isRoleSelected(role.id)" [class.disabled]="isRoleDisabled(role.id)">
                     <div class="role-icon">👤</div>
                     <div class="role-info">
                       <span class="role-name">{{role.name}}</span>
                       <span class="role-desc">{{role.description}}</span>
+                      <span class="role-required" *ngIf="isRoleDisabled(role.id)">Always Required</span>
                     </div>
                     <div class="role-check" *ngIf="isRoleSelected(role.id)">✓</div>
                   </div>
                 </div>
-                <div class="role-hint">
-                  Only users with selected roles will be able to see and use this scene.
-                </div>
               </div>
 
-              <!-- STEP 5: SCHEDULE & NAME -->
-              <div *ngIf="wizardStep === 5 || wizardStep === 6" class="wizard-step">
+              <!-- STEP 4: SCHEDULE & NAME -->
+              <div *ngIf="wizardStep === 4 || wizardStep === 5" class="wizard-step">
                 <div class="form-group">
                   <label>Scene Name</label>
                   <input type="text" [(ngModel)]="customName">
                 </div>
                 <div class="form-group">
-                  <label>Schedule (Cron Definition)</label>
-                  <div class="sched-input-group">
-                    <input type="text" [(ngModel)]="cronExpression" placeholder="e.g. 0 8 * * *">
-                    <span class="sched-hint">Leave blank for event-only</span>
+                  <label>Schedule (Run Daily At)</label>
+                  <div class="time-picker">
+                    <select [(ngModel)]="scheduleHour" class="time-select">
+                      <option value="">--</option>
+                      <option *ngFor="let h of hours" [value]="h">{{h < 10 ? '0' + h : h}}</option>
+                    </select>
+                    <span class="time-separator">:</span>
+                    <select [(ngModel)]="scheduleMinute" class="time-select">
+                      <option value="">--</option>
+                      <option *ngFor="let m of minutes" [value]="m">{{m < 10 ? '0' + m : m}}</option>
+                    </select>
                   </div>
+                  <span class="sched-hint">Leave empty for manual activation only</span>
                 </div>
               </div>
 

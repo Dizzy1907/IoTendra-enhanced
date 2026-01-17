@@ -3,8 +3,7 @@ export enum SceneTemplateType {
     CinemaMode = 1,
     Away = 2,
     Relax = 3,
-    Safety = 4,
-    Custom = 5
+    Custom = 4
 }
 
 export interface SmartScene {
@@ -62,25 +61,21 @@ export interface SceneTrigger {
 export interface SceneAction {
     room: string;
     deviceId: string;
-    deviceName: string;
+    deviceName: string; // Backend expects this
 
     // Action Type
     actionType: 'SET_STATE' | 'SET_TEMPERATURE' | 'NOTIFY';
 
     // For SET_STATE (Lights, Curtains)
-    targetState?: 'ON' | 'OFF' | 'DIM';
-    dimPercentage?: number; // 0-100, only when targetState = 'DIM'
+    targetState?: 'ON' | 'OFF' | 'DIM'; // Backend expects this
+    dimPercentage?: number;
 
     // For SET_TEMPERATURE
-    targetTemperature?: number; // e.g., 22
+    targetTemperature?: number;
     tempUnit?: 'C' | 'F';
 
-    // For NOTIFY (Alarm sensors)
+    // For NOTIFY
     notificationMessage?: string;
-
-    // Legacy fields for backward compatibility
-    command?: string;
-    value?: any;
 }
 
 export interface SceneSchedule {

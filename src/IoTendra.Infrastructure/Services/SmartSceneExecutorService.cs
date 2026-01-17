@@ -125,20 +125,18 @@ namespace IoTendra.Infrastructure.Services
 
         private async Task ExecuteActionAsync(SceneAction action, string room, IApplicationDbContext context)
         {
-            // Find target device in room
-            // Action.TargetDeviceType e.g. "Light"
             var targetDevice = await context.Devices
-                .Where(d => d.Room == room && d.Name.Contains(action.TargetDeviceType))
+                .Where(d => d.Room == room && d.Name == action.DeviceName)
                 .FirstOrDefaultAsync();
 
             if (targetDevice != null)
             {
-                _logger.LogInformation($"🚀 EXECUTING ACTION: {action.Command} on {targetDevice.Name} ({action.Value})");
+                _logger.LogInformation($"🚀 EXECUTING ACTION: {action.TargetState} on {targetDevice.Name}");
                 // TODO: Publish MQTT Command
             }
             else
             {
-                _logger.LogWarning($"Action Target Not Found: {action.TargetDeviceType} in {room}");
+                _logger.LogWarning($"Action Target Not Found: {action.DeviceName} in {room}");
             }
         }
     }

@@ -34,15 +34,21 @@ export class ScenesComponent implements OnInit {
    selectedRooms: RoomVM[] = [];
 
    // Wizard State
-   wizardStep: number = 0; // 0=Template, 1=Rooms, 2=Sensors, 3=Actions, 4=Schedule, 5=Result
+   wizardStep: number = 0; // 0=Template, 1=Rooms, 2=Actions, 3=Roles, 4=Schedule, 5=Result
    wizardConfig: SmartSceneConfig = { roomNames: [], triggers: [], schedule: { cron: '', days: [], time: '' } };
-   configSensors: { [room: string]: Device[] } = {}; // Available sensors per room for this template
+   configSensors: { [room: string]: Device[] } = {}; // DEPRECATED: Will be removed
 
    // Form Data
    customName: string = '';
    cronExpression: string = '';
    tempImage: string | null = null;
    selectedRoles: string[] = []; // New field for role selection
+
+   // Time Picker for Schedule
+   scheduleHour: string = '';
+   scheduleMinute: string = '';
+   hours: number[] = Array.from({ length: 24 }, (_, i) => i);
+   minutes: number[] = Array.from({ length: 60 }, (_, i) => i);
 
    // Available roles for selection
    availableRoles: Role[] = [];
@@ -124,20 +130,38 @@ export class ScenesComponent implements OnInit {
 
    refreshScenes() {
       this.smartSceneService.getAll().subscribe(scenes => {
+         console.log('[SCENE DEBUG] All scenes from backend:', scenes);
          // Filter scenes based on user role permissions
          this.smartScenes = scenes.filter(scene => this.canViewScene(scene));
+         console.log('[SCENE DEBUG] Filtered scenes:', this.smartScenes);
       });
    }
 
    canViewScene(scene: SmartScene): boolean {
       // If no role restrictions, everyone can see it
       if (!scene.allowedRoleIds || scene.allowedRoleIds.length === 0) {
+         console.log('[SCENE DEBUG] No role restrictions for scene:', scene.name);
          return true;
       }
 
-      // Check if user's role is in allowed roles
-      const userRole = this.auth.getUserRole();
-      return scene.allowedRoleIds.includes(userRole || '');
+      // Get user's role name
+      const userRoleName = this.auth.getUserRole();
+      console.log('[SCENE DEBUG] User role name:', userRoleName);
+      console.log('[SCENE DEBUG] Available roles:', this.availableRoles);
+      console.log('[SCENE DEBUG] Scene allowed role IDs:', scene.allowedRoleIds);
+
+      if (!userRoleName) return false;
+
+      // Find the role ID from the role name
+      const userRole = this.availableRoles.find(r => r.name === userRoleName);
+      console.log('[SCENE DEBUG] Found user role:', userRole);
+
+      if (!userRole) return false;
+
+      // Check if user's role ID is in allowed roles
+      const canView = scene.allowedRoleIds.includes(userRole.id);
+      console.log('[SCENE DEBUG] Can view scene?', canView);
+      return canView;
    }
 
    // HELPERS
@@ -147,8 +171,7 @@ export class ScenesComponent implements OnInit {
          1: 'Cinema Mode',  // CinemaMode
          2: 'Away Mode',    // Away
          3: 'Relax Mode',   // Relax
-         4: 'Safety Mode',  // Safety
-         5: 'Custom Scene'  // Custom
+         4: 'Custom Scene'  // Custom
       };
 
       // Handle both enum values and numbers
@@ -163,14 +186,54 @@ export class ScenesComponent implements OnInit {
 
    startWizard(t: SceneTemplate) {
       this.activeTemplate = t;
-      this.selectedRooms = [];
+
+      // Pre-select default rooms based on template type
+      this.selectedRooms = this.getDefaultRoomsForTemplate(t.type);
+
       // Default to all roles initially
       this.selectedRoles = this.availableRoles.map(r => r.id);
       this.wizardConfig = { roomNames: [], triggers: [], schedule: { cron: '', days: [], time: '' } };
       this.customName = `${this.getTemplateName(t.type)} Routine`;
-      this.cronExpression = '';
+
+      // Pre-configure schedule for specific templates
+      const templateType = typeof t.type === 'number' ? t.type : Number(t.type);
+      if (templateType === 0) {
+         // Good Morning: 8:00 AM daily
+         this.scheduleHour = '8';
+         this.scheduleMinute = '0';
+      } else {
+         this.scheduleHour = '';
+         this.scheduleMinute = '';
+      }
+
       this.tempImage = this.getTemplateImage(t.type);
       this.wizardStep = 1; // Go to Room Selection
+   }
+
+   getDefaultRoomsForTemplate(templateType: SceneTemplateType | number): RoomVM[] {
+      const typeNumber = typeof templateType === 'number' ? templateType : Number(templateType);
+      const defaultRoomNames: string[] = [];
+
+      switch (typeNumber) {
+         case 0: // GoodMorning - Kitchen, Parent Bedroom, Kids Room
+            defaultRoomNames.push('Kitchen', 'Parent Bedroom', 'Kids Room');
+            break;
+         case 1: // CinemaMode - Kids Room
+            defaultRoomNames.push('Kids Room');
+            break;
+         case 2: // Away - All rooms
+            return this.rooms; // Select all rooms
+         case 3: // Relax - Parent Bedroom
+            defaultRoomNames.push('Parent Bedroom');
+            break;
+         default: // Custom or unknown - no pre-selection
+            return [];
+      }
+
+      // Filter rooms that match the default room names
+      return this.rooms.filter(room =>
+         defaultRoomNames.some(name => room.name.toLowerCase() === name.toLowerCase())
+      );
    }
 
    nextStep() {
@@ -179,25 +242,23 @@ export class ScenesComponent implements OnInit {
             this.showToast('Select at least one room', 'error');
             return;
          }
-         this.prepareSensorStep();
-         this.wizardStep = 2;
-      } else if (this.wizardStep === 2) { // Sensors
-         if (this.wizardConfig.triggers.length === 0) {
-            this.showToast('Select at least one sensor', 'error');
+         this.prepareActionsStep(); // NEW: Skip sensors, go directly to actions
+         this.wizardStep = 2; // Go to Actions
+      } else if (this.wizardStep === 2) { // Actions
+         if (this.wizardConfig.triggers.length === 0 || this.wizardConfig.triggers[0]?.actions.length === 0) {
+            this.showToast('No actions configured', 'error');
             return;
          }
-         this.wizardStep = 3; // Actions
-      } else if (this.wizardStep === 3) { // Actions
-         // Actions are auto-filled, user can edit. Proceeds.
-         this.wizardStep = 4; // Role Selection
-      } else if (this.wizardStep === 4) { // Role Selection
+         this.wizardStep = 3; // Roles
+      } else if (this.wizardStep === 3) { // Roles
          if (this.selectedRoles.length === 0) {
             this.showToast('Select at least one role', 'error');
             return;
          }
-         this.wizardStep = 5; // Schedule
-      } else if (this.wizardStep === 5) { // Schedule
-         this.wizardStep = 6; // Review
+         this.wizardStep = 4; // Schedule
+      } else if (this.wizardStep === 4) { // Schedule
+         this.convertTimeToCron();
+         this.saveSmartScene();
       }
    }
 
@@ -206,31 +267,164 @@ export class ScenesComponent implements OnInit {
       if (this.wizardStep === 0) this.activeTemplate = null; // Exit wizard
    }
 
-   prepareSensorStep() {
-      this.configSensors = {};
-      this.wizardConfig.triggers = []; // Reset triggers when entering step 2
+   prepareActionsStep() {
+      // Create a single trigger for "Scene Activation"
+      this.wizardConfig.triggers = [];
 
-      // Debug log removed('[SENSOR DEBUG] Selected rooms:', this.selectedRooms);
-      // Debug log removed('[SENSOR DEBUG] All devices:', this.devices);
-
+      // Get all controllable devices in selected rooms
+      const allDevices: Device[] = [];
       this.selectedRooms.forEach(room => {
-         // Get ALL devices in this room - NO FILTERING
          const roomDevices = this.devices.filter(d => d.room === room.name);
-         // Debug log removed(`[SENSOR DEBUG]Devices in room "${room.name}": `, roomDevices);
-
-         // Show ALL devices in the room (no template restriction)
-         this.configSensors[room.name] = roomDevices;
-
-         // Auto-Select ALL sensors
-         this.configSensors[room.name].forEach(c => {
-            if (!this.wizardConfig.triggers.some(t => t.room === room.name && t.sensorType === c.name)) {
-               this.addTrigger(room.name, c);
-            }
-         });
+         const filteredDevices = this.filterDevicesForTemplate(roomDevices, room.name);
+         allDevices.push(...filteredDevices);
       });
 
-      // Debug log removed('[SENSOR DEBUG] Final configSensors:', this.configSensors);
-      // Debug log removed('[SENSOR DEBUG] Final triggers:', this.wizardConfig.triggers);
+      console.log('[PREPARE ACTIONS] All devices for scene:', allDevices);
+
+      // Create actions for all devices
+      const actions: SceneAction[] = allDevices
+         .filter(d => d.room && d.name) // Ensure device has room AND name
+         .map(d => {
+            const action = this.generateActionForDevice(d.room!, d);
+            if (action && d.name) {
+               action.deviceName = d.name; // Force set deviceName
+               console.log('[PREPARE ACTIONS] Created action for device:', d.name, 'Action:', action);
+            } else {
+               console.error('[PREPARE ACTIONS] Failed to create action for device:', d);
+            }
+            return action;
+         })
+         .filter(a => a !== null && a.deviceName) as SceneAction[]; // Filter out actions without deviceName
+
+      console.log('[PREPARE ACTIONS] Final actions:', actions);
+
+      // Create a single "manual/scheduled" trigger with all actions
+      const trigger: SceneTrigger = {
+         room: 'Scene',
+         sensorType: 'Manual/Scheduled Activation',
+         condition: 'ACTIVATED',
+         actions: actions
+      };
+
+      this.wizardConfig.triggers.push(trigger);
+   }
+
+   convertTimeToCron() {
+      if (this.scheduleHour !== '' && this.scheduleMinute !== '') {
+         this.cronExpression = `${this.scheduleMinute} ${this.scheduleHour} * * *`;
+      } else {
+         this.cronExpression = ''; // Manual only
+      }
+   }
+
+   getReadableTime(cronExpression: string): string {
+      if (!cronExpression) return 'Manual only';
+
+      const parts = cronExpression.split(' ');
+      if (parts.length < 2) return cronExpression;
+
+      const minute = parts[0].padStart(2, '0');
+      const hour = parts[1].padStart(2, '0');
+
+      return `${hour}:${minute}`;
+   }
+
+   getDevicesForRoom(roomName: string): Device[] {
+      // Return ALL devices for this room (no filtering)
+      return this.devices.filter(d => d.room === roomName);
+   }
+
+   isDeviceSelected(deviceId: string): boolean {
+      if (this.wizardConfig.triggers.length === 0) return false;
+      return this.wizardConfig.triggers[0].actions.some(a => a.deviceId === deviceId);
+   }
+
+   toggleDevice(device: Device) {
+      if (this.wizardConfig.triggers.length === 0) {
+         this.wizardConfig.triggers.push({
+            room: 'Scene',
+            sensorType: 'Manual/Scheduled Activation',
+            condition: 'ACTIVATED',
+            actions: []
+         });
+      }
+
+      const trigger = this.wizardConfig.triggers[0];
+      const index = trigger.actions.findIndex(a => a.deviceId === device.id);
+
+      if (index > -1) {
+         // Remove device
+         trigger.actions.splice(index, 1);
+      } else {
+         // Add device with proper deviceName
+         const action = this.generateActionForDevice(device.room!, device);
+         if (action) {
+            // Ensure deviceName is set
+            action.deviceName = device.name;
+            trigger.actions.push(action);
+         }
+      }
+   }
+
+   getDeviceAction(deviceId: string): SceneAction {
+      if (this.wizardConfig.triggers.length > 0) {
+         const action = this.wizardConfig.triggers[0].actions.find(a => a.deviceId === deviceId);
+         if (action) return action;
+      }
+      // Return default action if not found
+      return { room: '', deviceId: '', deviceName: '', actionType: 'SET_STATE', targetState: 'ON' };
+   }
+
+   getDeviceIcon(deviceName: string): string {
+      const name = deviceName.toLowerCase();
+      if (name.includes('light')) return '💡';
+      if (name.includes('curtain')) return '🪟';
+      if (name.includes('window')) return '🪟';
+      if (name.includes('door')) return '🚪';
+      if (name.includes('temp')) return '🌡️';
+      return '📱';
+   }
+
+   filterDevicesForTemplate(devices: Device[], roomName: string): Device[] {
+      if (!this.activeTemplate) return devices;
+
+      const templateType = typeof this.activeTemplate.type === 'number' ?
+         this.activeTemplate.type : Number(this.activeTemplate.type);
+
+      switch (templateType) {
+         case 0: // GoodMorning - Only curtains
+            return devices.filter(d => d.name.toLowerCase().includes('curtain'));
+
+         case 1: // CinemaMode - Curtains and lights
+            return devices.filter(d =>
+               d.name.toLowerCase().includes('curtain') ||
+               d.name.toLowerCase().includes('light')
+            );
+
+         case 2: // Away - All controllable devices (lights, windows, doors, curtains)
+            return devices.filter(d => {
+               const name = d.name.toLowerCase();
+               return name.includes('light') || name.includes('window') ||
+                  name.includes('door') || name.includes('curtain');
+            });
+
+         case 3: // Relax - Specific Parent Bedroom devices
+            if (roomName === 'Parent Bedroom') {
+               return devices.filter(d => {
+                  const name = d.name.toLowerCase();
+                  // Left window, ceiling lights, night light, door, curtain
+                  return (name.includes('window') && name.includes('left')) ||
+                     (name.includes('light') && name.includes('ceiling')) ||
+                     (name.includes('light') && name.includes('night')) ||
+                     name.includes('door') ||
+                     name.includes('curtain');
+               });
+            }
+            return [];
+
+         default: // Custom - show all
+            return devices;
+      }
    }
 
    addTrigger(room: string, device: Device) {
@@ -259,25 +453,84 @@ export class ScenesComponent implements OnInit {
    generateActionForDevice(room: string, device: Device): SceneAction | null {
       const nameLower = device.name.toLowerCase();
 
+      // Get template type for conditional logic
+      const templateType = this.activeTemplate ?
+         (typeof this.activeTemplate.type === 'number' ? this.activeTemplate.type : Number(this.activeTemplate.type)) : -1;
+
       // SET_STATE: Lights and Curtains
       if (nameLower.includes('light')) {
+         let targetState: 'ON' | 'OFF' = 'ON';
+
+         // Template-specific defaults
+         if (templateType === 1 || templateType === 2) {
+            // Cinema Mode or Away Mode: turn lights OFF
+            targetState = 'OFF';
+         } else if (templateType === 3 && room === 'Parent Bedroom') {
+            // Relax Mode: ceiling lights OFF, night light ON
+            if (nameLower.includes('ceiling')) {
+               targetState = 'OFF';
+            } else if (nameLower.includes('night')) {
+               targetState = 'ON';
+            }
+         }
+
          return {
             room: room,
             deviceId: device.id,
             deviceName: device.name,
             actionType: 'SET_STATE',
-            targetState: 'ON',
+            targetState: targetState,
             dimPercentage: 100
          };
       }
 
       if (nameLower.includes('curtain')) {
+         let targetState: 'ON' | 'OFF' = 'ON'; // Default: OPEN
+
+         // Template-specific defaults
+         if (templateType === 0) {
+            // Good Morning: open curtains
+            targetState = 'ON';
+         } else if (templateType === 1 || templateType === 2) {
+            // Cinema Mode or Away Mode: close curtains
+            targetState = 'OFF';
+         } else if (templateType === 3) {
+            // Relax Mode: open curtain
+            targetState = 'ON';
+         }
+
          return {
             room: room,
             deviceId: device.id,
             deviceName: device.name,
             actionType: 'SET_STATE',
-            targetState: 'ON', // ON = Open, OFF = Close
+            targetState: targetState,
+            dimPercentage: 100
+         };
+      }
+
+      // Windows and Doors
+      if (nameLower.includes('window') || nameLower.includes('door')) {
+         let targetState: 'ON' | 'OFF' = 'OFF'; // Default: CLOSE
+
+         if (templateType === 2) {
+            // Away Mode: close windows and doors
+            targetState = 'OFF';
+         } else if (templateType === 3 && room === 'Parent Bedroom') {
+            // Relax Mode: open left window, close door
+            if (nameLower.includes('window') && nameLower.includes('left')) {
+               targetState = 'ON'; // OPEN
+            } else if (nameLower.includes('door')) {
+               targetState = 'OFF'; // CLOSE
+            }
+         }
+
+         return {
+            room: room,
+            deviceId: device.id,
+            deviceName: device.name,
+            actionType: 'SET_STATE',
+            targetState: targetState,
             dimPercentage: 100
          };
       }
@@ -294,10 +547,9 @@ export class ScenesComponent implements OnInit {
          };
       }
 
-      // NOTIFY: Alarm sensors (Motion, Smoke, CO2, Door, Water)
+      // NOTIFY: Alarm sensors (Motion, Smoke, CO2, Water)
       if (nameLower.includes('motion') || nameLower.includes('smoke') ||
-         nameLower.includes('co2') || nameLower.includes('door') ||
-         nameLower.includes('water')) {
+         nameLower.includes('co2') || nameLower.includes('water')) {
          return {
             room: room,
             deviceId: device.id,
@@ -362,6 +614,16 @@ export class ScenesComponent implements OnInit {
 
    // Role selection methods
    toggleRole(roleId: string) {
+      // Check if this is Admin role - prevent deselection
+      const role = this.availableRoles.find(r => r.id === roleId);
+      if (role && role.name.toLowerCase() === 'admin') {
+         // Admin must always be selected
+         if (!this.selectedRoles.includes(roleId)) {
+            this.selectedRoles.push(roleId);
+         }
+         return; // Do not allow deselection
+      }
+
       const index = this.selectedRoles.indexOf(roleId);
       if (index > -1) {
          this.selectedRoles.splice(index, 1);
@@ -372,6 +634,12 @@ export class ScenesComponent implements OnInit {
 
    isRoleSelected(roleId: string): boolean {
       return this.selectedRoles.includes(roleId);
+   }
+
+   isRoleDisabled(roleId: string): boolean {
+      // Admin role is always selected and cannot be disabled
+      const role = this.availableRoles.find(r => r.id === roleId);
+      return role ? role.name.toLowerCase() === 'admin' : false;
    }
 
    // Visual Helpers
@@ -386,9 +654,7 @@ export class ScenesComponent implements OnInit {
             return 'https://images.unsplash.com/photo-1558618666-fcd25c85cd64?auto=format&fit=crop&w=400&q=80';
          case 3: // Relax
             return 'https://images.unsplash.com/photo-1544947950-fa07a98d237f?auto=format&fit=crop&w=400&q=80';
-         case 4: // Safety
-            return 'assets/scenes/safety.jpg';
-         case 5: // Custom
+         case 4: // Custom
             return 'assets/scenes/custom.jpg';
          default:
             return 'assets/scenes/custom.jpg';
@@ -401,14 +667,21 @@ export class ScenesComponent implements OnInit {
          1: '🎬', // CinemaMode - Movie
          2: '🛡️', // Away - Security shield
          3: '🛋️', // Relax - Couch/comfort
-         4: '🚨', // Safety - Alarm
-         5: '⚙️'  // Custom - Settings gear
+         4: '⚙️'  // Custom - Settings gear
       };
       return iconMap[type] || '✨'; // Default sparkle icon
    }
 
    saveSmartScene() {
-      if (!this.activeTemplate || this.selectedRooms.length === 0) return;
+      console.log('[SAVE DEBUG] Starting saveSmartScene...');
+      console.log('[SAVE DEBUG] activeTemplate:', this.activeTemplate);
+      console.log('[SAVE DEBUG] selectedRooms:', this.selectedRooms);
+      console.log('[SAVE DEBUG] wizardConfig:', this.wizardConfig);
+
+      if (!this.activeTemplate || this.selectedRooms.length === 0) {
+         console.log('[SAVE DEBUG] FAILED - Missing activeTemplate or selectedRooms');
+         return;
+      }
       this.isLoading = true;
 
       // Populate Config Object
@@ -431,15 +704,19 @@ export class ScenesComponent implements OnInit {
          config: this.wizardConfig
       };
 
+      console.log('[SAVE DEBUG] Sending request:', req);
+
       this.smartSceneService.create(req).subscribe({
-         next: () => {
+         next: (response) => {
+            console.log('[SAVE DEBUG] Scene created successfully! Response:', response);
             this.showToast('Scene created successfully!', 'success');
             this.activeTemplate = null;
             this.wizardStep = 0;
             this.refreshScenes();
             this.isLoading = false;
          },
-         error: () => {
+         error: (err) => {
+            console.error('[SAVE DEBUG] Failed to create scene. Error:', err);
             this.showToast('Failed to create scene.', 'error');
             this.isLoading = false;
          }

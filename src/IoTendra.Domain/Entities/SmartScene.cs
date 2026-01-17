@@ -102,7 +102,6 @@ namespace IoTendra.Domain.Entities
         CinemaMode,
         Away,
         Relax,
-        Safety,
         Custom
     }
 }

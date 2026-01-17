@@ -23,8 +23,28 @@ namespace IoTendra.Api.Controllers
         [HttpGet]
         public async Task<ActionResult<List<SmartSceneDto>>> GetAll()
         {
-            var result = await _mediator.Send(new IoTendra.Application.Features.SmartScenes.Queries.GetScenes.GetScenesQuery(Guid.Empty));
+            var userIdClaim = User.FindFirst("userId") ?? User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier);
+            var userId = userIdClaim != null ? Guid.Parse(userIdClaim.Value) : Guid.Empty;
+            
+            var result = await _mediator.Send(new IoTendra.Application.Features.SmartScenes.Queries.GetScenes.GetScenesQuery(userId));
             return Ok(result);
+        }
+
+        [HttpGet("{id}/debug")]
+        public async Task<ActionResult> GetDebug(Guid id)
+        {
+            var context = HttpContext.RequestServices.GetRequiredService<IoTendra.Application.Common.Interfaces.IApplicationDbContext>();
+            var scene = await context.SmartScenes.FindAsync(id);
+            if (scene == null) return NotFound();
+            return Ok(new { 
+                scene.Id, 
+                scene.Name, 
+                scene.CronExpression, 
+                scene.IsEnabled, 
+                scene.LastRunAt,
+                ConfigJson = scene.ConfigJson,
+                CurrentTime = DateTime.UtcNow
+            });
         }
 
         [HttpGet("rooms")]

@@ -21,7 +21,7 @@ namespace IoTendra.Infrastructure.Services
 
         protected override async Task ExecuteAsync(CancellationToken stoppingToken)
         {
-            _logger.LogInformation("Scene Scheduler Service started.");
+            _logger.LogInformation("⏰ Scene Scheduler Service started. Checking scenes every minute.");
 
             while (!stoppingToken.IsCancellationRequested)
             {
@@ -47,43 +47,39 @@ namespace IoTendra.Infrastructure.Services
                 var context = scope.ServiceProvider.GetRequiredService<IApplicationDbContext>();
                 
                 // We need to fetch all enabled scenes with a schedule
-                // Since this runs every minute, we might want to optimize, but for <100 scenes it's fine.
                 var scenes = await context.SmartScenes
                     .Where(s => s.IsEnabled && !string.IsNullOrEmpty(s.CronExpression))
                     .ToListAsync(stoppingToken);
 
                 var now = DateTime.UtcNow;
+                _logger.LogDebug($"⏰ Checking {scenes.Count} scheduled scenes at {now:yyyy-MM-dd HH:mm:ss} UTC");
 
                 foreach (var scene in scenes)
                 {
                     try
                     {
+                        _logger.LogDebug($"⏰ Scene '{scene.Name}': Cron='{scene.CronExpression}', LastRun={scene.LastRunAt?.ToString("yyyy-MM-dd HH:mm:ss") ?? "Never"}");
+                        
                         var schedule = CrontabSchedule.Parse(scene.CronExpression);
-                        var nextRun = schedule.GetNextOccurrence(now.AddMinutes(-1)); // Check if it should have run in the last minute
-
-                        // If the next occurrence calculated from "1 minute ago" is LESS than or EQUAL to "now"
-                        // It means it matched the current time window.
-                        // However, a simpler check is: Does the cron match the current minute?
-                        // But CrontabSchedule doesn't have a direct "IsMatch".
                         
-                        // Alternative: Check if the last run was more than 59 seconds ago AND it matches now.
-                        // Or use the LastRunAt property.
-                        
-                        // Robust logic:
-                        // Get next occurrence from LastRunAt (or Now if null)
-                        // If that occurrence is in the past (<= Now), then RUN.
-                        
-                        var baseTime = scene.LastRunAt ?? now.AddMinutes(-1);
+                        // Check if scene should run now
+                        // If LastRunAt is null, check if it should run in current minute
+                        // If LastRunAt exists, check if next occurrence has passed
+                        var baseTime = scene.LastRunAt ?? now.AddHours(-24); // Look back 24 hours if never run
                         var nextOccurrence = schedule.GetNextOccurrence(baseTime);
 
-                        // Allow a small buffer (e.g. 5 seconds) for execution delays
-                        if (nextOccurrence <= now && nextOccurrence > baseTime)
+                        // Scene should run if:
+                        // 1. Next occurrence is in the past (or now)
+                        // 2. It hasn't run yet OR last run was before the next occurrence
+                        var shouldRun = nextOccurrence <= now && 
+                                       (scene.LastRunAt == null || scene.LastRunAt < nextOccurrence);
+
+                        if (shouldRun)
                         {
-                            _logger.LogInformation($"Executing Scheduled Scene: {scene.Name}");
+                            _logger.LogInformation($"⏰ Executing Scheduled Scene: {scene.Name} (Scheduled: {nextOccurrence:HH:mm}, Now: {now:HH:mm})");
                             
-                            // Execute logic here (send MQTT command, etc.)
-                            // For this task, we will simulate or just update LastRunAt
-                            // In real implementation, we would inject DeviceService/MqttService here.
+                            // Execute scene actions
+                            await ExecuteSceneAsync(scene, scope, stoppingToken);
                             
                             scene.MarkAsRun();
                             await context.SaveChangesAsync(stoppingToken); // Update LastRunAt immediately
@@ -95,6 +91,106 @@ namespace IoTendra.Infrastructure.Services
                     }
                 }
             }
+        }
+
+        private async Task ExecuteSceneAsync(SmartScene scene, IServiceScope scope, CancellationToken cancellationToken)
+        {
+            try
+            {
+                var context = scope.ServiceProvider.GetRequiredService<IApplicationDbContext>();
+
+                // Parse the scene's ConfigJson to get actions
+                if (string.IsNullOrEmpty(scene.ConfigJson))
+                {
+                    _logger.LogWarning($"Scene {scene.Name} has no config");
+                    return;
+                }
+
+                var config = System.Text.Json.JsonSerializer.Deserialize<SceneConfig>(scene.ConfigJson, new System.Text.Json.JsonSerializerOptions 
+                { 
+                    PropertyNameCaseInsensitive = true 
+                });
+                if (config?.Triggers == null || config.Triggers.Count == 0)
+                {
+                    _logger.LogWarning($"Scene {scene.Name} has no triggers");
+                    return;
+                }
+
+                // Execute all actions from all triggers
+                foreach (var trigger in config.Triggers)
+                {
+                    if (trigger.Actions == null) continue;
+
+                    _logger.LogInformation($"Processing trigger with {trigger.Actions.Count} actions");
+
+                    foreach (var action in trigger.Actions)
+                    {
+                        try
+                        {
+                            if (string.IsNullOrEmpty(action.DeviceName))
+                            {
+                                _logger.LogWarning($"❌ Action has empty DeviceName");
+                                continue;
+                            }
+                            
+                            _logger.LogDebug($"Looking for device: '{action.DeviceName}'");
+                            
+                            var device = await context.Devices
+                                .FirstOrDefaultAsync(d => d.Name == action.DeviceName, cancellationToken);
+
+                            if (device == null)
+                            {
+                                _logger.LogWarning($"❌ Device '{action.DeviceName}' not found");
+                                continue;
+                            }
+
+                            bool shouldActivate = action.TargetState == "ON";
+                            
+                            if (device.IsActive != shouldActivate)
+                            {
+                                if (shouldActivate)
+                                {
+                                    device.UpdateLastSeen();
+                                    _logger.LogInformation($"✅ Scene {scene.Name}: Activated {device.Name}");
+                                }
+                                else
+                                {
+                                    device.Deactivate();
+                                    _logger.LogInformation($"❌ Scene {scene.Name}: Deactivated {device.Name}");
+                                }
+                            }
+                        }
+                        catch (Exception ex)
+                        {
+                            _logger.LogError(ex, $"Failed to execute action");
+                        }
+                    }
+                }
+                
+                // Save all device state changes
+                await context.SaveChangesAsync(cancellationToken);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, $"Failed to execute scene {scene.Name}");
+            }
+        }
+
+        // Helper classes for JSON deserialization
+        private class SceneConfig
+        {
+            public List<SceneTrigger>? Triggers { get; set; }
+        }
+
+        private class SceneTrigger
+        {
+            public List<SceneAction>? Actions { get; set; }
+        }
+
+        private class SceneAction
+        {
+            public string DeviceName { get; set; } = string.Empty;
+            public string TargetState { get; set; } = string.Empty;
         }
     }
 }
