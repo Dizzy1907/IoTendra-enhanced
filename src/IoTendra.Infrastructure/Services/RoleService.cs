@@ -97,6 +97,24 @@ namespace IoTendra.Infrastructure.Services
             return true;
         }
 
+        public async Task<bool> UpdateRoleAsync(Guid roleId, string name, string? description, bool isActive, string[]? allowedRooms, string[]? allowedDevices)
+        {
+            var role = await _context.Roles.FindAsync(roleId);
+            if (role == null) return false;
+
+            // Update details (name and description)
+            role.UpdateDetails(name, description);
+
+            // Update active status (system roles cannot be deactivated)
+            role.ToggleStatus(isActive);
+
+            // Update allowed rooms and devices
+            role.UpdateAccessLists(allowedRooms, allowedDevices);
+
+            await _context.SaveChangesAsync(CancellationToken.None);
+            return true;
+        }
+
         public async Task InitializeSystemRolesAsync()
         {
             var systemRoles = new[]

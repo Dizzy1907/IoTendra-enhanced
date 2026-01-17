@@ -88,6 +88,31 @@ namespace IoTendra.Api.Controllers
         }
 
         /// <summary>
+        /// Updates a role's details and access settings.
+        /// </summary>
+        [HttpPut("{id:guid}")]
+        public async Task<ActionResult> Update(Guid id, [FromBody] UpdateRoleRequest request)
+        {
+            var role = await _roleService.GetRoleByIdAsync(id);
+            if (role == null)
+                return NotFound(new { message = $"Role with ID {id} not found" });
+
+            var success = await _roleService.UpdateRoleAsync(
+                id,
+                request.Name,
+                request.Description,
+                request.IsActive,
+                request.AllowedRooms?.ToArray(),
+                request.AllowedDevices?.ToArray()
+            );
+
+            if (!success)
+                return BadRequest(new { message = "Failed to update role" });
+
+            return Ok(new { message = "Role updated successfully" });
+        }
+
+        /// <summary>
         /// Deletes a role. Only non-system roles can be deleted.
         /// </summary>
         [HttpDelete("{id:guid}")]
@@ -196,5 +221,28 @@ namespace IoTendra.Api.Controllers
         public string Id { get; init; } = string.Empty;
         public string Name { get; init; } = string.Empty;
         public string Room { get; init; } = string.Empty;
+    }
+
+    /// <summary>
+    /// Request DTO for updating a role.
+    /// </summary>
+    public record UpdateRoleRequest
+    {
+        public string Name { get; init; } = string.Empty;
+        public string Description { get; init; } = string.Empty;
+        public bool IsActive { get; init; }
+        public UpdateRolePermissionsDto? Permissions { get; init; }
+        public List<string>? AllowedRooms { get; init; }
+        public List<string>? AllowedDevices { get; init; }
+    }
+
+    public record UpdateRolePermissionsDto
+    {
+        public bool CanManageUsers { get; init; }
+        public bool CanManageRoles { get; init; }
+        public bool CanManageDevices { get; init; }
+        public bool CanManageRules { get; init; }
+        public bool CanManageScenes { get; init; }
+        public bool CanManageSystem { get; init; }
     }
 }

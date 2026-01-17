@@ -139,11 +139,21 @@ namespace IoTendra.Infrastructure.Services
             if (user.UserRole.Type == RoleType.Admin || user.UserRole.Type == RoleType.HomeOwner)
                 return true;
 
-            // Check if device is in the allowed list
+            // Check if device is in the allowed device list
             var allowedDeviceIds = user.UserRole.GetAllowedDeviceIds();
-            if (allowedDeviceIds.Length == 0) return false; // No devices assigned
+            if (allowedDeviceIds.Contains(deviceId.ToString()))
+                return true;
 
-            return allowedDeviceIds.Contains(deviceId.ToString());
+            // Check if device's room is in the allowed rooms list
+            var allowedRooms = user.UserRole.GetAllowedRoomIds();
+            if (allowedRooms.Length > 0)
+            {
+                var device = await _context.Devices.FirstOrDefaultAsync(d => d.Id == deviceId);
+                if (device?.Room != null && allowedRooms.Contains(device.Room))
+                    return true;
+            }
+
+            return false;
         }
 
         public async Task<bool> CanAccessSceneAsync(Guid userId, Guid sceneId)
@@ -203,12 +213,29 @@ namespace IoTendra.Infrastructure.Services
                     .ToListAsync();
             }
 
-            // Parse allowed device IDs from role
+            // Get allowed device IDs (specific devices)
             var allowedDeviceIds = user.UserRole.GetAllowedDeviceIds();
-            return allowedDeviceIds
+            var deviceIds = allowedDeviceIds
                 .Select(id => Guid.TryParse(id, out var guid) ? guid : Guid.Empty)
                 .Where(id => id != Guid.Empty)
                 .ToList();
+
+            // Get allowed room names
+            var allowedRooms = user.UserRole.GetAllowedRoomIds();
+
+            // If user has allowed rooms, get all devices in those rooms
+            if (allowedRooms.Length > 0)
+            {
+                var devicesInAllowedRooms = await _context.Devices
+                    .Where(d => d.TenantId == user.TenantId && d.Room != null && allowedRooms.Contains(d.Room))
+                    .Select(d => d.Id)
+                    .ToListAsync();
+
+                // Combine specific device IDs with devices from allowed rooms
+                deviceIds = deviceIds.Union(devicesInAllowedRooms).ToList();
+            }
+
+            return deviceIds;
         }
 
         public async Task<RoleType?> GetUserRoleTypeAsync(Guid userId)
