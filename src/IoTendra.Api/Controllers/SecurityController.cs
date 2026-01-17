@@ -86,8 +86,15 @@ namespace IoTendra.Api.Controllers
         [HttpDelete("user/{id}")]
         public async Task<IActionResult> DeleteUser(Guid id)
         {
-            // TODO: Create DeleteUserCommand
-            return Ok(new { message = "User deleted" });
+            var command = new IoTendra.Application.Features.Users.Commands.DeleteUser.DeleteUserCommand(id);
+            var result = await _mediator.Send(command);
+
+            if (!result.Success)
+            {
+                return BadRequest(new { message = result.Message });
+            }
+
+            return Ok(new { message = result.Message });
         }
 
         [HttpPut("user/{id}/preferences")]
