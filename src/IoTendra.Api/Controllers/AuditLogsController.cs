@@ -84,11 +84,11 @@ namespace IoTendra.Api.Controllers
             }
             if (!string.IsNullOrEmpty(username) && (from.HasValue || !string.IsNullOrEmpty(eventType)))
             {
-                logs = logs.Where(l => l.UserName != null && l.UserName.Contains(username, StringComparison.OrdinalIgnoreCase));
+                logs = logs.Where(l => l.Username != null && l.Username.Contains(username, StringComparison.OrdinalIgnoreCase));
             }
             if (!string.IsNullOrEmpty(actor))
             {
-                logs = logs.Where(l => l.Actor != null && l.Actor.Contains(actor, StringComparison.OrdinalIgnoreCase));
+                logs = logs.Where(l => l.ActorUsername != null && l.ActorUsername.Contains(actor, StringComparison.OrdinalIgnoreCase));
             }
 
             return Ok(logs.Take(limit));
