@@ -147,7 +147,7 @@ builder.Services.AddValidatorsFromAssemblyContaining<IoTendra.Application.Featur
 
 // --- 2. JWT Authentication ---
 builder.Services.AddScoped<TenantManagementService>();
-builder.Services.AddScoped<SecurityService>();
+builder.Services.AddScoped<ISecurityService, SecurityService>();
 builder.Services.AddScoped<JwtService>();
 
 // Email Service
@@ -157,6 +157,7 @@ builder.Services.AddScoped<IoTendra.Infrastructure.Services.UserManagementServic
 
 // Security Services
 builder.Services.AddScoped<IoTendra.Application.Common.Interfaces.IPasswordHasher, IoTendra.Infrastructure.Services.BcryptPasswordHasher>();
+builder.Services.AddScoped<IoTendra.Application.Common.Interfaces.IPasswordValidator, IoTendra.Infrastructure.Services.PasswordValidator>();
 builder.Services.AddScoped<IoTendra.Application.Common.Interfaces.IJwtTokenGenerator, JwtService>();
 builder.Services.AddScoped<IoTendra.Application.Common.Services.ISecureTokenGenerator, IoTendra.Application.Common.Services.SecureTokenGenerator>();
 builder.Services.AddScoped<IoTendra.Infrastructure.Services.IEmailTemplateRenderer, IoTendra.Infrastructure.Services.EmailTemplateRenderer>();
@@ -257,33 +258,41 @@ using (var scope = app.Services.CreateScope())
         
         // Seed Permissions (Critical for Role Editing)
 
+        var logger = services.GetRequiredService<ILogger<Program>>();
+
         // Seed system roles if none exist
         try {
             var roleService = services.GetRequiredService<IRoleService>();
             await roleService.InitializeSystemRolesAsync();
-        } catch { }
+        } catch (Exception ex) {
+            logger.LogWarning(ex, "Failed to initialize system roles");
+        }
 
         // Seed system tenant and admin user
         try {
             await DatabaseSeeder.SeedAdminUserAsync(context);
-        } catch { }
-
-        // Seed role permissions based on hardcoded rules
+        } catch (Exception ex) {
+            logger.LogWarning(ex, "Failed to seed admin user");
+        }
 
         // Seed Devices and Mock Readings
         try {
             await DatabaseSeeder.SeedDevicesAsync(context);
-        } catch { }
+        } catch (Exception ex) {
+            logger.LogWarning(ex, "Failed to seed devices");
+        }
 
         try {
             var sensorRepo = services.GetRequiredService<ISensorReadingRepository>();
             await DatabaseSeeder.SeedReadingsAsync(context, sensorRepo);
-        } catch { }
+        } catch (Exception ex) {
+            logger.LogWarning(ex, "Failed to seed readings");
+        }
 
         try {
             await DatabaseSeeder.SeedSmartScenesAsync(context);
-        } catch (Exception ex) { 
-            Console.WriteLine("Error seeding scenes: " + ex.Message);
+        } catch (Exception ex) {
+            logger.LogWarning(ex, "Failed to seed smart scenes");
         }
     }
     catch (Exception ex)

@@ -36,6 +36,14 @@ namespace IoTendra.Infrastructure.Persistence
         // Note: SensorReading and AuditLog moved to MongoDB
         // Use ISensorReadingRepository and IAuditLogRepository instead
 
+        /// <summary>
+        /// Marks an entity as modified (DIP-compliant abstraction over EntityState).
+        /// </summary>
+        public void MarkAsModified<TEntity>(TEntity entity) where TEntity : class
+        {
+            Entry(entity).State = EntityState.Modified;
+        }
+
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             modelBuilder.Ignore<BaseEvent>();

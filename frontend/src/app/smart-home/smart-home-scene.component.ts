@@ -618,7 +618,7 @@ export class SmartHomeSceneComponent
           this.sensorTextures[key] = texture;
         },
         undefined,
-        (err) => console.warn(`Failed to load sensor texture: ${filename}`, err)
+        () => { /* Failed to load sensor texture */ }
       );
     });
   }
@@ -633,12 +633,9 @@ export class SmartHomeSceneComponent
 
     // Load exterior model only if URL is provided
     if (this.exteriorModelUrl && this.exteriorModelUrl.trim()) {
-      console.log(`🏠 Starting to load exterior model: ${this.exteriorModelUrl}`);
-
       loader.load(
         this.exteriorModelUrl,
         (gltf) => {
-          console.log('✅ Exterior model loaded successfully!');
           if (this.exteriorModel) {
             this.exteriorGroup.remove(this.exteriorModel);
           }
@@ -647,19 +644,8 @@ export class SmartHomeSceneComponent
           this.exteriorModel.position.set(0, 0, 0);
           this.exteriorGroup.add(this.exteriorModel);
         },
-        (progressEvent) => {
-          if (progressEvent.lengthComputable) {
-            const percentComplete = (progressEvent.loaded / progressEvent.total) * 100;
-            const loadedMB = (progressEvent.loaded / 1024 / 1024).toFixed(2);
-            const totalMB = (progressEvent.total / 1024 / 1024).toFixed(2);
-            console.log(`📥 Loading exterior model: ${percentComplete.toFixed(1)}% (${loadedMB}MB / ${totalMB}MB)`);
-          } else {
-            const loadedMB = (progressEvent.loaded / 1024 / 1024).toFixed(2);
-            console.log(`📥 Loading exterior model: ${loadedMB}MB downloaded...`);
-          }
-        },
-        (err) => {
-          console.error('❌ Error loading exterior model:', err);
+        undefined,
+        () => {
           this.createFallbackExterior();
         }
       );
@@ -669,12 +655,9 @@ export class SmartHomeSceneComponent
 
     // Load interior model only if URL is provided
     if (this.interiorModelUrl && this.interiorModelUrl.trim()) {
-      console.log(`🏢 Starting to load interior model: ${this.interiorModelUrl}`);
-
       loader.load(
         this.interiorModelUrl,
         (gltf) => {
-          console.log('✅ Interior model loaded successfully!');
           if (this.modernApartmentModel) {
             this.interiorGroup.remove(this.modernApartmentModel);
           }
@@ -685,19 +668,8 @@ export class SmartHomeSceneComponent
           this.processInteriorModel();
           this.interiorGroup.add(this.modernApartmentModel);
         },
-        (progressEvent) => {
-          if (progressEvent.lengthComputable) {
-            const percentComplete = (progressEvent.loaded / progressEvent.total) * 100;
-            const loadedMB = (progressEvent.loaded / 1024 / 1024).toFixed(2);
-            const totalMB = (progressEvent.total / 1024 / 1024).toFixed(2);
-            console.log(`📥 Loading interior model: ${percentComplete.toFixed(1)}% (${loadedMB}MB / ${totalMB}MB)`);
-          } else {
-            const loadedMB = (progressEvent.loaded / 1024 / 1024).toFixed(2);
-            console.log(`📥 Loading interior model: ${loadedMB}MB downloaded...`);
-          }
-        },
-        (err) => {
-          console.error('❌ Error loading interior model:', err);
+        undefined,
+        () => {
           this.createFallbackInterior();
         }
       );

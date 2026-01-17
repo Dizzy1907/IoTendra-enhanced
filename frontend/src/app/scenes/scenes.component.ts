@@ -81,8 +81,8 @@ export class ScenesComponent implements OnInit {
       this.refreshScenes();
       this.deviceService.getMyDevices().subscribe(devs => {
          this.devices = devs;
-         console.log('[SCENES DEBUG] Loaded devices:', this.devices);
-         console.log('[SCENES DEBUG] Devices with rooms:', this.devices.filter(d => d.room));
+         // Debug log removed('[SCENES DEBUG] Loaded devices:', this.devices);
+         // Debug log removed('[SCENES DEBUG] Devices with rooms:', this.devices.filter(d => d.room));
          this.processRooms();
       });
    }
@@ -107,7 +107,7 @@ export class ScenesComponent implements OnInit {
 
       // FALLBACK: If no rooms found from devices, use default list
       if (this.rooms.length === 0) {
-         console.log('[SCENES DEBUG] No rooms found from devices, using fallback list');
+         // Debug log removed('[SCENES DEBUG] No rooms found from devices, using fallback list');
          this.rooms = [
             { name: 'Kitchen', imageUrl: 'https://images.unsplash.com/photo-1556911220-e15b29be8c8f?auto=format&fit=crop&w=600&q=80', deviceCount: 0 },
             { name: 'Bathroom', imageUrl: 'https://images.unsplash.com/photo-1584622650111-993a426fbf0a?auto=format&fit=crop&w=600&q=80', deviceCount: 0 },
@@ -118,7 +118,7 @@ export class ScenesComponent implements OnInit {
             { name: 'Hall', imageUrl: 'https://images.unsplash.com/photo-1599281874238-0c30e1034fb2?auto=format&fit=crop&w=400&q=80', deviceCount: 0 }
          ];
       } else {
-         console.log('[SCENES DEBUG] Found rooms from devices:', this.rooms);
+         // Debug log removed('[SCENES DEBUG] Found rooms from devices:', this.rooms);
       }
    }
 
@@ -210,13 +210,13 @@ export class ScenesComponent implements OnInit {
       this.configSensors = {};
       this.wizardConfig.triggers = []; // Reset triggers when entering step 2
 
-      console.log('[SENSOR DEBUG] Selected rooms:', this.selectedRooms);
-      console.log('[SENSOR DEBUG] All devices:', this.devices);
+      // Debug log removed('[SENSOR DEBUG] Selected rooms:', this.selectedRooms);
+      // Debug log removed('[SENSOR DEBUG] All devices:', this.devices);
 
       this.selectedRooms.forEach(room => {
          // Get ALL devices in this room - NO FILTERING
          const roomDevices = this.devices.filter(d => d.room === room.name);
-         console.log(`[SENSOR DEBUG]Devices in room "${room.name}": `, roomDevices);
+         // Debug log removed(`[SENSOR DEBUG]Devices in room "${room.name}": `, roomDevices);
 
          // Show ALL devices in the room (no template restriction)
          this.configSensors[room.name] = roomDevices;
@@ -229,8 +229,8 @@ export class ScenesComponent implements OnInit {
          });
       });
 
-      console.log('[SENSOR DEBUG] Final configSensors:', this.configSensors);
-      console.log('[SENSOR DEBUG] Final triggers:', this.wizardConfig.triggers);
+      // Debug log removed('[SENSOR DEBUG] Final configSensors:', this.configSensors);
+      // Debug log removed('[SENSOR DEBUG] Final triggers:', this.wizardConfig.triggers);
    }
 
    addTrigger(room: string, device: Device) {
@@ -439,8 +439,7 @@ export class ScenesComponent implements OnInit {
             this.refreshScenes();
             this.isLoading = false;
          },
-         error: (err) => {
-            console.error(err);
+         error: () => {
             this.showToast('Failed to create scene.', 'error');
             this.isLoading = false;
          }
@@ -459,7 +458,7 @@ export class ScenesComponent implements OnInit {
             scene.isEnabled = newState;
             this.showToast(`Scene ${newState ? 'Activated' : 'Deactivated'} `, 'success');
          },
-         error: (err) => console.error(err)
+         error: () => { /* Toggle failed */ }
       });
    }
 

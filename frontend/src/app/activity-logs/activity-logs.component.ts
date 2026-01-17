@@ -585,8 +585,7 @@ export class ActivityLogsComponent implements OnInit {
         this.applyClientFilters();
         this.isLoading = false;
       },
-      error: (err) => {
-        console.error('Failed to load logs', err);
+      error: () => {
         // Fallback to basic endpoint
         this.http.get<any[]>('http://localhost:5083/api/AuditLogs').subscribe({
           next: (data) => {

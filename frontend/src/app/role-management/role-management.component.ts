@@ -73,14 +73,14 @@ export class RoleManagementComponent implements OnInit {
       next: (roles) => {
         this.roles = roles;
       },
-      error: (err) => console.error('Failed to load roles', err)
+      error: () => { /* Failed to load roles */ }
     });
   }
 
   loadRooms() {
     this.roleService.getAvailableRooms().subscribe({
       next: (rooms) => this.availableRooms = rooms,
-      error: (err) => console.error('Failed to load rooms', err)
+      error: () => { /* Failed to load rooms */ }
     });
   }
 
@@ -90,7 +90,7 @@ export class RoleManagementComponent implements OnInit {
         // Only show sensors (devices that send messages/read data)
         this.availableDevices = devices.filter(device => device.type === 'Sensor');
       },
-      error: (err) => console.error('Failed to load devices', err)
+      error: () => { /* Failed to load devices */ }
     });
   }
 
@@ -126,8 +126,7 @@ export class RoleManagementComponent implements OnInit {
           allowedDevices: roleDetails.allowedDevices || []
         };
       },
-      error: (err) => {
-        console.error('Failed to load role details', err);
+      error: () => {
         this.editForm = {
           name: role.name,
           description: role.description,
@@ -188,7 +187,7 @@ export class RoleManagementComponent implements OnInit {
         this.closeEditor();
         this.loadRoles();
       },
-      error: (err) => console.error('Failed to update role', err)
+      error: () => { /* Failed to update role */ }
     });
   }
 
@@ -211,12 +210,10 @@ export class RoleManagementComponent implements OnInit {
 
     this.roleService.deleteRole(role.id).subscribe({
       next: () => {
-        console.log(`Role "${role.name}" deleted successfully`);
         this.closeEditor();
         this.loadRoles();
       },
       error: (err) => {
-        console.error('Failed to delete role', err);
         alert(`Failed to delete role: ${err.error?.message || 'Unknown error'}`);
       }
     });
@@ -252,7 +249,7 @@ export class RoleManagementComponent implements OnInit {
         this.baseRolePermissions = { ...roleDetails.permissions };
         this.createForm.permissions = { ...roleDetails.permissions };
       },
-      error: (err) => console.error('Failed to load base role details', err)
+      error: () => { /* Failed to load base role details */ }
     });
   }
 
@@ -270,12 +267,10 @@ export class RoleManagementComponent implements OnInit {
     // Call backend to create role
     this.roleService.createRole(this.createForm).subscribe({
       next: () => {
-        console.log(`Role "${this.createForm.name}" created successfully`);
         this.cancelCreateRole();
         this.loadRoles();
       },
       error: (err) => {
-        console.error('Failed to create role', err);
         alert(`Failed to create role: ${err.error?.message || 'Unknown error'}`);
       }
     });

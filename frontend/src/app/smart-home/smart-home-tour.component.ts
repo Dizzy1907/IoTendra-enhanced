@@ -160,8 +160,8 @@ export class SmartHomeTourComponent implements OnInit {
    onDeviceToggled(event: { deviceId?: string, name: string, state: boolean }) {
       if (event.deviceId) {
          this.deviceService.controlDevice(event.deviceId, 'toggle').subscribe({
-            next: () => console.log('Device toggled successfully by ID'),
-            error: (err) => console.error('Failed to toggle device by ID', err)
+            next: () => { /* Device toggled */ },
+            error: () => { /* Failed to toggle device */ }
          });
          return;
       }
@@ -175,8 +175,8 @@ export class SmartHomeTourComponent implements OnInit {
 
          if (match) {
             this.deviceService.controlDevice(match.id, 'toggle').subscribe({
-               next: () => console.log('Device toggled successfully by name'),
-               error: (err) => console.error('Failed to toggle device by name', err)
+               next: () => { /* Device toggled */ },
+               error: () => { /* Failed to toggle device */ }
             });
          }
       });

@@ -534,15 +534,14 @@ export class DeviceManagementComponent implements OnInit {
           }
         });
       },
-      error: (err) => {
-        console.error('Failed to load devices', err);
+      error: () => {
         this.isLoading = false;
       }
     });
 
     this.subAccountService.getAll().subscribe({
       next: (data) => this.subAccounts = data,
-      error: (err) => console.error('Failed to load rooms', err)
+      error: () => { /* Failed to load rooms */ }
     });
   }
 
@@ -649,7 +648,7 @@ export class DeviceManagementComponent implements OnInit {
     if (roomId === 'unassign') {
       this.deviceService.unassignDevice(device.id).subscribe({
         next: () => this.loadData(),
-        error: (err) => console.error(err)
+        error: () => { /* Unassign failed */ }
       });
       return;
     }
@@ -664,8 +663,7 @@ export class DeviceManagementComponent implements OnInit {
           // 2. Assign (using the ID, assuming ID doesn't change on claim, which is true for this backend)
           this.performAssign(device.id, roomId);
         },
-        error: (err) => {
-          console.error(err);
+        error: () => {
           alert('❌ Failed to claim device.');
         }
       });
@@ -708,8 +706,7 @@ export class DeviceManagementComponent implements OnInit {
               this.loadData();
               this.cancelEdit();
             },
-            error: (err) => {
-              console.error('Type update failed', err);
+            error: () => {
               this.loadData(); // Still refresh rename
               this.cancelEdit();
             }
@@ -719,7 +716,7 @@ export class DeviceManagementComponent implements OnInit {
           this.cancelEdit();
         }
       },
-      error: (err) => console.error('Rename failed', err)
+      error: () => { /* Rename failed */ }
     });
   }
 }

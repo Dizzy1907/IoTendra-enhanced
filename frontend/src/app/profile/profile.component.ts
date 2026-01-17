@@ -340,7 +340,7 @@ export class ProfileComponent {
           // Auto-update of this.user handled by AuthService observation
           this.isUploading = false;
         },
-        error: (err) => {
+        error: () => {
           alert('Upload failed');
           this.isUploading = false;
         }

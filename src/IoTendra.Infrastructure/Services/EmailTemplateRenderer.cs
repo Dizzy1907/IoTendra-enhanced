@@ -90,7 +90,7 @@ namespace IoTendra.Infrastructure.Services
         {
             var safeRuleName = WebUtility.HtmlEncode(ruleName);
             var safeMessage = WebUtility.HtmlEncode(message);
-            var timestamp = DateTime.Now.ToString("dd.MM.yyyy HH:mm:ss");
+            var timestamp = DateTime.UtcNow.ToString("dd.MM.yyyy HH:mm:ss") + " UTC";
 
             return $@"
                 <div style='font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #fecaca; padding: 30px; border-radius: 16px; background: linear-gradient(135deg, #fef2f2 0%, #fff 100%);'>

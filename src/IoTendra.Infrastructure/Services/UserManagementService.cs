@@ -9,10 +9,12 @@ namespace IoTendra.Infrastructure.Services
     public class UserManagementService
     {
         private readonly IApplicationDbContext _context;
+        private readonly IPasswordHasher _passwordHasher;
 
-        public UserManagementService(IApplicationDbContext context)
+        public UserManagementService(IApplicationDbContext context, IPasswordHasher passwordHasher)
         {
             _context = context;
+            _passwordHasher = passwordHasher;
         }
 
         public async Task<List<UserSelectionDto>> GetAvailableUsersAsync()
@@ -52,7 +54,7 @@ namespace IoTendra.Infrastructure.Services
             if (operatorRole == null) return null;
 
             var newUser = new User(request.UserName, request.Email, manager.TenantId, operatorRole.Id, managerId);
-            newUser.SetPassword(HashPassword(request.Password));
+            newUser.SetPassword(_passwordHasher.Hash(request.Password));
             if (manager.SubAccountId.HasValue)
             {
                 newUser.AssignSubAccount(manager.SubAccountId.Value);
@@ -74,10 +76,6 @@ namespace IoTendra.Infrastructure.Services
             };
         }
 
-        private static string HashPassword(string password)
-        {
-            return BCrypt.Net.BCrypt.HashPassword(password);
-        }
     }
 
     public class UserSelectionDto

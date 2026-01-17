@@ -98,16 +98,14 @@ export class RuleFormComponent implements OnInit, OnChanges {
         try {
           // Filter devices based on user permissions
           const activeDevices = devices?.filter(d => d?.isActive) || [];
-          this.devices = activeDevices.filter(device => 
+          this.devices = activeDevices.filter(device =>
             this.authService.canControlDevice(device.id, device.subAccountId)
           );
-        } catch (error) {
-          console.error('Error filtering devices:', error);
+        } catch {
           this.devices = [];
         }
       },
-      error: (err) => {
-        console.error('Failed to load devices:', err);
+      error: () => {
         this.devices = [];
       }
     });

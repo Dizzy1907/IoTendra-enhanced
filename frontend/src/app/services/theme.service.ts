@@ -71,7 +71,7 @@ export class ThemeService {
             // Avoid redundant updates if preferences already match
             if (currentPrefs.darkMode !== nextPrefs.darkMode) {
                 this.authService.updatePreferences(nextPrefs).subscribe({
-                    error: (err) => console.warn('Failed to sync theme to backend', err)
+                    error: () => { /* Failed to sync theme */ }
                 });
             }
         });

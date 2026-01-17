@@ -39,56 +39,54 @@ export class RulesComponent implements OnInit {
         this.extractFilterOptions();
         this.applyFilters();
       },
-      error: (err) => console.error('Error loading rules:', err)
+      error: () => { /* Error loading rules */ }
     });
   }
-  
+
   extractFilterOptions() {
     const rooms = new Set<string>();
     const sensors = new Set<string>();
-    
+
     try {
       this.rules.forEach(rule => {
         if (rule?.actionDevice) rooms.add(rule.actionDevice);
         if (rule?.triggerDevice) sensors.add(rule.triggerDevice);
       });
-      
+
       this.roomOptions = Array.from(rooms).sort();
       this.sensorOptions = Array.from(sensors).sort();
-    } catch (error) {
-      console.error('Error extracting filter options:', error);
+    } catch {
       this.roomOptions = [];
       this.sensorOptions = [];
     }
   }
-  
+
   applyFilters() {
     try {
       this.filteredRules = this.rules.filter(rule => {
-        const statusMatch = this.statusFilter === 'all' || 
+        const statusMatch = this.statusFilter === 'all' ||
           (this.statusFilter === 'active' && rule?.isActive) ||
           (this.statusFilter === 'inactive' && !rule?.isActive);
-        
+
         const roomMatch = this.roomFilter === 'all' || rule?.actionDevice === this.roomFilter;
         const sensorMatch = this.sensorFilter === 'all' || rule?.triggerDevice === this.sensorFilter;
-        
+
         return statusMatch && roomMatch && sensorMatch;
       });
-    } catch (error) {
-      console.error('Error applying filters:', error);
+    } catch {
       this.filteredRules = [];
     }
   }
-  
+
   onFilterChange() {
     this.applyFilters();
   }
-  
+
   toggleRule(rule: AutomationRule) {
     const updatedRule = { ...rule, isActive: !rule.isActive };
     this.rulesService.updateRule(rule.id!, updatedRule).subscribe({
       next: () => this.loadRules(),
-      error: (err) => console.error('Error toggling rule:', err)
+      error: () => { /* Error toggling rule */ }
     });
   }
 
@@ -98,24 +96,16 @@ export class RulesComponent implements OnInit {
   }
 
   editRule(rule: AutomationRule) {
-    try {
-      this.selectedRule = { ...rule };
-      this.showForm = true;
-    } catch (error) {
-      console.error('Error editing rule:', error);
-    }
+    this.selectedRule = { ...rule };
+    this.showForm = true;
   }
 
   deleteRule(id: string) {
-    try {
-      if (window.confirm('Are you sure you want to delete this rule?')) {
-        this.rulesService.deleteRule(id).subscribe({
-          next: () => this.loadRules(),
-          error: (err) => console.error('Error deleting rule:', err)
-        });
-      }
-    } catch (error) {
-      console.error('Error in delete confirmation:', error);
+    if (window.confirm('Are you sure you want to delete this rule?')) {
+      this.rulesService.deleteRule(id).subscribe({
+        next: () => this.loadRules(),
+        error: () => { /* Error deleting rule */ }
+      });
     }
   }
 
@@ -126,7 +116,7 @@ export class RulesComponent implements OnInit {
           this.loadRules();
           this.closeForm();
         },
-        error: (err) => console.error('Error updating rule:', err)
+        error: () => { /* Error updating rule */ }
       });
     } else {
       this.rulesService.createRule(rule).subscribe({
@@ -134,7 +124,7 @@ export class RulesComponent implements OnInit {
           this.loadRules();
           this.closeForm();
         },
-        error: (err) => console.error('Error creating rule:', err)
+        error: () => { /* Error creating rule */ }
       });
     }
   }

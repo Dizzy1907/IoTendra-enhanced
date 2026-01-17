@@ -7,6 +7,15 @@ using System.Threading.Tasks;
 
 namespace IoTendra.Infrastructure.Services
 {
+    public record SmtpSettings(
+        string Host,
+        int Port,
+        string FromEmail,
+        string FromPassword,
+        bool EnableSsl,
+        string SupportRecipient
+    );
+
     public class EmailService : IEmailService
     {
         private readonly IConfiguration _configuration;
@@ -14,7 +23,7 @@ namespace IoTendra.Infrastructure.Services
         private readonly IEmailTemplateRenderer _templateRenderer;
 
         public EmailService(
-            IConfiguration configuration, 
+            IConfiguration configuration,
             ILogger<EmailService> logger,
             IEmailTemplateRenderer templateRenderer)
         {
@@ -23,34 +32,50 @@ namespace IoTendra.Infrastructure.Services
             _templateRenderer = templateRenderer;
         }
 
+        private SmtpSettings? GetSmtpSettings()
+        {
+            var host = _configuration["Email:SmtpHost"];
+            var port = int.Parse(_configuration["Email:SmtpPort"] ?? "587");
+            var fromEmail = _configuration["Email:FromEmail"];
+            var fromPassword = _configuration["Email:FromPassword"];
+            var enableSsl = bool.Parse(_configuration["Email:EnableSsl"] ?? "true");
+            var supportRecipient = _configuration["Email:SupportRecipient"] ?? "iotendra@example.com";
+
+            if (string.IsNullOrEmpty(fromEmail) || string.IsNullOrEmpty(fromPassword))
+            {
+                return null;
+            }
+
+            return new SmtpSettings(host!, port, fromEmail, fromPassword, enableSsl, supportRecipient);
+        }
+
+        private SmtpClient CreateSmtpClient(SmtpSettings settings)
+        {
+            return new SmtpClient(settings.Host, settings.Port)
+            {
+                Credentials = new NetworkCredential(settings.FromEmail, settings.FromPassword),
+                EnableSsl = settings.EnableSsl,
+                DeliveryMethod = SmtpDeliveryMethod.Network,
+                UseDefaultCredentials = false
+            };
+        }
+
         public async Task SendActivationCodeAsync(string email, string userName, string activationCode)
         {
             try
             {
-                var smtpHost = _configuration["Email:SmtpHost"];
-                var smtpPort = int.Parse(_configuration["Email:SmtpPort"] ?? "587");
-                var fromEmail = _configuration["Email:FromEmail"];
-                var fromPassword = _configuration["Email:FromPassword"];
-                var enableSsl = bool.Parse(_configuration["Email:EnableSsl"] ?? "true");
-
-                if (string.IsNullOrEmpty(fromEmail) || string.IsNullOrEmpty(fromPassword))
+                var settings = GetSmtpSettings();
+                if (settings == null)
                 {
                     _logger.LogWarning("Email configuration missing - activation code cannot be sent");
-                    // SECURITY: Never log activation codes, even in development
                     throw new InvalidOperationException("Email service not configured");
                 }
 
-                using var client = new SmtpClient(smtpHost, smtpPort)
-                {
-                    Credentials = new NetworkCredential(fromEmail, fromPassword),
-                    EnableSsl = enableSsl,
-                    DeliveryMethod = SmtpDeliveryMethod.Network,
-                    UseDefaultCredentials = false
-                };
+                using var client = CreateSmtpClient(settings);
 
                 var mailMessage = new MailMessage
                 {
-                    From = new MailAddress(fromEmail, "IoTendra"),
+                    From = new MailAddress(settings.FromEmail, "IoTendra"),
                     Subject = "IoTendra Aktivasyon Kodu",
                     Body = _templateRenderer.RenderActivationEmail(userName, activationCode),
                     IsBodyHtml = true
@@ -59,7 +84,7 @@ namespace IoTendra.Infrastructure.Services
                 mailMessage.To.Add(email);
 
                 await client.SendMailAsync(mailMessage);
-                
+
                 _logger.LogInformation("Activation email sent successfully");
             }
             catch (Exception ex)
@@ -73,37 +98,25 @@ namespace IoTendra.Infrastructure.Services
         {
             try
             {
-                var smtpHost = _configuration["Email:SmtpHost"];
-                var smtpPort = int.Parse(_configuration["Email:SmtpPort"] ?? "587");
-                var fromEmail = _configuration["Email:FromEmail"];
-                var fromPassword = _configuration["Email:FromPassword"];
-                var enableSsl = bool.Parse(_configuration["Email:EnableSsl"] ?? "true");
-                var supportRecipient = "iotendra@example.com";
-
-                if (string.IsNullOrEmpty(fromEmail) || string.IsNullOrEmpty(fromPassword))
+                var settings = GetSmtpSettings();
+                if (settings == null)
                 {
                     _logger.LogWarning("Email configuration missing - support ticket cannot be sent");
                     throw new InvalidOperationException("Email service not configured");
                 }
 
-                using var client = new SmtpClient(smtpHost, smtpPort)
-                {
-                    Credentials = new NetworkCredential(fromEmail, fromPassword),
-                    EnableSsl = enableSsl,
-                    DeliveryMethod = SmtpDeliveryMethod.Network,
-                    UseDefaultCredentials = false
-                };
+                using var client = CreateSmtpClient(settings);
 
                 // 1. Send Ticket to Support Team
                 var mailMessage = new MailMessage
                 {
-                    From = new MailAddress(fromEmail, "IoTendra Support System"),
+                    From = new MailAddress(settings.FromEmail, "IoTendra Support System"),
                     Subject = $"[New Ticket] {title}",
                     Body = _templateRenderer.RenderSupportTicket(userEmail, title, message),
                     IsBodyHtml = true
                 };
 
-                mailMessage.To.Add(supportRecipient);
+                mailMessage.To.Add(settings.SupportRecipient);
                 mailMessage.ReplyToList.Add(new MailAddress(userEmail));
 
                 await client.SendMailAsync(mailMessage);
@@ -112,7 +125,7 @@ namespace IoTendra.Infrastructure.Services
                 // 2. Send Confirmation to User
                 var confirmationMessage = new MailMessage
                 {
-                    From = new MailAddress(fromEmail, "IoTendra Support"),
+                    From = new MailAddress(settings.FromEmail, "IoTendra Support"),
                     Subject = "We've received your ticket - IoTendra Support",
                     Body = _templateRenderer.RenderSupportConfirmation(title),
                     IsBodyHtml = true
@@ -132,29 +145,18 @@ namespace IoTendra.Infrastructure.Services
         {
             try
             {
-                var smtpHost = _configuration["Email:SmtpHost"];
-                var smtpPort = int.Parse(_configuration["Email:SmtpPort"] ?? "587");
-                var fromEmail = _configuration["Email:FromEmail"];
-                var fromPassword = _configuration["Email:FromPassword"];
-                var enableSsl = bool.Parse(_configuration["Email:EnableSsl"] ?? "true");
-
-                if (string.IsNullOrEmpty(fromEmail) || string.IsNullOrEmpty(fromPassword))
+                var settings = GetSmtpSettings();
+                if (settings == null)
                 {
                     _logger.LogWarning("Email configuration missing - alarm email cannot be sent");
                     return;
                 }
 
-                using var client = new SmtpClient(smtpHost, smtpPort)
-                {
-                    Credentials = new NetworkCredential(fromEmail, fromPassword),
-                    EnableSsl = enableSsl,
-                    DeliveryMethod = SmtpDeliveryMethod.Network,
-                    UseDefaultCredentials = false
-                };
+                using var client = CreateSmtpClient(settings);
 
                 var mailMessage = new MailMessage
                 {
-                    From = new MailAddress(fromEmail, "IoTendra Alarm System"),
+                    From = new MailAddress(settings.FromEmail, "IoTendra Alarm System"),
                     Subject = $"🚨 ALARM: {ruleName}",
                     Body = _templateRenderer.RenderAlarmEmail(ruleName, message, value),
                     IsBodyHtml = true
@@ -163,7 +165,7 @@ namespace IoTendra.Infrastructure.Services
                 mailMessage.To.Add(email);
 
                 await client.SendMailAsync(mailMessage);
-                _logger.LogInformation($"Alarm email sent successfully to {email}");
+                _logger.LogInformation("Alarm email sent successfully to {Email}", email);
             }
             catch (Exception ex)
             {

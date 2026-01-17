@@ -290,11 +290,10 @@ export class SupportComponent implements OnInit {
         this.ticketTitle = '';
         this.ticketMessage = '';
       },
-      error: (err) => {
+      error: () => {
         this.isLoading = false;
         this.feedbackType = 'error';
         this.feedbackMsg = 'Failed to send ticket. Please try again later.';
-        console.error('Support ticket error:', err);
       }
     });
   }

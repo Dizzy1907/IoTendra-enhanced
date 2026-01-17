@@ -8,12 +8,12 @@ namespace IoTendra.Api.Services
     public class TenantManagementService
     {
         private readonly IApplicationDbContext _context;
-        private readonly SecurityService _securityHelper; 
+        private readonly ISecurityService _securityService;
 
-        public TenantManagementService(IApplicationDbContext context, SecurityService securityHelper)
+        public TenantManagementService(IApplicationDbContext context, ISecurityService securityService)
         {
             _context = context;
-            _securityHelper = securityHelper;
+            _securityService = securityService;
         }
 
         public async Task<string> CreateTenantAsync(string tenantName, string ownerEmail, string adminUsername)
@@ -41,7 +41,7 @@ namespace IoTendra.Api.Services
             // We need to capture the Activation Token. 
             // I will update SecurityService to return the Token.
             
-            var token = await _securityHelper.CreateUserAsync(adminUsername, ownerEmail, tenant.Id, Guid.NewGuid(), "SYSTEM_INIT");
+            var token = await _securityService.CreateUserAsync(adminUsername, ownerEmail, tenant.Id, Guid.NewGuid(), "SYSTEM_INIT");
             
             return token;
         }

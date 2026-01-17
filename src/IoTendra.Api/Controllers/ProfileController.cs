@@ -89,12 +89,9 @@ namespace IoTendra.Api.Controllers
                     user.UpdatePreferences(request.Preferences);
                 }
 
-                // Explicitly mark entity as modified using DbContext cast
-                if (_context is DbContext dbContext)
-                {
-                    dbContext.Entry(user).State = EntityState.Modified;
-                }
-                
+                // Explicitly mark entity as modified (using DIP-compliant interface method)
+                _context.MarkAsModified(user);
+
                 await _context.SaveChangesAsync(CancellationToken.None);
                 return Ok(new { message = "Profile updated successfully" });
             }

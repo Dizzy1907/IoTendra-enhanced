@@ -858,8 +858,7 @@ export class SecurityComponent implements OnInit {
         this.logs = data;
         this.isLoadingLogs = false;
       },
-      error: (err) => {
-        console.error('Failed to load logs', err);
+      error: () => {
         this.isLoadingLogs = false;
       }
     });
@@ -868,7 +867,7 @@ export class SecurityComponent implements OnInit {
   loadUsers() {
     this.http.get<any[]>(`${this.apiUrl}/users`).subscribe({
       next: (data) => this.users = data,
-      error: (err) => console.error('Failed to load users', err)
+      error: () => { /* Failed to load users */ }
     });
   }
 
@@ -876,12 +875,11 @@ export class SecurityComponent implements OnInit {
     this.http.get<any[]>('http://localhost:5083/api/Role?assignableOnly=true').subscribe({
       next: (data) => {
         this.availableRoles = data.filter(r => r.name !== 'Admin');
-        console.log('Loaded assignable roles (excluding Admin):', this.availableRoles);
         if (this.availableRoles.length > 0 && !this.newRole) {
           this.newRole = this.availableRoles[0].id;
         }
       },
-      error: (err) => console.error('Error loading roles', err)
+      error: () => { /* Error loading roles */ }
     });
   }
 
@@ -899,8 +897,8 @@ export class SecurityComponent implements OnInit {
         user: user,
         stats: prefs.childStats || { stars: 0, studyTime: 0, tasks: [] }
       };
-    } catch (e) {
-      console.error('Error parsing child stats', e);
+    } catch {
+      // Error parsing child stats
     }
   }
 
@@ -925,7 +923,7 @@ export class SecurityComponent implements OnInit {
       preferences: JSON.stringify(prefs)
     }).subscribe({
       next: () => alert('Star given! 🌟'),
-      error: (err) => console.error('Failed to give star', err)
+      error: () => { /* Failed to give star */ }
     });
   }
 
@@ -938,8 +936,8 @@ export class SecurityComponent implements OnInit {
     this.http.put(`http://localhost:5083/api/Security/user/${this.viewingChildStats.user.id}/preferences`, {
       preferences: JSON.stringify(prefs)
     }).subscribe({
-      next: () => console.log('Stats updated'),
-      error: (err) => console.error('Failed to save stats', err)
+      next: () => { /* Stats updated */ },
+      error: () => { /* Failed to save stats */ }
     });
   }
 
@@ -988,7 +986,6 @@ export class SecurityComponent implements OnInit {
         this.loadUsers();
       },
       error: (err) => {
-        console.error('Failed to create user', err);
         alert(`Failed to create user: ${err.error?.message || JSON.stringify(err.error) || 'Unknown error'}`);
       }
     });
@@ -1002,10 +999,9 @@ export class SecurityComponent implements OnInit {
         next: (details) => {
           if (details.allowedRooms && details.allowedRooms.length > 0) {
             this.newAllowedRooms = [...details.allowedRooms];
-            console.log('Applied default rooms from Child role:', this.newAllowedRooms);
           }
         },
-        error: (err) => console.error('Failed to fetch role defaults', err)
+        error: () => { /* Failed to fetch role defaults */ }
       });
     }
   }
@@ -1029,7 +1025,6 @@ export class SecurityComponent implements OnInit {
         this.loadUsers();
       },
       error: (err) => {
-        console.error(err);
         alert('Failed to delete user: ' + (err?.error?.message || err.message));
       }
     });
@@ -1103,7 +1098,6 @@ export class SecurityComponent implements OnInit {
         this.loadUsers();
       },
       error: (err) => {
-        console.error('Failed to update user', err);
         alert('Failed to update user: ' + (err?.error?.message || err.message));
       }
     });

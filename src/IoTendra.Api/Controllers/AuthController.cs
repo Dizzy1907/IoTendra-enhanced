@@ -5,6 +5,7 @@ using IoTendra.Application.DTOs;
 using IoTendra.Application.Common.Interfaces;
 using IoTendra.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
+using System.Security.Cryptography;
 
 namespace IoTendra.Api.Controllers
 {
@@ -16,17 +17,23 @@ namespace IoTendra.Api.Controllers
         private readonly IApplicationDbContext _context;
         private readonly IEmailService _emailService;
         private readonly ILogger<AuthController> _logger;
+        private readonly IPasswordHasher _passwordHasher;
+        private readonly IPasswordValidator _passwordValidator;
 
         public AuthController(
             IMediator mediator,
             IApplicationDbContext context,
             IEmailService emailService,
-            ILogger<AuthController> logger)
+            ILogger<AuthController> logger,
+            IPasswordHasher passwordHasher,
+            IPasswordValidator passwordValidator)
         {
             _mediator = mediator;
             _context = context;
             _emailService = emailService;
             _logger = logger;
+            _passwordHasher = passwordHasher;
+            _passwordValidator = passwordValidator;
         }
 
         [HttpPost("register")]
@@ -95,9 +102,8 @@ namespace IoTendra.Api.Controllers
                     return BadRequest(new { success = false, message = "This account is already activated or disabled." });
                 }
 
-                // Generate a 6-digit activation code
-                var random = new Random();
-                var activationCode = random.Next(100000, 999999).ToString();
+                // Generate a 6-digit activation code using cryptographic RNG
+                var activationCode = RandomNumberGenerator.GetInt32(100000, 1000000).ToString();
                 var expiresAt = DateTime.UtcNow.AddMinutes(15);
 
                 // Store the activation code
@@ -151,17 +157,17 @@ namespace IoTendra.Api.Controllers
                     return BadRequest(new { success = false, message = "Activation code has expired. Please request a new one." });
                 }
 
-                // Validate password strength
-                if (!IsPasswordStrong(request.NewPassword))
+                // Validate password strength (using injected validator - DIP compliant)
+                if (!_passwordValidator.IsStrong(request.NewPassword))
                 {
                     return BadRequest(new {
                         success = false,
-                        message = "Password must be at least 8 characters with uppercase, lowercase, number, and special character."
+                        message = _passwordValidator.GetRequirementsMessage()
                     });
                 }
 
-                // Hash password and activate user
-                var passwordHash = BCrypt.Net.BCrypt.HashPassword(request.NewPassword);
+                // Hash password and activate user (using injected hasher - DIP compliant)
+                var passwordHash = _passwordHasher.Hash(request.NewPassword);
                 user.Activate(passwordHash);
                 await _context.SaveChangesAsync(CancellationToken.None);
 
@@ -197,6 +203,7 @@ namespace IoTendra.Api.Controllers
             return Ok(new { message = "Verify OTP endpoint - needs CQRS implementation" });
         }
 
+#if DEBUG
         [HttpPost("test-email")]
         public async Task<IActionResult> TestEmail([FromBody] TestEmailRequest request)
         {
@@ -211,19 +218,8 @@ namespace IoTendra.Api.Controllers
                 return StatusCode(500, new { success = false, message = ex.Message });
             }
         }
+#endif
 
-        private static bool IsPasswordStrong(string password)
-        {
-            if (string.IsNullOrWhiteSpace(password) || password.Length < 8)
-                return false;
-
-            bool hasUpper = password.Any(char.IsUpper);
-            bool hasLower = password.Any(char.IsLower);
-            bool hasDigit = password.Any(char.IsDigit);
-            bool hasSpecial = password.Any(ch => !char.IsLetterOrDigit(ch));
-
-            return hasUpper && hasLower && hasDigit && hasSpecial;
-        }
     }
 
     public class TestEmailRequest

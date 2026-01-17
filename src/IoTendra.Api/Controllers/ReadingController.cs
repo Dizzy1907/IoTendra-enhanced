@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
 using MediatR;
 using IoTendra.Application.Features.Readings.Commands;
 using IoTendra.Application.Common.Interfaces;
@@ -8,6 +9,7 @@ namespace IoTendra.Api.Controllers
 {
     [ApiController]
     [Route("api/[controller]")]
+    [Authorize]
     public class ReadingsController : ControllerBase
     {
         private readonly IMediator _mediator;

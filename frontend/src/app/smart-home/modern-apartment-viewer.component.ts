@@ -317,7 +317,6 @@ export class ModernApartmentViewerComponent implements AfterViewInit, OnDestroy,
 
                 const isOpen = this.openStates.get(mesh.name) || false;
                 if (device.isActive !== isOpen) {
-                    console.log(`Syncing mesh ${mesh.name} state to ${device.isActive} (matched with ${device.name})`);
                     this.setMeshState(mesh, device.isActive);
                 }
             }
@@ -376,19 +375,17 @@ export class ModernApartmentViewerComponent implements AfterViewInit, OnDestroy,
 
     private loadModel() {
         if (!this.modelUrl || !this.modelUrl.trim()) {
-            console.log('Creating fallback 3D apartment scene');
+            // Use fallback apartment scene when no model URL provided
             this.createFallbackApartment();
             return;
         }
 
         // Load actual model
-        console.log(`🏢 Starting to load apartment model: ${this.modelUrl}`);
         const loader = new GLTFLoader();
 
         loader.load(
             this.modelUrl,
             (gltf) => {
-                console.log('✅ Apartment model loaded successfully!');
                 const model = gltf.scene;
 
                 // Process model (same logic as the old IoTendra implementation)
@@ -484,19 +481,8 @@ export class ModernApartmentViewerComponent implements AfterViewInit, OnDestroy,
 
                 this.syncWithDevices();
             },
-            (progressEvent) => {
-                if (progressEvent.lengthComputable) {
-                    const percentComplete = (progressEvent.loaded / progressEvent.total) * 100;
-                    const loadedMB = (progressEvent.loaded / 1024 / 1024).toFixed(2);
-                    const totalMB = (progressEvent.total / 1024 / 1024).toFixed(2);
-                    console.log(`📥 Loading apartment model: ${percentComplete.toFixed(1)}% (${loadedMB}MB / ${totalMB}MB)`);
-                } else {
-                    const loadedMB = (progressEvent.loaded / 1024 / 1024).toFixed(2);
-                    console.log(`📥 Loading apartment model: ${loadedMB}MB downloaded...`);
-                }
-            },
-            (err) => {
-                console.error('❌ Error loading apartment model:', err);
+            undefined,
+            () => {
                 this.createFallbackApartment();
             }
         );
@@ -649,12 +635,10 @@ export class ModernApartmentViewerComponent implements AfterViewInit, OnDestroy,
         'Window005': { room: 'Kids Room', label: 'Kids Room Window 2' },
 
         // Garage (matches seeder names)
-        // Note: Seeder only has 1 Ceiling Light for Garage
-        // Both 3D mesh lights map to same device - sync will pick first match
         'Door001': { room: 'Garage', label: 'Garage Main Entry' },
         'Door007': { room: 'Garage', label: 'Garage Exit Door' },
-        'Garage1_Light': { room: 'Garage', label: 'Garage Ceiling Light' },
-        'Garage2_Light': { room: 'Garage', label: 'Garage Ceiling Light' },
+        'Garage1_Light': { room: 'Garage', label: 'Garage Ceiling Light 1' },
+        'Garage2_Light': { room: 'Garage', label: 'Garage Ceiling Light 2' },
 
         // Hall (matches seeder names)
         'Door': { room: 'Hall', label: 'Hall Front Door' },

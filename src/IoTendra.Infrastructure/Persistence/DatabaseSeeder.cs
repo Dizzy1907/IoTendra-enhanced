@@ -213,10 +213,11 @@ namespace IoTendra.Infrastructure.Persistence
                 ("Kids Room Window 2 - Left", "CBEDROOM-WIN-L2", "child_bedroom/window/L2", DeviceType.Actuator, "Kids Room"),
                 ("Kids Room Window 2 - Right", "CBEDROOM-WIN-R2", "child_bedroom/window/R2", DeviceType.Actuator, "Kids Room"),
 
-                // Garage (3 devices)
+                // Garage (4 devices)
                 ("Garage Main Entry", "GARAGE-DOOR-1", "garage/door/1", DeviceType.Actuator, "Garage"),
                 ("Garage Exit Door", "GARAGE-DOOR-2", "garage/door/2", DeviceType.Actuator, "Garage"),
-                ("Garage Ceiling Light", "GARAGE-LIT-1", "garage/light/1", DeviceType.Actuator, "Garage"),
+                ("Garage Ceiling Light 1", "GARAGE-LIT-1", "garage/light/1", DeviceType.Actuator, "Garage"),
+                ("Garage Ceiling Light 2", "GARAGE-LIT-2", "garage/light/2", DeviceType.Actuator, "Garage"),
 
                 // Hall (3 devices)
                 ("Hall Front Door", "HALL-DOOR-1", "hall/door/1", DeviceType.Actuator, "Hall"),

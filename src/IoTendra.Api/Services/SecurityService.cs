@@ -1,25 +1,29 @@
 using IoTendra.Application.Common.Interfaces;
 using IoTendra.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
-using System.Security.Cryptography;
-using System.Text;
 
 namespace IoTendra.Api.Services
 {
-    public class SecurityService
+    public class SecurityService : ISecurityService
     {
         private readonly IApplicationDbContext _context;
         private readonly IAuditLogRepository _auditRepository;
         private readonly IoTendra.Application.Common.Services.ISecureTokenGenerator _tokenGenerator;
+        private readonly IPasswordHasher _passwordHasher;
+        private readonly IPasswordValidator _passwordValidator;
 
         public SecurityService(
-            IApplicationDbContext context, 
+            IApplicationDbContext context,
             IAuditLogRepository auditRepository,
-            IoTendra.Application.Common.Services.ISecureTokenGenerator tokenGenerator)
+            IoTendra.Application.Common.Services.ISecureTokenGenerator tokenGenerator,
+            IPasswordHasher passwordHasher,
+            IPasswordValidator passwordValidator)
         {
             _context = context;
             _auditRepository = auditRepository;
             _tokenGenerator = tokenGenerator;
+            _passwordHasher = passwordHasher;
+            _passwordValidator = passwordValidator;
         }
 
         public async Task LogActivityAsync(string username, string eventType, string? actor = null, string? details = null)
@@ -72,34 +76,19 @@ namespace IoTendra.Api.Services
                 return false;
             }
 
-            // Validate password strength
-            if (!IsPasswordStrong(password))
+            // Validate password strength (using injected validator - DIP compliant)
+            if (!_passwordValidator.IsStrong(password))
             {
-                throw new InvalidOperationException("Password does not meet security requirements");
+                throw new InvalidOperationException(_passwordValidator.GetRequirementsMessage());
             }
 
-            // Activate with BCrypt hashed password
-            var passwordHash = BCrypt.Net.BCrypt.HashPassword(password);
+            // Activate with hashed password (using injected hasher - DIP compliant)
+            var passwordHash = _passwordHasher.Hash(password);
             user.Activate(passwordHash);
 
             await _context.SaveChangesAsync(CancellationToken.None);
             await LogActivityAsync(username, "USER_ACTIVATED", username, "Account Activated");
             return true;
-        }
-
-        // ComputeHash removed - now using ISecureTokenGenerator
-
-        private static bool IsPasswordStrong(string password)
-        {
-            if (string.IsNullOrWhiteSpace(password) || password.Length < 8)
-                return false;
-
-            bool hasUpper = password.Any(char.IsUpper);
-            bool hasLower = password.Any(char.IsLower);
-            bool hasDigit = password.Any(char.IsDigit);
-            bool hasSpecial = password.Any(ch => !char.IsLetterOrDigit(ch));
-
-            return hasUpper && hasLower && hasDigit && hasSpecial;
         }
 
         public async Task ToggleUserStatusAsync(Guid userId, bool isActive, string adminUsername)

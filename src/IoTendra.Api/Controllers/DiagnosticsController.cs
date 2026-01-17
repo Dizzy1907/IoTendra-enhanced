@@ -1,20 +1,28 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
 using IoTendra.Application.Common.Interfaces;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace IoTendra.Api.Controllers
 {
     [ApiController]
     [Route("api/[controller]")]
+    [Authorize(Roles = "Admin")]
     public class DiagnosticsController : ControllerBase
     {
         private readonly ISensorReadingRepository _sensorRepo;
         private readonly IApplicationDbContext _context;
+        private readonly ILogger<DiagnosticsController> _logger;
 
-        public DiagnosticsController(ISensorReadingRepository sensorRepo, IApplicationDbContext context)
+        public DiagnosticsController(
+            ISensorReadingRepository sensorRepo,
+            IApplicationDbContext context,
+            ILogger<DiagnosticsController> logger)
         {
             _sensorRepo = sensorRepo;
             _context = context;
+            _logger = logger;
         }
 
         [HttpGet("check-data-range")]
@@ -47,7 +55,8 @@ namespace IoTendra.Api.Controllers
             }
             catch (Exception ex)
             {
-                return StatusCode(500, new { error = ex.Message, stackTrace = ex.StackTrace });
+                _logger.LogError(ex, "Error checking data range");
+                return StatusCode(500, new { error = "An error occurred while checking data range" });
             }
         }
 

@@ -31,19 +31,17 @@ export class SignalRService implements OnDestroy {
 
     this.hubConnection
       .start()
-      .then(() => console.log('SignalR Connected'))
-      .catch(err => console.error('SignalR Connection Error:', err));
+      .catch(() => { /* Connection failed silently */ });
 
     // Listen for alarm events from backend
     this.hubConnection.on('ReceiveAlarm', (data: AlarmData) => {
-      console.log('🚨 Alarm received:', data);
       this.alarms.update(current => [...current, data]);
       this.latestAlarm.set(data);
     });
 
     // Listen for sensor updates
-    this.hubConnection.on('ReceiveSensorData', (data: any) => {
-      console.log('📊 Sensor data received:', data);
+    this.hubConnection.on('ReceiveSensorData', () => {
+      // Sensor data received - handled by UI
     });
   }
 

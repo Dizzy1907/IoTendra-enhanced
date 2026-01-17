@@ -10,6 +10,29 @@ namespace IoTendra.Application.Services
 
     public class DeviceHealthRuleService : IDeviceHealthRuleService
     {
+        private readonly Dictionary<string, ISensorRangeProvider> _rangeProviders;
+
+        public DeviceHealthRuleService(IEnumerable<ISensorRangeProvider>? rangeProviders = null)
+        {
+            // Use provided providers or get from SensorHealthCheckService defaults
+            var providers = rangeProviders ?? GetDefaultProviders();
+            _rangeProviders = providers.ToDictionary(p => p.SensorType.ToLower(), p => p);
+        }
+
+        private static IEnumerable<ISensorRangeProvider> GetDefaultProviders()
+        {
+            return new ISensorRangeProvider[]
+            {
+                new TemperatureSensorRange(),
+                new HumiditySensorRange(),
+                new LightSensorRange(),
+                new MotionSensorRange(),
+                new PressureSensorRange(),
+                new Co2SensorRange(),
+                new SmokeSensorRange()
+            };
+        }
+
         public async Task CreateHealthRulesForDeviceAsync(Device device, IApplicationDbContext context)
         {
             var rulesToAdd = new List<AutomationRule>();
@@ -17,7 +40,7 @@ namespace IoTendra.Application.Services
             // Offline detection rule
             rulesToAdd.Add(AutomationRule.CreateHealthCheckRule(device.Name, 5));
 
-            // Anomaly detection rule
+            // Anomaly detection rule (using strategy pattern - OCP compliant)
             var (minValue, maxValue) = GetSensorValueRange(device.Type.ToString());
             if (minValue >= 0 && maxValue > 0)
             {
@@ -34,17 +57,12 @@ namespace IoTendra.Application.Services
 
         private (double min, double max) GetSensorValueRange(string deviceType)
         {
-            return deviceType.ToLower() switch
+            var key = deviceType.ToLower();
+            if (_rangeProviders.TryGetValue(key, out var provider))
             {
-                "temperature" => (-50, 150),
-                "humidity" => (0, 100),
-                "light" => (0, 100000),
-                "motion" => (0, 1),
-                "pressure" => (300, 1100),
-                "co2" => (0, 5000),
-                "smoke" => (0, 1000),
-                _ => (-1, -1)
-            };
+                return (provider.MinValue, provider.MaxValue);
+            }
+            return (-1, -1); // No range defined
         }
     }
 }

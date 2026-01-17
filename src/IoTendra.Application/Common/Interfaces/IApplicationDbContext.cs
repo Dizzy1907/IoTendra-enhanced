@@ -30,5 +30,11 @@ namespace IoTendra.Application.Common.Interfaces
         // Use ISensorReadingRepository and IAuditLogRepository instead
 
         Task<int> SaveChangesAsync(CancellationToken cancellationToken);
+
+        /// <summary>
+        /// Marks an entity as modified to ensure changes are persisted.
+        /// Abstracts EntityState.Modified to avoid runtime type checking.
+        /// </summary>
+        void MarkAsModified<TEntity>(TEntity entity) where TEntity : class;
     }
 }

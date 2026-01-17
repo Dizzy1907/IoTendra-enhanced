@@ -3344,21 +3344,13 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
   filterRoomsForChild() {
     const user = this.authService.currentUser;
     if (!user?.allowedRoomIds || user.allowedRoomIds.length === 0) {
-      console.log('Child user has no allowed rooms, showing all rooms');
       return;
     }
 
-    console.log('Filtering rooms for child user. Allowed rooms:', user.allowedRoomIds);
-    console.log('Available rooms before filter:', this.rooms().map(r => ({ id: r.id, name: r.name })));
-
     // Filter rooms to only show allowed ones
     this.rooms.set(this.rooms().filter(room => {
-      const isAllowed = user.allowedRoomIds!.includes(room.id);
-      console.log(`Room ${room.name} (${room.id}): ${isAllowed ? 'ALLOWED' : 'BLOCKED'}`);
-      return isAllowed;
+      return user.allowedRoomIds!.includes(room.id);
     }));
-
-    console.log('Available rooms after filter:', this.rooms().map(r => ({ id: r.id, name: r.name })));
   }
 
   // Settings Flags
@@ -4393,8 +4385,8 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
       if (this.selectedRoom()) {
         this.http.put(`/api/rooms/${this.selectedRoom()!.id}/brightness`, { brightness: this.lightBrightness() })
           .subscribe({
-            next: () => console.log('Brightness saved:', this.lightBrightness()),
-            error: (err) => console.error('Failed to save brightness:', err)
+            next: () => { /* Brightness saved */ },
+            error: () => { /* Failed to save brightness */ }
           });
       }
     }, 500); // Wait 500ms after user stops dragging
@@ -4504,20 +4496,12 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
     };
     const minutes = minutesMap[this.selectedTimeRange()] || 1440;
 
-    console.log(`\n=== FETCHING DATA ===`);
-    console.log(`Sensor: ${sensorType}, Range: ${this.selectedTimeRange()} (${minutes} min)`);
-    console.log(`Current time: ${new Date().toISOString()}`);
-
     this.http.get<any[]>(`http://localhost:5083/api/readings?minutes=${minutes}`).subscribe({
       next: (data) => {
-        console.log(`API returned ${data.length} readings`);
-
         let filtered = data;
         if (targetUnits.length > 0) {
           filtered = data.filter(d => targetUnits.includes(d.unit));
         }
-
-        console.log(`After unit filter: ${filtered.length} readings`);
 
         this.historyData.set(filtered.sort((a: any, b: any) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime()));
 
@@ -4534,15 +4518,7 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
           if (downsampled[downsampled.length - 1] !== this.historyData()[this.historyData().length - 1]) {
             downsampled.push(this.historyData()[this.historyData().length - 1]);
           }
-          console.log(`Downsampled from ${this.historyData().length} to ${downsampled.length} points (every ${samplingRate}th point)`);
           this.historyData.set(downsampled);
-        }
-
-        if (this.historyData().length > 0) {
-          console.log(`FIRST: ${this.historyData()[0].timestamp}`);
-          console.log(`LAST: ${this.historyData()[this.historyData().length - 1].timestamp}`);
-        } else {
-          console.warn('NO DATA after filtering!');
         }
 
         const vals = this.historyData().map((d: any) => d.value);
@@ -4561,11 +4537,8 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
         this._cachedHistoryPath = this.calculateHistoryPath();
         this._cachedHistoryGradientPath = this.calculateHistoryGradientPath();
         this.chartUpdateKey.update(k => k + 1); // Increment to force re-render
-        // DetectChanges removed - using Signals/OnPush
-
-        console.log(`=== DONE ===\n`);
       },
-      error: (err) => console.error('API ERROR:', err)
+      error: () => { /* Silently handle API errors */ }
     });
   }
 
@@ -4597,7 +4570,6 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
     if (points.length === 0) return '';
 
     const path = `M${points[0]} L${points.slice(1).join(' L')}`;
-    console.log(`Generated path with ${points.length} points`);
     return path;
   }
 

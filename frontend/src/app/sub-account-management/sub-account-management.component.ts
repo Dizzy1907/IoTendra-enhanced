@@ -231,10 +231,9 @@ export class SubAccountManagementComponent implements OnInit {
         this.subAccounts = data;
         this.isLoading = false;
       },
-      error: (err) => {
+      error: () => {
         this.errorMessage = 'Failed to load rooms.';
         this.isLoading = false;
-        console.error(err);
       }
     });
   }
@@ -272,10 +271,9 @@ export class SubAccountManagementComponent implements OnInit {
         this.isLoading = false;
         setTimeout(() => this.successMessage = '', 3000);
       },
-      error: (err) => {
+      error: () => {
         this.errorMessage = 'Failed to create room.';
         this.isLoading = false;
-        console.error(err);
       }
     });
   }
@@ -288,9 +286,8 @@ export class SubAccountManagementComponent implements OnInit {
         this.successMessage = '🗑️ Room deleted.';
         setTimeout(() => this.successMessage = '', 3000);
       },
-      error: (err) => {
+      error: () => {
         this.errorMessage = 'Failed to delete.';
-        console.error(err);
       }
     });
   }
