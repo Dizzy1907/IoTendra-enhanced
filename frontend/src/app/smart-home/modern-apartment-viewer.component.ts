@@ -47,32 +47,47 @@ import { CommonModule } from '@angular/common';
     :host {
       display: block;
       width: 100%;
-      min-height: 600px;
-      background: #0f172a;
+      height: 100%;
+      /* Use CSS variables from parent, with fallbacks */
+      --viewer-bg: var(--scene-bg, #1e293b);
+      --console-bg: var(--bg-card, rgba(30, 41, 59, 0.95));
+      --console-text: var(--txt, #f1f5f9);
+      --console-muted: var(--mut, #94a3b8);
+      --console-border: var(--bord, rgba(148, 163, 184, 0.1));
+      --console-primary: var(--pri, #38bdf8);
     }
     .viewer-layout {
       display: flex;
       width: 100%;
-      min-height: 600px;
+      height: 100%;
+      background: var(--viewer-bg);
+      overflow: hidden;
     }
     .renderer-container {
       flex: 1;
-      height: 600px;
+      height: 100%;
+      min-height: 0;
       overflow: hidden;
       outline: none;
+      border-radius: 0 0 0 16px; /* Match parent's bottom-left corner */
+    }
+    .renderer-container canvas {
+      display: block;
+      border-radius: inherit;
     }
     .interaction-console {
       width: 300px;
-      background: rgba(15, 23, 42, 0.85);
+      background: var(--console-bg);
       backdrop-filter: blur(12px);
-      border-left: 1px solid rgba(255, 255, 255, 0.1);
-      color: white;
+      border-left: 1px solid var(--console-border);
+      color: var(--console-text);
       display: flex;
       flex-direction: column;
       padding: 20px;
       font-family: 'Inter', system-ui, -apple-system, sans-serif;
       z-index: 10;
-      box-shadow: -10px 0 25px rgba(0, 0, 0, 0.3);
+      box-shadow: -10px 0 25px rgba(0, 0, 0, 0.15);
+      border-radius: 0 0 16px 0; /* Match parent's bottom-right corner */
     }
     .console-header h3 {
       margin: 0;
@@ -80,12 +95,13 @@ import { CommonModule } from '@angular/common';
       background: linear-gradient(135deg, #60a5fa, #a855f7);
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
+      background-clip: text;
       font-weight: 700;
     }
     .console-header p {
       margin: 4px 0 20px;
       font-size: 0.85rem;
-      color: #94a3b8;
+      color: var(--console-muted);
     }
     .console-groups {
       flex: 1;
@@ -124,15 +140,15 @@ import { CommonModule } from '@angular/common';
       margin-bottom: 12px;
       font-size: 1rem;
       font-weight: 600;
-      color: #60a5fa;
+      color: var(--console-primary);
       display: flex;
       align-items: center;
       gap: 8px;
       padding-bottom: 8px;
-      border-bottom: 1px solid rgba(96, 165, 250, 0.2);
+      border-bottom: 1px solid rgba(59, 130, 246, 0.2);
     }
     .control-items {
-      background: rgba(255, 255, 255, 0.03);
+      background: rgba(128, 128, 128, 0.05);
       border-radius: 12px;
       padding: 4px;
     }
@@ -141,11 +157,11 @@ import { CommonModule } from '@angular/common';
       justify-content: space-between;
       align-items: center;
       padding: 10px 12px;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+      border-bottom: 1px solid var(--console-border);
       transition: background 0.2s ease;
     }
     .control-item:hover {
-      background: rgba(255, 255, 255, 0.05);
+      background: rgba(59, 130, 246, 0.08);
     }
     .control-item:last-child {
       border-bottom: none;
@@ -157,18 +173,18 @@ import { CommonModule } from '@angular/common';
     }
     .item-name {
       font-size: 0.85rem;
-      color: #e2e8f0;
+      color: var(--console-text);
       font-weight: 500;
     }
     .item-type {
       font-size: 0.7rem;
-      color: #94a3b8;
+      color: var(--console-muted);
       text-transform: capitalize;
     }
     .control-item button {
-      background: rgba(255, 255, 255, 0.1);
-      border: none;
-      color: white;
+      background: rgba(59, 130, 246, 0.15);
+      border: 1px solid rgba(59, 130, 246, 0.3);
+      color: var(--console-primary);
       padding: 4px 12px;
       border-radius: 6px;
       font-size: 0.75rem;
@@ -178,16 +194,19 @@ import { CommonModule } from '@angular/common';
       min-width: 60px;
     }
     .control-item button:hover {
-      background: rgba(255, 255, 255, 0.2);
+      background: rgba(59, 130, 246, 0.25);
+      border-color: rgba(59, 130, 246, 0.5);
     }
     .control-item button.active {
       background: #3b82f6;
+      border-color: #3b82f6;
+      color: white;
       box-shadow: 0 0 10px rgba(59, 130, 246, 0.5);
     }
     .console-footer {
       margin-top: 20px;
       text-align: center;
-      color: #64748b;
+      color: var(--console-muted);
     }
     `]
 })
@@ -272,21 +291,23 @@ export class ModernApartmentViewerComponent implements AfterViewInit, OnDestroy,
         const assignedDeviceIds = new Set<string>();
 
         this.meshes.forEach(mesh => {
-            const displayName = this.getObjectDisplayName(mesh.name).toLowerCase();
+            const displayName = this.getObjectDisplayName(mesh.name).toLowerCase().trim();
             const meshName = mesh.name.toLowerCase();
 
             // Find matching device that hasn't been assigned yet
             const device = this.devices.find(d => {
                 if (assignedDeviceIds.has(d.id)) return false; // Skip already assigned devices
 
-                const dName = d.name.toLowerCase();
-                const dSerial = d.serialNumber.toLowerCase();
-                const dNameWithoutRoom = dName.replace(/^(kitchen|parent bedroom|kids room|garage|corridor|bathroom|living room)\s+/i, '');
+                const dName = d.name.toLowerCase().trim();
+                const dSerial = (d.serialNumber || '').toLowerCase();
 
-                // Match by exact name, serial, or name without room prefix
-                return dName === displayName ||
-                    dNameWithoutRoom === displayName ||
-                    meshName.includes(dSerial);
+                // Match by exact name (displayName now contains full device name from seeder)
+                if (dName === displayName) return true;
+
+                // Fallback: serial number match
+                if (dSerial && meshName.includes(dSerial)) return true;
+
+                return false;
             });
 
             if (device) {
@@ -314,7 +335,7 @@ export class ModernApartmentViewerComponent implements AfterViewInit, OnDestroy,
         const height = container.clientHeight;
 
         this.scene = new THREE.Scene();
-        this.scene.background = new THREE.Color(0x1a1a1a);
+        this.scene.background = new THREE.Color(0x1e293b); // Slate-800 to match theme
 
         this.camera = new THREE.PerspectiveCamera(75, width / height, 0.1, 1000);
         this.camera.position.set(0, 2, -8); // Position camera back and slightly up
@@ -575,63 +596,70 @@ export class ModernApartmentViewerComponent implements AfterViewInit, OnDestroy,
     }
 
     // Manual mapping for console organization
+    // Labels must match device names from DatabaseSeeder for sync to work
     private readonly consoleMapping: { [key: string]: { room: string, label: string } } = {
-        // Kitchen
-        'WindowL': { room: 'Kitchen', label: 'Window 1 - Left' },
-        'WindowR': { room: 'Kitchen', label: 'Window 1 - Right' },
-        'WindowL001': { room: 'Kitchen', label: 'Window 2 - Left' },
-        'WindowR001': { room: 'Kitchen', label: 'Window 2 - Right' },
-        'WindowL002': { room: 'Kitchen', label: 'Window 3 - Left' },
-        'WindowR002': { room: 'Kitchen', label: 'Window 3 - Right' },
-        'window': { room: 'Kitchen', label: 'Window 1' },
-        'window001': { room: 'Kitchen', label: 'Window 2' },
-        'window002': { room: 'Kitchen', label: 'Window 3' },
+        // Kitchen (matches seeder names like "Kitchen Window 1 - Left")
+        'WindowL': { room: 'Kitchen', label: 'Kitchen Window 1 - Left' },
+        'WindowR': { room: 'Kitchen', label: 'Kitchen Window 1 - Right' },
+        'WindowL001': { room: 'Kitchen', label: 'Kitchen Window 2 - Left' },
+        'WindowR001': { room: 'Kitchen', label: 'Kitchen Window 2 - Right' },
+        'WindowL002': { room: 'Kitchen', label: 'Kitchen Window 3 - Left' },
+        'WindowR002': { room: 'Kitchen', label: 'Kitchen Window 3 - Right' },
+        'window': { room: 'Kitchen', label: 'Kitchen Window 1' },
+        'window001': { room: 'Kitchen', label: 'Kitchen Window 2' },
+        'window002': { room: 'Kitchen', label: 'Kitchen Window 3' },
         'Door003': { room: 'Kitchen', label: 'Kitchen Door' },
-        'Kitchen1_Panel': { room: 'Kitchen', label: 'Curtain 1' },
-        'Kitchen2_Panel': { room: 'Kitchen', label: 'Curtain 2' },
-        'Kitchen3_Panel': { room: 'Kitchen', label: 'Curtain 3' },
-        'Kitchen1_Light': { room: 'Kitchen', label: 'Ceiling Light' },
-        'Kitchen2_Light': { room: 'Kitchen', label: 'Ceiling Light' },
-        'Kitchen3_Light': { room: 'Kitchen', label: 'Night Light' },
+        'Kitchen1_Panel': { room: 'Kitchen', label: 'Kitchen Curtain 1' },
+        'Kitchen2_Panel': { room: 'Kitchen', label: 'Kitchen Curtain 2' },
+        'Kitchen3_Panel': { room: 'Kitchen', label: 'Kitchen Curtain 3' },
+        'Kitchen1_Light': { room: 'Kitchen', label: 'Kitchen Ceiling Light 1' },
+        'Kitchen2_Light': { room: 'Kitchen', label: 'Kitchen Ceiling Light 2' },
+        'Kitchen3_Light': { room: 'Kitchen', label: 'Kitchen Night Light' },
 
-        // Parent Bedroom
-        'Door004': { room: 'Parent Bedroom', label: 'Bedroom Door' },
-        'SmallBedroom1_Light': { room: 'Parent Bedroom', label: 'Ceiling Light' },
-        'SmallBedroom2_Light': { room: 'Parent Bedroom', label: 'Ceiling Light' },
-        'SmallBedroom3_Light': { room: 'Parent Bedroom', label: 'Night Light' },
-        'SmallBedroom_Panel': { room: 'Parent Bedroom', label: 'Curtain 1' },
-        'WindowL003': { room: 'Parent Bedroom', label: 'Window 1 - Left' },
-        'WindowR003': { room: 'Parent Bedroom', label: 'Window 1 - Right' },
-        'Window003': { room: 'Parent Bedroom', label: 'Window 1' },
+        // Parent Bedroom (matches seeder names like "Parent Bedroom Window - Left")
+        // Note: Seeder only has 1 Ceiling Light and 1 Night Light
+        // Both 3D mesh lights map to same device - sync will pick first match
+        'Door004': { room: 'Parent Bedroom', label: 'Parent Bedroom Door' },
+        'SmallBedroom1_Light': { room: 'Parent Bedroom', label: 'Parent Bedroom Ceiling Light' },
+        'SmallBedroom2_Light': { room: 'Parent Bedroom', label: 'Parent Bedroom Ceiling Light' },
+        'SmallBedroom3_Light': { room: 'Parent Bedroom', label: 'Parent Bedroom Night Light' },
+        'SmallBedroom_Panel': { room: 'Parent Bedroom', label: 'Parent Bedroom Curtain' },
+        'WindowL003': { room: 'Parent Bedroom', label: 'Parent Bedroom Window - Left' },
+        'WindowR003': { room: 'Parent Bedroom', label: 'Parent Bedroom Window - Right' },
+        'Window003': { room: 'Parent Bedroom', label: 'Parent Bedroom Window' },
 
-        // Corridor
-        'Corridor1_Light': { room: 'Corridor', label: 'Ceiling Light' },
-        'Corridor2_Light': { room: 'Corridor', label: 'Ceiling Light' },
+        // Corridor (matches seeder names)
+        'Corridor1_Light': { room: 'Corridor', label: 'Corridor Ceiling Light 1' },
+        'Corridor2_Light': { room: 'Corridor', label: 'Corridor Ceiling Light 2' },
 
-        // Child Bedroom
-        'Door009': { room: 'Child Bedroom', label: 'Bedroom Door' },
-        'BigBedroom1_Light': { room: 'Child Bedroom', label: 'Ceiling Light' },
-        'BigBedroom2_Light': { room: 'Child Bedroom', label: 'Ceiling Light' },
-        'BigBedroom3_Light': { room: 'Child Bedroom', label: 'Night Light' },
-        'BigBedroom1_Panel': { room: 'Child Bedroom', label: 'Curtain 1' },
-        'BigBedroom2_Panel': { room: 'Child Bedroom', label: 'Curtain 2' },
-        'WindowL004': { room: 'Child Bedroom', label: 'Window 1 - Left' },
-        'WindowR004': { room: 'Child Bedroom', label: 'Window 1 - Right' },
-        'WindowL005': { room: 'Child Bedroom', label: 'Window 2 - Left' },
-        'WindowR005': { room: 'Child Bedroom', label: 'Window 2 - Right' },
-        'Window004': { room: 'Child Bedroom', label: 'Window 1' },
-        'Window005': { room: 'Child Bedroom', label: 'Window 2' },
+        // Kids Room (matches seeder "Kids Room" NOT "Child Bedroom")
+        // Note: Seeder only has 1 Ceiling Light and 1 Night Light for Kids Room
+        // Both 3D mesh lights map to same device - sync will pick first match
+        'Door009': { room: 'Kids Room', label: 'Kids Room Door' },
+        'BigBedroom1_Light': { room: 'Kids Room', label: 'Kids Room Ceiling Light' },
+        'BigBedroom2_Light': { room: 'Kids Room', label: 'Kids Room Ceiling Light' },
+        'BigBedroom3_Light': { room: 'Kids Room', label: 'Kids Room Night Light' },
+        'BigBedroom1_Panel': { room: 'Kids Room', label: 'Kids Room Curtain 1' },
+        'BigBedroom2_Panel': { room: 'Kids Room', label: 'Kids Room Curtain 2' },
+        'WindowL004': { room: 'Kids Room', label: 'Kids Room Window 1 - Left' },
+        'WindowR004': { room: 'Kids Room', label: 'Kids Room Window 1 - Right' },
+        'WindowL005': { room: 'Kids Room', label: 'Kids Room Window 2 - Left' },
+        'WindowR005': { room: 'Kids Room', label: 'Kids Room Window 2 - Right' },
+        'Window004': { room: 'Kids Room', label: 'Kids Room Window 1' },
+        'Window005': { room: 'Kids Room', label: 'Kids Room Window 2' },
 
-        // Garage
-        'Door001': { room: 'Garage', label: 'Main Entry' },
-        'Door007': { room: 'Garage', label: 'Exit Door' },
-        'Garage1_Light': { room: 'Garage', label: 'Ceiling Light' },
-        'Garage2_Light': { room: 'Garage', label: 'Ceiling Light' },
+        // Garage (matches seeder names)
+        // Note: Seeder only has 1 Ceiling Light for Garage
+        // Both 3D mesh lights map to same device - sync will pick first match
+        'Door001': { room: 'Garage', label: 'Garage Main Entry' },
+        'Door007': { room: 'Garage', label: 'Garage Exit Door' },
+        'Garage1_Light': { room: 'Garage', label: 'Garage Ceiling Light' },
+        'Garage2_Light': { room: 'Garage', label: 'Garage Ceiling Light' },
 
-        // Hall
-        'Door': { room: 'Hall', label: 'Front Door' },
-        'Door002': { room: 'Hall', label: 'Closet Door' },
-        'Hall_Light': { room: 'Hall', label: 'Chandelier' }
+        // Hall (matches seeder names)
+        'Door': { room: 'Hall', label: 'Hall Front Door' },
+        'Door002': { room: 'Hall', label: 'Hall Closet Door' },
+        'Hall_Light': { room: 'Hall', label: 'Hall Chandelier' }
     };
 
     public getRooms(): string[] {
@@ -644,7 +672,7 @@ export class ModernApartmentViewerComponent implements AfterViewInit, OnDestroy,
         });
 
         // Custom sort order for rooms
-        const preferredOrder = ['Kitchen', 'Parent Bedroom', 'Corridor', 'Child Bedroom', 'Garage', 'Hall'];
+        const preferredOrder = ['Kitchen', 'Parent Bedroom', 'Corridor', 'Kids Room', 'Garage', 'Hall'];
         return Array.from(rooms).sort((a, b) => {
             const idxA = preferredOrder.indexOf(a);
             const idxB = preferredOrder.indexOf(b);

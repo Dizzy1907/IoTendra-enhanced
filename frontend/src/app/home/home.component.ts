@@ -182,7 +182,7 @@ export interface RoomVM {
                  </div>
                  
                  <!-- NO DATA MESSAGE -->
-                 <div *ngIf="!historyData || historyData.length === 0" style="text-align:center; padding:40px 20px; color:var(--mut);">
+                 <div *ngIf="!historyData() || historyData().length === 0" style="text-align:center; padding:40px 20px; color:var(--mut);">
                      <svg viewBox="0 0 24 24" style="width:40px; height:40px; stroke:currentColor; fill:none; margin:0 auto 15px; opacity:0.3;">
                          <path d="M12 2v20M2 12h20"/>
                      </svg>
@@ -379,7 +379,7 @@ export interface RoomVM {
                 </div>
                 
                 <!-- Window Selector: Number + Left/Right -->
-                <div class="sv-selector" *ngIf="type === 'Window' && groupedItems()[type].length > 2">
+                <div class="sv-selector" *ngIf="type === 'Window' && groupedItems()[type].length >= 2">
                   <!-- Window Numbers -->
                   <button *ngFor="let num of getWindowNumbers(type)" 
                           (click)="selectWindowNumber(type, num)"

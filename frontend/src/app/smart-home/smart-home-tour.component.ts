@@ -46,39 +46,76 @@ type ViewMode = '3d-house' | 'modern-apartment';
    styles: [`
     @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap');
 
-    :host { 
-       display: block; font-family: 'Outfit', sans-serif; 
+    :host {
+       display: block; font-family: 'Outfit', sans-serif; height: 100%;
     }
-    .cyber-shell { padding: 40px; max-width: 1600px; margin: 0 auto; min-height: 100vh; display: flex; flex-direction: column; }
+    .cyber-shell {
+      padding: 24px;
+      max-width: 1600px;
+      margin: 0 auto;
+      height: calc(100vh - 80px); /* Account for navbar */
+      display: flex;
+      flex-direction: column;
+      box-sizing: border-box;
+    }
 
     /* LAYOUT */
-    .tour-container { flex: 1; display: flex; flex-direction: column; gap: 20px; height: 100%; min-height: 0; }
+    .tour-container {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-height: 0; /* Important for flex child to shrink */
+      overflow: hidden;
+    }
 
     /* SCENE CARD */
-    .card { background: var(--bg-card); border: 1px solid var(--bord); border-radius: 24px; overflow: hidden; backdrop-filter: blur(12px); }
-    .scene-card { flex: 1; min-height: 600px; position: relative; display: flex; flex-direction: column; background: #000; }
-    
-    .scene-host { flex: 1; position: relative; width: 100%; height: 100%; transition: opacity .4s; }
+    .card { background: var(--bg-card); border: 1px solid var(--bord); border-radius: 20px; overflow: hidden; backdrop-filter: blur(12px); }
+    .scene-card {
+      flex: 1;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      background: var(--scene-bg);
+      min-height: 0; /* Important for flex child to shrink */
+      border-radius: 16px; /* Smaller radius to avoid corner gaps */
+    }
+
+    .scene-host {
+      flex: 1;
+      position: relative;
+      width: 100%;
+      min-height: 0; /* Important for flex child to shrink */
+      transition: opacity .4s;
+    }
     .scene-host.hidden { opacity: 0; pointer-events: none; }
     .scene-comp { width: 100%; height: 100%; display: block; }
 
     /* LOADER */
-    .loader-overlay { position: absolute; inset: 0; z-index: 100; background: var(--bg); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; }
+    .loader-overlay { position: absolute; inset: 0; z-index: 100; background: var(--scene-bg); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; }
     .spinner { width: 40px; height: 40px; border: 4px solid rgba(128,128,128,0.1); border-top-color: var(--pri); border-radius: 50%; animation: spin 1s infinite linear; }
     .l-txt { font-weight: 600; color: var(--mut); letter-spacing: 1px; }
     @keyframes spin { to { transform: rotate(360deg); } }
 
     /* THEME VARS (Copied from Home) */
-    .cyber-shell { 
-       --bg: #0f172a; --bg-card: rgba(30, 41, 59, 0.7); 
-       --txt: #f1f5f9; --mut: #94a3b8; --bord: rgba(148, 163, 184, 0.1);
-       --pri: #38bdf8; /* Sky Blue like Home */
-       --sec: #818cf8; --warn: #f43f5e;
+    .cyber-shell {
+       --bg: #0f172a;
+       --bg-card: rgba(30, 41, 59, 0.7);
+       --scene-bg: #1e293b;
+       --txt: #f1f5f9;
+       --mut: #94a3b8;
+       --bord: rgba(148, 163, 184, 0.1);
+       --pri: #38bdf8;
+       --sec: #818cf8;
+       --warn: #f43f5e;
     }
     .cyber-shell[data-theme='light'] {
-       --bg: #f8fafc; --bg-card: #ffffff;
-       --txt: #1e293b; --mut: #64748b; --bord: #e2e8f0;
-       --pri: #0284c7; 
+       --bg: #f8fafc;
+       --bg-card: #ffffff;
+       --scene-bg: #f1f5f9;
+       --txt: #1e293b;
+       --mut: #64748b;
+       --bord: #e2e8f0;
+       --pri: #0284c7;
     }
 
     @media(max-width: 1000px) {
