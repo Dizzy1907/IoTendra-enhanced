@@ -44,20 +44,26 @@ namespace IoTendra.Api.Controllers
         [HttpPost("user")]
         public async Task<IActionResult> CreateUser([FromBody] CreateUserRequest request)
         {
+            var roleId = request.GetRoleIdAsGuid();
+            if (!roleId.HasValue)
+            {
+                return BadRequest(new { message = "Invalid or missing Role ID" });
+            }
+
             var command = new IoTendra.Application.Features.Users.Commands.CreateUser.CreateUserCommand(
                 request.UserName,
                 request.Email,
-                request.RoleId,
+                roleId,
                 request.Preferences
             );
-            
+
             var result = await _mediator.Send(command);
-            
+
             if (!result.Success)
             {
                 return BadRequest(new { message = result.Message });
             }
-            
+
             return Ok(new { message = result.Message, userId = result.UserId });
         }
 

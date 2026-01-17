@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.EntityFrameworkCore;
 using IoTendra.Application.Common.Interfaces;
 using IoTendra.Domain.Entities;
 
@@ -14,10 +15,12 @@ namespace IoTendra.Api.Controllers
     public class RoleController : ControllerBase
     {
         private readonly IRoleService _roleService;
+        private readonly IApplicationDbContext _context;
 
-        public RoleController(IRoleService roleService)
+        public RoleController(IRoleService roleService, IApplicationDbContext context)
         {
             _roleService = roleService ?? throw new ArgumentNullException(nameof(roleService));
+            _context = context ?? throw new ArgumentNullException(nameof(context));
         }
 
         /// <summary>
@@ -27,7 +30,14 @@ namespace IoTendra.Api.Controllers
         public async Task<ActionResult<IEnumerable<RoleDto>>> GetAll()
         {
             var roles = await _roleService.GetAllRolesAsync();
-            var result = roles.Select(MapToDto).ToList();
+
+            // Get user counts per role
+            var userCounts = await _context.Users
+                .GroupBy(u => u.RoleId)
+                .Select(g => new { RoleId = g.Key, Count = g.Count() })
+                .ToDictionaryAsync(x => x.RoleId, x => x.Count);
+
+            var result = roles.Select(r => MapToDto(r, userCounts.GetValueOrDefault(r.Id, 0))).ToList();
             return Ok(result);
         }
 
@@ -97,10 +107,10 @@ namespace IoTendra.Api.Controllers
         /// <summary>
         /// Maps a Role entity to RoleDto.
         /// </summary>
-        private static RoleDto MapToDto(Role role)
+        private static RoleDto MapToDto(Role role, int userCount = 0)
         {
             var permissions = role.GetHardcodedPermissions();
-            
+
             return new RoleDto
             {
                 Id = role.Id.ToString(),
@@ -110,6 +120,7 @@ namespace IoTendra.Api.Controllers
                 IsSystemRole = role.IsSystemRole,
                 Icon = GetRoleIcon(role.Type),
                 Category = role.Type.ToString(),
+                UserCount = userCount,
                 Permissions = new PermissionsDto
                 {
                     CanManageUsers = permissions.Contains("User.Manage"),
@@ -152,6 +163,7 @@ namespace IoTendra.Api.Controllers
         public bool IsSystemRole { get; init; }
         public string Icon { get; init; } = string.Empty;
         public string Category { get; init; } = string.Empty;
+        public int UserCount { get; init; }
         public PermissionsDto Permissions { get; init; } = new();
         public List<string> AllowedRooms { get; init; } = new();
         public List<string> AllowedDevices { get; init; } = new();

@@ -12,6 +12,7 @@ namespace IoTendra.Application.Features.Users.Queries.GetUsers
         string UserName,
         string Email,
         string Role,
+        string Status,  // "Active", "Pending", "Disabled"
         bool IsActive,
         Guid RoleId
     );
@@ -29,13 +30,14 @@ namespace IoTendra.Application.Features.Users.Queries.GetUsers
         {
             var users = await _context.Users
                 .Include(u => u.UserRole)
-                .Where(u => u.State == UserState.Active)
                 .OrderBy(u => u.UserName)
                 .Select(u => new UserDto(
                     u.Id,
                     u.UserName,
                     u.Email,
                     u.UserRole != null ? u.UserRole.Name : "Unknown",
+                    u.State == UserState.Active ? "Active" :
+                    u.State == UserState.Pending_Activation ? "Pending" : "Disabled",
                     u.State == UserState.Active,
                     u.RoleId
                 ))

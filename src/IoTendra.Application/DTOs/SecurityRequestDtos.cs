@@ -18,8 +18,15 @@ namespace IoTendra.Application.DTOs
     {
         public string UserName { get; set; } = string.Empty;
         public string Email { get; set; } = string.Empty;
-        public Guid? RoleId { get; set; }
+        public string? RoleId { get; set; } // Accept as string to handle frontend sending string GUIDs
         public string? Preferences { get; set; }
+
+        public Guid? GetRoleIdAsGuid()
+        {
+            if (string.IsNullOrEmpty(RoleId)) return null;
+            if (Guid.TryParse(RoleId, out var guid)) return guid;
+            return null;
+        }
     }
 
     /// <summary>
