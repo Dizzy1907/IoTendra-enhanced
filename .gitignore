@@ -111,3 +111,4 @@ packages-microsoft-prod.deb
 src/IoTendra.Api/wwwroot/uploads/
 # User config
 src/IoTendra.Api/.config/
+src/IoTendra.Api/appsettings.Development.json
