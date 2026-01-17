@@ -22,7 +22,7 @@ export class SignalRService implements OnDestroy {
   }
 
   private startConnection(): void {
-    const hubUrl = `${environment.apiUrl?.replace('/api', '') || 'http://localhost:5083'}/iothub`;
+    const hubUrl = `${environment.apiUrl?.replace('/api', '') || 'http://localhost:5083'}/hubs/iot`;
 
     this.hubConnection = new signalR.HubConnectionBuilder()
       .withUrl(hubUrl)
