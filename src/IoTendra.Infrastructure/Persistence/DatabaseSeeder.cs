@@ -225,47 +225,20 @@ namespace IoTendra.Infrastructure.Persistence
 
                 // Corridor (2 devices)
                 ("Corridor Ceiling Light 1", "CORRIDOR-LIT-1", "corridor/light/1", DeviceType.Actuator, "Corridor"),
-                ("Corridor Ceiling Light 2", "CORRIDOR-LIT-2", "corridor/light/2", DeviceType.Actuator, "Corridor"),
-
-                // ========== SENSORS ==========
-                // Kitchen Sensors
-                ("Kitchen Temperature Sensor", "KITCH-TEMP-1", "kitchen/sensor/temperature", DeviceType.Sensor, "Kitchen"),
-                ("Kitchen Light Sensor", "KITCH-LIGHT-1", "kitchen/sensor/light", DeviceType.Sensor, "Kitchen"),
-                ("Kitchen Motion Sensor", "KITCH-MOTION-1", "kitchen/sensor/motion", DeviceType.Sensor, "Kitchen"),
-                ("Kitchen Smoke Sensor", "KITCH-SMOKE-1", "kitchen/sensor/smoke", DeviceType.Sensor, "Kitchen"),
-
-                // Parent Bedroom Sensors
-                ("Parent Bedroom Temperature Sensor", "PBEDROOM-TEMP-1", "parent_bedroom/sensor/temperature", DeviceType.Sensor, "Parent Bedroom"),
-                ("Parent Bedroom Light Sensor", "PBEDROOM-LIGHT-1", "parent_bedroom/sensor/light", DeviceType.Sensor, "Parent Bedroom"),
-                ("Parent Bedroom Motion Sensor", "PBEDROOM-MOTION-1", "parent_bedroom/sensor/motion", DeviceType.Sensor, "Parent Bedroom"),
-
-                // Kids Room Sensors
-                ("Kids Room Temperature Sensor", "CBEDROOM-TEMP-1", "child_bedroom/sensor/temperature", DeviceType.Sensor, "Kids Room"),
-                ("Kids Room Light Sensor", "CBEDROOM-LIGHT-1", "child_bedroom/sensor/light", DeviceType.Sensor, "Kids Room"),
-                ("Kids Room Motion Sensor", "CBEDROOM-MOTION-1", "child_bedroom/sensor/motion", DeviceType.Sensor, "Kids Room"),
-
-                // Hall Sensors
-                ("Hall Temperature Sensor", "HALL-TEMP-1", "hall/sensor/temperature", DeviceType.Sensor, "Hall"),
-                ("Hall Motion Sensor", "HALL-MOTION-1", "hall/sensor/motion", DeviceType.Sensor, "Hall"),
-
-                // Garage Sensors
-                ("Garage Motion Sensor", "GARAGE-MOTION-1", "garage/sensor/motion", DeviceType.Sensor, "Garage"),
-                ("Garage Smoke Sensor", "GARAGE-SMOKE-1", "garage/sensor/smoke", DeviceType.Sensor, "Garage"),
-
-                // Corridor Sensors
-                ("Corridor Motion Sensor", "CORRIDOR-MOTION-1", "corridor/sensor/motion", DeviceType.Sensor, "Corridor"),
-                ("Corridor Light Sensor", "CORRIDOR-LIGHT-1", "corridor/sensor/light", DeviceType.Sensor, "Corridor"),
-
-                // Bathroom Sensors
-                ("Bathroom Temperature Sensor", "BATH-TEMP-1", "bathroom/sensor/temperature", DeviceType.Sensor, "Bathroom"),
-                ("Bathroom Humidity Sensor", "BATH-HUMID-1", "bathroom/sensor/humidity", DeviceType.Sensor, "Bathroom"),
-                ("Bathroom Motion Sensor", "BATH-MOTION-1", "bathroom/sensor/motion", DeviceType.Sensor, "Bathroom")
+                ("Corridor Ceiling Light 2", "CORRIDOR-LIT-2", "corridor/light/2", DeviceType.Actuator, "Corridor")
             };
 
-            // EXPLICIT REMOVAL OF DUMMY DEVICES
+            // EXPLICIT REMOVAL OF DUMMY/TEST SENSORS
             var dummySerials = new[] { 
                 "SENSOR-TEMP-001", "SENSOR-MOTION-001", "SENSOR-WATER-001", 
-                "SENSOR-CURTAIN-001", "SENSOR-LIGHT-001", "SENSOR-CO2-001" 
+                "SENSOR-CURTAIN-001", "SENSOR-LIGHT-001", "SENSOR-CO2-001",
+                "KITCH-TEMP-1", "KITCH-LIGHT-1", "KITCH-MOTION-1", "KITCH-SMOKE-1",
+                "PBEDROOM-TEMP-1", "PBEDROOM-LIGHT-1", "PBEDROOM-MOTION-1",
+                "CBEDROOM-TEMP-1", "CBEDROOM-LIGHT-1", "CBEDROOM-MOTION-1",
+                "HALL-TEMP-1", "HALL-MOTION-1",
+                "GARAGE-MOTION-1", "GARAGE-SMOKE-1",
+                "CORRIDOR-MOTION-1", "CORRIDOR-LIGHT-1",
+                "BATH-TEMP-1", "BATH-HUMID-1", "BATH-MOTION-1"
             };
             
             var dummies = await context.Devices.Where(d => dummySerials.Contains(d.SerialNumber)).ToListAsync();
