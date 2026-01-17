@@ -81,7 +81,6 @@ mosquitto/data/
 
 # Temp files
 example-component.ts
-signalr.service.ts
 
 # EF Core
 **/Migrations/*.Designer.cs

@@ -6,5 +6,6 @@ namespace IoTendra.Application.Common.Interfaces
     {
         Task SendActivationCodeAsync(string email, string userName, string activationCode);
         Task SendSupportEmailAsync(string userEmail, string title, string message);
+        Task SendAlarmEmailAsync(string email, string ruleName, string message, double value);
     }
 }

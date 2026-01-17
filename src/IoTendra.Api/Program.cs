@@ -152,6 +152,7 @@ builder.Services.AddScoped<JwtService>();
 
 // Email Service
 builder.Services.AddScoped<IEmailService, IoTendra.Infrastructure.Services.EmailService>();
+builder.Services.AddScoped<ISmsService, IoTendra.Infrastructure.Services.TwilioSmsService>();
 builder.Services.AddScoped<IoTendra.Infrastructure.Services.UserManagementService>();
 
 // Security Services

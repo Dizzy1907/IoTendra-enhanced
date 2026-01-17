@@ -127,5 +127,49 @@ namespace IoTendra.Infrastructure.Services
                 throw;
             }
         }
+
+        public async Task SendAlarmEmailAsync(string email, string ruleName, string message, double value)
+        {
+            try
+            {
+                var smtpHost = _configuration["Email:SmtpHost"];
+                var smtpPort = int.Parse(_configuration["Email:SmtpPort"] ?? "587");
+                var fromEmail = _configuration["Email:FromEmail"];
+                var fromPassword = _configuration["Email:FromPassword"];
+                var enableSsl = bool.Parse(_configuration["Email:EnableSsl"] ?? "true");
+
+                if (string.IsNullOrEmpty(fromEmail) || string.IsNullOrEmpty(fromPassword))
+                {
+                    _logger.LogWarning("Email configuration missing - alarm email cannot be sent");
+                    return;
+                }
+
+                using var client = new SmtpClient(smtpHost, smtpPort)
+                {
+                    Credentials = new NetworkCredential(fromEmail, fromPassword),
+                    EnableSsl = enableSsl,
+                    DeliveryMethod = SmtpDeliveryMethod.Network,
+                    UseDefaultCredentials = false
+                };
+
+                var mailMessage = new MailMessage
+                {
+                    From = new MailAddress(fromEmail, "IoTendra Alarm System"),
+                    Subject = $"🚨 ALARM: {ruleName}",
+                    Body = _templateRenderer.RenderAlarmEmail(ruleName, message, value),
+                    IsBodyHtml = true
+                };
+
+                mailMessage.To.Add(email);
+
+                await client.SendMailAsync(mailMessage);
+                _logger.LogInformation($"Alarm email sent successfully to {email}");
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Failed to send alarm email");
+                // Don't throw - alarm email failure shouldn't break the alarm flow
+            }
+        }
     }
 }

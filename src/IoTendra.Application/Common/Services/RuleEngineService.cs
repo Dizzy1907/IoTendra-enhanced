@@ -1,6 +1,7 @@
 using System.Linq.Dynamic.Core;
 using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using IoTendra.Application.Common.Interfaces;
 using IoTendra.Domain.Entities;
@@ -13,17 +14,26 @@ namespace IoTendra.Application.Common.Services
         private readonly ISensorReadingRepository _sensorRepository;
         private readonly ILogger<RuleEngineService> _logger;
         private readonly INotificationService _notifier;
+        private readonly IEmailService _emailService;
+        private readonly ISmsService _smsService;
+        private readonly IConfiguration _configuration;
 
         public RuleEngineService(
             IApplicationDbContext context,
             ISensorReadingRepository sensorRepository,
             ILogger<RuleEngineService> logger,
-            INotificationService notifier)
+            INotificationService notifier,
+            IEmailService emailService,
+            ISmsService smsService,
+            IConfiguration configuration)
         {
             _context = context;
             _sensorRepository = sensorRepository;
             _logger = logger;
             _notifier = notifier;
+            _emailService = emailService;
+            _smsService = smsService;
+            _configuration = configuration;
         }
 
         public async Task EvaluateRulesAsync(string deviceName, double currentValue, CancellationToken cancellationToken)
@@ -45,6 +55,16 @@ namespace IoTendra.Application.Common.Services
             {
                 try
                 {
+                    // Check cooldown - prevent rapid re-triggering
+                    if (rule.LastTriggeredAt.HasValue && rule.CooldownSeconds > 0)
+                    {
+                        var elapsed = DateTime.UtcNow - rule.LastTriggeredAt.Value;
+                        if (elapsed.TotalSeconds < rule.CooldownSeconds)
+                        {
+                            continue; // Skip this rule, still in cooldown
+                        }
+                    }
+
                     // --- SİHİRLİ KISIM ---
                     // String olan kuralı (Value > 25), çalıştırılabilir koda çeviriyoruz.
                     var p = Expression.Parameter(typeof(double), "Value");
@@ -56,11 +76,33 @@ namespace IoTendra.Application.Common.Services
 
                     if (isTriggered)
                     {
-                        // Şart sağlandı! (Burada ileride MQTT ile lamba açma komutu göndereceğiz)
+                        // Update last triggered time
+                        rule.MarkAsTriggered();
+                        await _context.SaveChangesAsync(cancellationToken);
+
+                        var message = $"Değer sınırın üzerinde: {currentValue}";
+
                         _logger.LogWarning($"🔥 ALARM! Kural Tetiklendi: {rule.Name} | Değer: {currentValue} | Şart: {rule.Condition}");
-                        
-                        // Frontend'e bildirim gönder
-                        await _notifier.SendAlarm(rule.Name, $"Değer sınırın üzerinde: {currentValue}");
+
+                        // 1. Frontend'e SignalR bildirim gönder
+                        await _notifier.SendAlarm(rule.Name, message);
+
+                        // 2. Email bildirim gönder
+                        var alertEmail = _configuration["AlertRecipients:Email"];
+                        if (!string.IsNullOrEmpty(alertEmail))
+                        {
+                            await _emailService.SendAlarmEmailAsync(alertEmail, rule.Name, message, currentValue);
+                            _logger.LogInformation($"📧 Email sent to {alertEmail}");
+                        }
+
+                        // 3. SMS bildirim gönder
+                        var alertPhone = _configuration["AlertRecipients:Phone"];
+                        if (!string.IsNullOrEmpty(alertPhone))
+                        {
+                            var smsMessage = $"🚨 IoTendra Alarm: {rule.Name} - Değer: {currentValue:F1}";
+                            await _smsService.SendAlarmSmsAsync(alertPhone, smsMessage);
+                            _logger.LogInformation($"📱 SMS sent to {alertPhone}");
+                        }
                     }
                 }
                 catch (Exception ex)

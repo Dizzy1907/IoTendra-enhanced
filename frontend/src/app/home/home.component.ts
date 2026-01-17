@@ -34,7 +34,7 @@ import { AuthService } from '../services/auth.service';
 import { LiveReadingsComponent } from '../smart-home/live-readings.component';
 import { SubAccountService } from '../services/sub-account.service';
 import { SensorStateService } from '../services/sensor-state.service';
-
+import { SignalRService } from '../services/signalr.service';
 
 Chart.register(...registerables);
 
@@ -281,6 +281,20 @@ export interface RoomVM {
            </div>
            <div class="toast-actions">
               <button class="toast-btn" (click)="dismissAllMotion()">SECURE</button>
+           </div>
+        </div>
+
+        <!-- 🚨 SignalR Real-Time Rule Alarm Toast -->
+        <div class="alarm-toast rule-alert" *ngIf="signalRService.latestAlarm()">
+           <div class="toast-icon">
+              <svg viewBox="0 0 24 24"><path d="M12 2L2 22h20L12 2zM12 16v2h-2v-2h2zm0-6v4H10v-4h2z"/></svg>
+           </div>
+           <div class="toast-content">
+              <div class="toast-title">🔥 {{ signalRService.latestAlarm()?.ruleName }}</div>
+              <div class="toast-desc">{{ signalRService.latestAlarm()?.message }}</div>
+           </div>
+           <div class="toast-actions">
+              <button class="toast-btn" (click)="signalRService.clearAlarms()">DISMISS</button>
            </div>
         </div>
       </div>
@@ -1396,6 +1410,11 @@ export interface RoomVM {
     .alarm-toast.security { border-left-color: #eab308; box-shadow: 0 10px 40px rgba(234, 179, 8, 0.3); }
     .alarm-toast.security .toast-icon { background: rgba(234, 179, 8, 0.2); color: #eab308; }
     .alarm-toast.security .toast-title { color: #eab308; }
+
+    .alarm-toast.rule-alert { border-left-color: #a855f7; box-shadow: 0 10px 40px rgba(168, 85, 247, 0.3); animation: pulse-alert 2s infinite; }
+    .alarm-toast.rule-alert .toast-icon { background: rgba(168, 85, 247, 0.2); color: #a855f7; }
+    .alarm-toast.rule-alert .toast-title { color: #a855f7; }
+    @keyframes pulse-alert { 0%, 100% { opacity: 1; } 50% { opacity: 0.85; } }
 
     .toast-icon {
        width: 44px; height: 44px; border-radius: 12px;
@@ -3030,6 +3049,7 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
   private datePipe = inject(DatePipe);
   private subAccountService = inject(SubAccountService);
   private deviceService = inject(DeviceService);
+  public signalRService = inject(SignalRService);
 
   theme$ = this.themeService.theme$;
   theme = toSignal(this.theme$);

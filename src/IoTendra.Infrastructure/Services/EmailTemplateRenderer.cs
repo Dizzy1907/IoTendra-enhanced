@@ -11,6 +11,7 @@ namespace IoTendra.Infrastructure.Services
         string RenderActivationEmail(string userName, string activationCode);
         string RenderSupportTicket(string userEmail, string title, string message);
         string RenderSupportConfirmation(string title);
+        string RenderAlarmEmail(string ruleName, string message, double value);
     }
 
     public class EmailTemplateRenderer : IEmailTemplateRenderer
@@ -80,6 +81,36 @@ namespace IoTendra.Infrastructure.Services
                     <div style='margin-top: 40px; border-top: 1px solid #f1f5f9; padding-top: 20px;'>
                         <p style='color: #94a3b8; font-size: 14px; margin-bottom: 5px;'>Best regards,</p>
                         <p style='color: #2563eb; font-weight: bold; margin-top: 0;'>The IoTendra Team</p>
+                    </div>
+                </div>
+            ";
+        }
+
+        public string RenderAlarmEmail(string ruleName, string message, double value)
+        {
+            var safeRuleName = WebUtility.HtmlEncode(ruleName);
+            var safeMessage = WebUtility.HtmlEncode(message);
+            var timestamp = DateTime.Now.ToString("dd.MM.yyyy HH:mm:ss");
+
+            return $@"
+                <div style='font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #fecaca; padding: 30px; border-radius: 16px; background: linear-gradient(135deg, #fef2f2 0%, #fff 100%);'>
+                    <div style='text-align: center; margin-bottom: 20px;'>
+                        <span style='font-size: 48px;'>🚨</span>
+                        <h2 style='color: #dc2626; margin: 10px 0;'>ALARM TETİKLENDİ</h2>
+                    </div>
+                    
+                    <div style='background: #fee2e2; padding: 20px; border-radius: 12px; border-left: 4px solid #dc2626; margin-bottom: 20px;'>
+                        <p style='margin: 0; color: #991b1b; font-size: 14px;'><strong>Kural:</strong> {safeRuleName}</p>
+                        <p style='margin: 10px 0 0 0; color: #b91c1c; font-size: 18px; font-weight: bold;'>{safeMessage}</p>
+                        <p style='margin: 10px 0 0 0; color: #991b1b; font-size: 14px;'><strong>Değer:</strong> {value:F2}</p>
+                    </div>
+
+                    <div style='background: #f8fafc; padding: 15px; border-radius: 8px;'>
+                        <p style='margin: 0; color: #64748b; font-size: 12px;'>⏰ Zaman: {timestamp}</p>
+                    </div>
+
+                    <div style='margin-top: 30px; border-top: 1px solid #fecaca; padding-top: 20px;'>
+                        <p style='color: #94a3b8; font-size: 12px; margin: 0;'>Bu otomatik bir bildirimdir. IoTendra Smart Home Sistemi tarafından gönderilmiştir.</p>
                     </div>
                 </div>
             ";
