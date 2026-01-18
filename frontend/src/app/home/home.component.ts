@@ -398,11 +398,7 @@ export interface RoomVM {
                       </svg>
                       <div class="thermo-content">
                         <div class="main-val">{{ formatTemp(getTempStats(getSelectedItem(type)?.name || '').current) }}</div>
-                        <div class="target-val">SET: {{ tempTarget() }}°</div>
-                      </div>
-                      <div class="dial-controls">
-                        <button class="d-btn minus" (click)="adjustTargetTemp(-1)">-</button>
-                        <button class="d-btn plus" (click)="adjustTargetTemp(1)">+</button>
+                        <div class="main-label">Indoor Temp</div>
                       </div>
                     </div>
                   </div>
@@ -737,18 +733,7 @@ export interface RoomVM {
       justify-content: center; align-items: center; z-index: 10;
     }
     .thermo-content .main-val { font-size: 2.5rem; font-weight: 800; color: #fff; line-height: 1; }
-    .thermo-content .target-val { font-size: 0.7rem; color: #94a3b8; font-weight: 700; background: rgba(0,0,0,0.3); padding: 2px 8px; border-radius: 10px; margin-top: 5px; }
-    
-    .dial-controls {
-      position: absolute; bottom: 0; left: 50%; transform: translateX(-50%);
-      display: flex; gap: 40px; z-index: 20;
-    }
-    .d-btn {
-      width: 32px; height: 32px; border-radius: 50%; background: #1e293b; border: 1px solid #334155;
-      color: #fff; font-size: 1.2rem; cursor: pointer; transition: 0.3s;
-      display: flex; align-items: center; justify-content: center;
-    }
-    .d-btn:hover { background: #38bdf8; border-color: transparent; transform: scale(1.1); }
+    .thermo-content .main-label { font-size: 0.7rem; color: #94a3b8; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; margin-top: 5px; }
     
     /* Interactive Controls */
     .thermo-controls {
