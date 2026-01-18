@@ -55,26 +55,12 @@ namespace IoTendra.Application.Common.Services
             {
                 try
                 {
-                    // Check cooldown - but allow re-notification every 30 seconds if not dismissed
-                    if (rule.LastTriggeredAt.HasValue)
+                    // Check cooldown
+                    if (rule.LastTriggeredAt.HasValue && rule.CooldownSeconds > 0)
                     {
                         var elapsed = DateTime.UtcNow - rule.LastTriggeredAt.Value;
-                        
-                        // Check if there are unread notifications for this rule
-                        var hasUnreadNotif = await _context.Notifications
-                            .AnyAsync(n => n.Title == rule.Name && !n.IsRead, cancellationToken);
-                        
-                        if (hasUnreadNotif)
+                        if (elapsed.TotalSeconds < rule.CooldownSeconds)
                         {
-                            // Has unread notification - resend every 30 seconds
-                            if (elapsed.TotalSeconds < 30)
-                            {
-                                continue;
-                            }
-                        }
-                        else if (rule.CooldownSeconds > 0 && elapsed.TotalSeconds < rule.CooldownSeconds)
-                        {
-                            // No unread notification - respect full cooldown
                             continue;
                         }
                     }
@@ -98,20 +84,7 @@ namespace IoTendra.Application.Common.Services
 
                         _logger.LogWarning($"🔥 ALARM! Rule Triggered: {rule.Name} | Value: {currentValue} | Condition: {rule.Condition}");
 
-                        // Save notification to database
-                        var notification = new Notification
-                        {
-                            UserId = "system",
-                            Title = rule.Name,
-                            Message = message,
-                            Type = "alert",
-                            CreatedAt = DateTime.UtcNow,
-                            IsRead = false
-                        };
-                        _context.Notifications.Add(notification);
-                        await _context.SaveChangesAsync(cancellationToken);
-
-                        // 1. Send SignalR notification to frontend
+                        // Send SignalR notification to frontend
                         await _notifier.SendAlarm(rule.Name, message);
 
                         // 2. Send email to all users with email notifications enabled

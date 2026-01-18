@@ -97,24 +97,25 @@ namespace IoTendra.Infrastructure.Services
                 <div style='font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #fecaca; padding: 30px; border-radius: 16px; background: linear-gradient(135deg, #fef2f2 0%, #fff 100%);'>
                     <div style='text-align: center; margin-bottom: 20px;'>
                         <span style='font-size: 48px;'>🚨</span>
-                        <h2 style='color: #dc2626; margin: 10px 0;'>ALARM TETİKLENDİ</h2>
+                        <h2 style='color: #dc2626; margin: 10px 0;'>ALARM TRIGGERED</h2>
                     </div>
                     
                     <div style='background: #fee2e2; padding: 20px; border-radius: 12px; border-left: 4px solid #dc2626; margin-bottom: 20px;'>
-                        <p style='margin: 0; color: #991b1b; font-size: 14px;'><strong>Kural:</strong> {safeRuleName}</p>
+                        <p style='margin: 0; color: #991b1b; font-size: 14px;'><strong>Rule:</strong> {safeRuleName}</p>
                         <p style='margin: 10px 0 0 0; color: #b91c1c; font-size: 18px; font-weight: bold;'>{safeMessage}</p>
-                        <p style='margin: 10px 0 0 0; color: #991b1b; font-size: 14px;'><strong>Değer:</strong> {value:F2}</p>
+                        <p style='margin: 10px 0 0 0; color: #991b1b; font-size: 14px;'><strong>Value:</strong> {value:F2}</p>
                     </div>
 
                     <div style='background: #f8fafc; padding: 15px; border-radius: 8px;'>
-                        <p style='margin: 0; color: #64748b; font-size: 12px;'>⏰ Zaman: {timestamp}</p>
+                        <p style='margin: 0; color: #64748b; font-size: 12px;'>⏰ Time: {timestamp}</p>
                     </div>
 
                     <div style='margin-top: 30px; border-top: 1px solid #fecaca; padding-top: 20px;'>
-                        <p style='color: #94a3b8; font-size: 12px; margin: 0;'>Bu otomatik bir bildirimdir. IoTendra Smart Home Sistemi tarafından gönderilmiştir.</p>
+                        <p style='color: #94a3b8; font-size: 12px; margin: 0;'>This is an automated notification sent by IoTendra Smart Home System.</p>
                     </div>
                 </div>
             ";
+        }
         }
     }
 }
