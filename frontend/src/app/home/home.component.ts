@@ -4740,5 +4740,10 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
     this.fetchSensorHistory(this.selectedHistorySensor());
   }
 
+  getRoomHumidityValue(deviceName: string): number {
+    const val = this.getRoomHumidity(deviceName);
+    return parseFloat(val.replace('%', '')) || 0;
+  }
+
 }
 
