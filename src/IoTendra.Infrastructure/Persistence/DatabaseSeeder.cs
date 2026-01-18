@@ -198,7 +198,7 @@ namespace IoTendra.Infrastructure.Persistence
                 ("Parent Bedroom Door", "PBEDROOM-DOOR-1", "parent_bedroom/door/1", DeviceType.Actuator, "Parent Bedroom"),
                 ("Parent Bedroom Ceiling Light 1", "PBEDROOM-LIT-1", "parent_bedroom/light/1", DeviceType.Actuator, "Parent Bedroom"),
                 ("Parent Bedroom Ceiling Light 2", "PBEDROOM-LIT-2", "parent_bedroom/light/2", DeviceType.Actuator, "Parent Bedroom"),
-                ("Parent Bedroom Night Light", "PBEDROOM-LIT-3", "parent_bedroom/light/3", DeviceType.Actuator, "Parent Bedroom"),
+                ("Parent Bedroom Night Light", "PBEDROOM-LIT-3", "home/commands/parent_bedroom/light/3", DeviceType.Actuator, "Parent Bedroom"),
                 ("Parent Bedroom Curtain", "PBEDROOM-CURT-1", "parent_bedroom/curtain/1", DeviceType.Actuator, "Parent Bedroom"),
                 ("Parent Bedroom Window - Left", "PBEDROOM-WIN-L1", "parent_bedroom/window/L1", DeviceType.Actuator, "Parent Bedroom"),
                 ("Parent Bedroom Window - Right", "PBEDROOM-WIN-R1", "parent_bedroom/window/R1", DeviceType.Actuator, "Parent Bedroom"),

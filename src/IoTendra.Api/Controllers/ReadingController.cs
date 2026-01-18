@@ -74,7 +74,7 @@ namespace IoTendra.Api.Controllers
         /// Cihaza göre sensör verilerini getir
         /// </summary>
         [HttpGet("device/{deviceName}")]
-        public async Task<ActionResult> GetByDevice(string deviceName, [FromQuery] int hours = 24)
+        public async Task<ActionResult> GetByDevice(string deviceName, [FromQuery] double hours = 24)
         {
             // Find device by name to get its ID
             var device = await _context.Devices

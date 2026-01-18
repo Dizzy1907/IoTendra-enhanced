@@ -122,8 +122,6 @@ export interface RoomVM {
                      <div class="sa-sensor-selector" style="display:flex; gap:10px; flex-wrap:wrap;">
                          <button class="filter-btn" [class.active]="selectedHistorySensor().includes('Temperature')" (click)="fetchSensorHistory('Temperature')">Temp</button>
                          <button class="filter-btn" [class.active]="selectedHistorySensor().includes('Humidity')" (click)="fetchSensorHistory('Humidity')">Humidity</button>
-                         <button class="filter-btn" [class.active]="selectedHistorySensor().includes('Light')" (click)="fetchSensorHistory('Light')">Light</button>
-                         <button class="filter-btn" [class.active]="selectedHistorySensor().includes('Motion')" (click)="fetchSensorHistory('Motion')">Motion</button>
                      </div>
                      <div class="sa-filters" style="display:flex; gap:6px;">
                          <button class="filter-btn" [class.active]="selectedTimeRange()==='10m'" (click)="selectTimeRange('10m')">10m</button>
@@ -3283,8 +3281,7 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
 
     // Auto-refresh sensor data every 2 seconds
     this.historyPollingInterval = setInterval(() => {
-      // DISABLED: Readings API endpoint doesn't exist
-      // this.refreshLiveReadings();
+      this.refreshLiveReadings();
 
       // Also update graph if a sensor is selected (every 2s is fine for live graph)
       if (this.selectedHistorySensor()) {
@@ -3294,35 +3291,32 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
   }
 
   // Poll for latest sensor data (optimized for frequent updates)
-  async refreshLiveReadings() {
-    try {
-      const response = await fetch('http://localhost:5083/api/Readings/latest');
-      if (!response.ok) return;
-
-      // API returns: { deviceName: '...', value: 123, ... } (camelCase from backend)
-      const readings: Array<{ deviceName: string, value: number }> = await response.json();
-
-      readings.forEach(r => {
-        const stats = this.deviceStats.get(r.deviceName);
-        if (stats) {
-          // Update current value
-          stats.current = r.value;
-          // Simple min/max update
-          if (r.value < stats.min) stats.min = r.value;
-          if (r.value > stats.max) stats.max = r.value;
-        } else {
-          // Initialize if missing
-          this.deviceStats.set(r.deviceName, {
-            min: r.value,
-            max: r.value,
-            avg: r.value,
-            current: r.value
-          });
-        }
-      });
-    } catch (e) {
-      // Create minimal noise if polling fails
-    }
+  refreshLiveReadings() {
+    this.api.getLatestReadings().subscribe({
+      next: (readings) => {
+        readings.forEach((r: any) => {
+          const stats = this.deviceStats.get(r.deviceName);
+          if (stats) {
+            // Update current value
+            stats.current = r.value;
+            // Simple min/max update
+            if (r.value < stats.min) stats.min = r.value;
+            if (r.value > stats.max) stats.max = r.value;
+          } else {
+            // Initialize if missing
+            this.deviceStats.set(r.deviceName, {
+              min: r.value,
+              max: r.value,
+              avg: r.value,
+              current: r.value
+            });
+          }
+        });
+      },
+      error: (err) => {
+        console.error('Failed to refresh live readings:', err);
+      }
+    });
   }
 
   filterRoomsForChild() {
@@ -3455,11 +3449,18 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
     if (!room) return 'N/A';
 
     const roomDevicesList = this.devices().filter(d => d.subAccountId === room.id && this.isSensor(d));
-    const humiditySensor = roomDevicesList.find(d => d.sensorType === 'Humidity' || d.name.toLowerCase().includes('humidity'));
+
+
+    const humiditySensor = roomDevicesList.find(d =>
+      d.sensorType?.toLowerCase() === 'humidity' ||
+      d.name.toLowerCase().includes('humidity')
+    );
+
 
     if (!humiditySensor) return 'N/A';
 
     const stats = this.getDeviceStats(humiditySensor.name);
+
     return stats ? Math.round(stats.current) + '%' : 'N/A';
   }
 
@@ -4443,15 +4444,6 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
     this.selectedHistorySensor.set(sensorType);
     if (timeRange) this.selectedTimeRange.set(timeRange);
 
-    const unitMap: Record<string, string[]> = {
-      'Temperature': ['°C'],
-      'Humidity': ['%'],
-      'Light': ['lx'],
-      'Motion': ['bool']
-    };
-
-    const targetUnits = unitMap[sensorType] || [];
-
     const minutesMap: Record<string, number> = {
       '10m': 10,
       '1h': 60,
@@ -4461,15 +4453,72 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
       '1w': 10080
     };
     const minutes = minutesMap[this.selectedTimeRange()] || 1440;
+    const hours = minutes / 60;
 
-    // DISABLED: Readings API endpoint doesn't exist - preventing 401 errors
-    // Just set empty data to prevent errors
-    this.historyData.set([]);
-    this.sensorFlowData.set([]);
-    this.minVal.set(null);
-    this.maxVal.set(null);
-    this.avgVal.set(null);
-    return;
+    console.log('fetchSensorHistory called:', sensorType, 'hours:', hours);
+
+    // Fetch all devices to find the device ID for the selected sensor type
+    this.api.getDevices().subscribe({
+      next: (devices) => {
+        // Find device matching sensor type (e.g., "Temperature Sensor")
+        const targetDevice = devices.find(d => d.name && d.name.includes(sensorType));
+
+        if (!targetDevice) {
+          console.log('No device found for sensor type:', sensorType);
+          this.historyData.set([]);
+          this.minVal.set(null);
+          this.maxVal.set(null);
+          this.avgVal.set(null);
+          return;
+        }
+
+        console.log('Found device:', targetDevice.name, 'fetching readings...');
+
+        // Fetch readings for this specific device (API expects device name, not ID)
+        this.api.getReadingsByDevice(targetDevice.name, hours).subscribe({
+          next: (readings) => {
+            console.log('Received readings:', readings.length);
+
+            const data = readings.map(r => ({
+              value: r.value,
+              timestamp: new Date(r.timestamp)
+            })).sort((a, b) => a.timestamp.getTime() - b.timestamp.getTime());
+
+            this.historyData.set(data);
+
+            // Recalculate chart SVG paths immediately after data is set
+            this._cachedHistoryPath = this.calculateHistoryPath();
+            this._cachedHistoryGradientPath = this.calculateHistoryGradientPath();
+            this.chartUpdateKey.set(Date.now());
+
+            if (data.length > 0) {
+              const values = data.map(d => d.value);
+              this.minVal.set(Math.min(...values));
+              this.maxVal.set(Math.max(...values));
+              this.avgVal.set(values.reduce((a, b) => a + b, 0) / values.length);
+            } else {
+              this.minVal.set(null);
+              this.maxVal.set(null);
+              this.avgVal.set(null);
+            }
+          },
+          error: (err) => {
+            console.error('Failed to fetch device readings:', err);
+            this.historyData.set([]);
+            this.minVal.set(null);
+            this.maxVal.set(null);
+            this.avgVal.set(null);
+          }
+        });
+      },
+      error: (err) => {
+        console.error('Failed to fetch devices:', err);
+        this.historyData.set([]);
+        this.minVal.set(null);
+        this.maxVal.set(null);
+        this.avgVal.set(null);
+      }
+    });
   }
 
   get historyPath(): string {
@@ -4527,8 +4576,15 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
 
     const time = new Date(dataPoint.timestamp);
 
-    // For longer time ranges, show date + time
-    if (this.selectedTimeRange() === '1w' || this.selectedTimeRange() === '24h') {
+    // For 1 week, show full date
+    if (this.selectedTimeRange() === '1w') {
+      const month = (time.getMonth() + 1).toString().padStart(2, '0');
+      const day = time.getDate().toString().padStart(2, '0');
+      return `${month}/${day}`;
+    }
+
+    // For 24h and 12h, show date + time
+    if (this.selectedTimeRange() === '24h' || this.selectedTimeRange() === '12h') {
       const month = (time.getMonth() + 1).toString().padStart(2, '0');
       const day = time.getDate().toString().padStart(2, '0');
       const hours = time.getHours().toString().padStart(2, '0');
@@ -4536,11 +4592,10 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
       return `${month}/${day} ${hours}:${mins}`;
     }
 
-    // For shorter ranges, show time only
-    const label = time.getHours().toString().padStart(2, '0') + ':' +
-      time.getMinutes().toString().padStart(2, '0') + ':' +
-      time.getSeconds().toString().padStart(2, '0');
-    return label;
+    // For shorter ranges (10m, 1h, 6h), show time only
+    const hours = time.getHours().toString().padStart(2, '0');
+    const mins = time.getMinutes().toString().padStart(2, '0');
+    return `${hours}:${mins}`;
   }
 
   get yAxisLabels(): (number | string)[] {

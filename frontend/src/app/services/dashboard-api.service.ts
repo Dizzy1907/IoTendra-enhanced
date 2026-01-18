@@ -147,6 +147,10 @@ export class DashboardApiService {
     );
   }
 
+  getReadingsByTime(minutes: number): Observable<any[]> {
+    return this.http.get<any[]>(`${this.apiRoot}/Readings?minutes=${minutes}`);
+  }
+
 
   getScenes(): Observable<SceneDto[]> {
 
