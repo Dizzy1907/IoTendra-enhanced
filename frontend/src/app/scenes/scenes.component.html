@@ -47,6 +47,7 @@
               <div class="automation-card" *ngFor="let s of smartScenes">
                 <div class="ac-img"
                   [style.backgroundImage]="'url(' + (s.imageUrl || getTemplateImage(s.templateType)) + ')'">
+                  <button class="ac-edit" (click)="editScene(s); $event.stopPropagation()" title="Edit Scene">✏️</button>
                   <button class="ac-del" (click)="deleteScene(s.id)" title="Delete Scene">✕</button>
                   <span class="ac-badge" [class.active]="s.isEnabled" (click)="toggleScene(s); $event.stopPropagation()"
                     title="Click to Toggle">
@@ -101,10 +102,10 @@
           <div class="cp-right">
             <div class="cp-header">
               <div>
-                <h4>Configure Scene</h4>
-                <span class="scene-hint-text">Step {{wizardStep}} of 5</span>
+                <h4>{{ editingSceneId ? 'Edit Scene' : 'Configure Scene' }}</h4>
+                <span class="scene-hint-text">Step {{wizardStep}} of 4</span>
               </div>
-              <button class="cp-close" (click)="activeTemplate = null">×</button>
+              <button class="cp-close" (click)="resetWizard()">×</button>
             </div>
 
             <div class="cp-body">
@@ -163,7 +164,7 @@
               </div>
 
               <!-- STEP 4: SCHEDULE & NAME -->
-              <div *ngIf="wizardStep === 4 || wizardStep === 5" class="wizard-step">
+              <div *ngIf="wizardStep === 4" class="wizard-step">
                 <div class="form-group">
                   <label>Scene Name</label>
                   <input type="text" [(ngModel)]="customName">
@@ -189,8 +190,10 @@
 
             <div class="cp-footer">
               <button class="cp-btn outline" *ngIf="wizardStep > 1" (click)="prevStep()">Back</button>
-              <button class="cp-btn primary" *ngIf="wizardStep < 5" (click)="nextStep()">Next</button>
-              <button class="cp-btn primary" *ngIf="wizardStep >= 5" (click)="saveSmartScene()">Create Scene</button>
+              <button class="cp-btn primary" *ngIf="wizardStep < 4" (click)="nextStep()">Next</button>
+              <button class="cp-btn primary" *ngIf="wizardStep >= 4" (click)="saveSmartScene()">
+                {{ editingSceneId ? 'Update Scene' : 'Create Scene' }}
+              </button>
             </div>
           </div>
         </div>

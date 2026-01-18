@@ -37,6 +37,7 @@ export class ScenesComponent implements OnInit {
    wizardStep: number = 0; // 0=Template, 1=Rooms, 2=Actions, 3=Roles, 4=Schedule, 5=Result
    wizardConfig: SmartSceneConfig = { roomNames: [], triggers: [], schedule: { cron: '', days: [], time: '' } };
    configSensors: { [room: string]: Device[] } = {}; // DEPRECATED: Will be removed
+   editingSceneId: string | null = null; // Track if we're editing an existing scene
 
    // Form Data
    customName: string = '';
@@ -264,7 +265,7 @@ export class ScenesComponent implements OnInit {
 
    prevStep() {
       if (this.wizardStep > 0) this.wizardStep--;
-      if (this.wizardStep === 0) this.activeTemplate = null; // Exit wizard
+      if (this.wizardStep === 0) this.resetWizard(); // Exit wizard
    }
 
    prepareActionsStep() {
@@ -673,13 +674,7 @@ export class ScenesComponent implements OnInit {
    }
 
    saveSmartScene() {
-      console.log('[SAVE DEBUG] Starting saveSmartScene...');
-      console.log('[SAVE DEBUG] activeTemplate:', this.activeTemplate);
-      console.log('[SAVE DEBUG] selectedRooms:', this.selectedRooms);
-      console.log('[SAVE DEBUG] wizardConfig:', this.wizardConfig);
-
       if (!this.activeTemplate || this.selectedRooms.length === 0) {
-         console.log('[SAVE DEBUG] FAILED - Missing activeTemplate or selectedRooms');
          return;
       }
       this.isLoading = true;
@@ -688,8 +683,8 @@ export class ScenesComponent implements OnInit {
       this.wizardConfig.roomNames = this.selectedRooms.map(r => r.name);
       this.wizardConfig.schedule = {
          cron: this.cronExpression,
-         days: [], // TODO: Parse days from UI if implemented
-         time: this.cronExpression // Placeholder
+         days: [],
+         time: this.cronExpression
       };
 
       const req: CreateSmartSceneRequest = {
@@ -699,33 +694,151 @@ export class ScenesComponent implements OnInit {
          cronExpression: this.cronExpression,
          imageUrl: this.tempImage || this.getTemplateImage(this.activeTemplate.type),
          description: this.activeTemplate.description,
-         allowedRoleIds: this.selectedRoles, // Add role restrictions
-         // Send Complex Config
+         allowedRoleIds: this.selectedRoles,
          config: this.wizardConfig
       };
 
-      console.log('[SAVE DEBUG] Sending request:', req);
+      // Check if we're editing or creating
+      if (this.editingSceneId) {
+         // Update existing scene
+         const updateReq: any = {
+            name: req.name,
+            description: req.description,
+            imageUrl: req.imageUrl,
+            cronExpression: req.cronExpression,
+            isEnabled: true,
+            config: req.config,
+            allowedRoleIds: req.allowedRoleIds
+         };
+         this.smartSceneService.update(this.editingSceneId, updateReq).subscribe({
+            next: () => {
+               this.showToast('Scene updated successfully!', 'success');
+               this.resetWizard();
+               this.refreshScenes();
+               this.isLoading = false;
+            },
+            error: () => {
+               this.showToast('Failed to update scene.', 'error');
+               this.isLoading = false;
+            }
+         });
+      } else {
+         // Create new scene
+         this.smartSceneService.create(req).subscribe({
+            next: () => {
+               this.showToast('Scene created successfully!', 'success');
+               this.resetWizard();
+               this.refreshScenes();
+               this.isLoading = false;
+            },
+            error: () => {
+               this.showToast('Failed to create scene.', 'error');
+               this.isLoading = false;
+            }
+         });
+      }
+   }
 
-      this.smartSceneService.create(req).subscribe({
-         next: (response) => {
-            console.log('[SAVE DEBUG] Scene created successfully! Response:', response);
-            this.showToast('Scene created successfully!', 'success');
-            this.activeTemplate = null;
-            this.wizardStep = 0;
-            this.refreshScenes();
-            this.isLoading = false;
-         },
-         error: (err) => {
-            console.error('[SAVE DEBUG] Failed to create scene. Error:', err);
-            this.showToast('Failed to create scene.', 'error');
-            this.isLoading = false;
-         }
-      });
+   resetWizard() {
+      this.activeTemplate = null;
+      this.editingSceneId = null;
+      this.wizardStep = 0;
+      this.selectedRooms = [];
+      this.selectedRoles = [];
+      this.customName = '';
+      this.tempImage = null;
+      this.scheduleHour = '';
+      this.scheduleMinute = '';
+      this.cronExpression = '';
+      this.wizardConfig = { roomNames: [], triggers: [], schedule: { cron: '', days: [], time: '' } };
    }
 
    deleteScene(id: string) {
       if (!confirm('Delete this scene?')) return;
       this.smartSceneService.delete(id).subscribe(() => this.refreshScenes());
+   }
+
+   editScene(scene: SmartScene) {
+      console.log('[EDIT] Scene data:', scene);
+      const template = this.templates.find(t => t.type === scene.templateType);
+      if (!template) return;
+
+      // Set editing mode
+      this.editingSceneId = scene.id;
+      this.activeTemplate = template;
+      this.customName = scene.name;
+      this.tempImage = scene.imageUrl || null;
+      this.selectedRoles = scene.allowedRoleIds || [];
+      
+      // Parse schedule
+      if (scene.cronExpression) {
+         const parts = scene.cronExpression.split(' ');
+         this.scheduleMinute = parts[0] || '';
+         this.scheduleHour = parts[1] || '';
+         this.cronExpression = scene.cronExpression;
+      } else {
+         this.scheduleMinute = '';
+         this.scheduleHour = '';
+         this.cronExpression = '';
+      }
+
+      // Parse ConfigJson to restore selections
+      const sceneAny = scene as any;
+      console.log('[EDIT] ConfigJson:', sceneAny.configJson);
+      
+      if (sceneAny.configJson && sceneAny.configJson !== '{}') {
+         try {
+            const config = JSON.parse(sceneAny.configJson);
+            console.log('[EDIT] Parsed config:', config);
+            
+            // Convert PascalCase to camelCase for compatibility
+            this.wizardConfig = {
+               roomNames: config.RoomNames || config.roomNames || [],
+               triggers: (config.Triggers || config.triggers || []).map((t: any) => ({
+                  room: t.Room || t.room,
+                  sensorType: t.SensorType || t.sensorType,
+                  condition: t.Condition || t.condition,
+                  threshold: t.Threshold || t.threshold,
+                  actions: (t.Actions || t.actions || []).map((a: any) => ({
+                     room: a.Room || a.room,
+                     deviceId: a.DeviceId || a.deviceId,
+                     deviceName: a.DeviceName || a.deviceName,
+                     actionType: a.ActionType || a.actionType,
+                     targetState: a.TargetState || a.targetState,
+                     dimPercentage: a.DimPercentage || a.dimPercentage,
+                     targetTemperature: a.TargetTemperature || a.targetTemperature,
+                     tempUnit: a.TempUnit || a.tempUnit,
+                     notificationMessage: a.NotificationMessage || a.notificationMessage
+                  }))
+               })),
+               schedule: {
+                  cron: config.Schedule?.Cron || config.schedule?.cron || '',
+                  days: config.Schedule?.Days || config.schedule?.days || [],
+                  time: config.Schedule?.Time || config.schedule?.time || ''
+               }
+            };
+            
+            // Restore selected rooms from config
+            if (this.wizardConfig.roomNames && this.wizardConfig.roomNames.length > 0) {
+               console.log('[EDIT] Restoring rooms:', this.wizardConfig.roomNames);
+               this.selectedRooms = this.rooms.filter(r => this.wizardConfig.roomNames.includes(r.name));
+               console.log('[EDIT] Selected rooms:', this.selectedRooms);
+            } else {
+               this.selectedRooms = scene.roomName ? this.rooms.filter(r => r.name === scene.roomName) : [];
+            }
+         } catch (e) {
+            console.error('[EDIT] Failed to parse configJson:', e);
+            this.selectedRooms = scene.roomName ? this.rooms.filter(r => r.name === scene.roomName) : [];
+            this.prepareActionsStep();
+         }
+      } else {
+         console.log('[EDIT] No config, using roomName:', scene.roomName);
+         this.selectedRooms = scene.roomName ? this.rooms.filter(r => r.name === scene.roomName) : [];
+         this.prepareActionsStep();
+      }
+      
+      console.log('[EDIT] Final selected rooms:', this.selectedRooms);
+      this.wizardStep = 1;
    }
 
    toggleScene(scene: SmartScene) {
