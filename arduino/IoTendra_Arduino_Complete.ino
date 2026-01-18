@@ -130,9 +130,9 @@ void setup() {
     Serial.println("✓ BME280 initialized at 0x76");
   }
 
-  // Initialize servo
-  doorServo.attach(SERVO_PIN);
-  doorServo.write(SERVO_STOP);  // Ensure it's stopped initially
+  // Initialize servo pins but don't attach yet to prevent creeping
+  pinMode(SERVO_PIN, OUTPUT);
+  digitalWrite(SERVO_PIN, LOW);
 
   // Connect to WiFi
   setupWiFi();
@@ -459,10 +459,13 @@ void handleDoorCommand(const char* command) {
   }
 
   if (shouldChange) {
+    doorServo.attach(SERVO_PIN);
     doorServo.write(targetSpeed);
     delay(SERVO_ROTATION_TIME);
     doorServo.write(SERVO_STOP);
-    Serial.println("   ✓ Movement complete");
+    delay(50); // Small buffer to ensure stop signal is processed
+    doorServo.detach();
+    Serial.println("   ✓ Movement complete (Servo Detached)");
   }
 
   publishStatus();

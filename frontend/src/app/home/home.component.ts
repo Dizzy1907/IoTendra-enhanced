@@ -423,10 +423,35 @@ export interface RoomVM {
                     </div>
                   </div>
 
-                  <!-- SMOKE, LIGHT, etc. (Existing simplified for brevity or restored) -->
-                  <div *ngSwitchCase="'Light'" class="viz-bulb" [class.on]="getSelectedItem(type)?.isActive">
-                    <div class="bulb-glass"><div class="filament"></div><div class="bulb-glow"></div></div>
-                    <div class="bulb-base"></div>
+                  <!-- PREMIUM LIGHT BULB REDESIGN -->
+                  <div *ngSwitchCase="'Light'" class="viz-bulb-premium" [class.on]="getSelectedItem(type)?.isActive">
+                    <div class="bulb-container">
+                      <svg viewBox="0 0 100 150" class="bulb-svg">
+                        <defs>
+                          <radialGradient id="bulbGlow" cx="50%" cy="40%" r="50%">
+                            <stop offset="0%" stop-color="#fff8e1" stop-opacity="0.9" />
+                            <stop offset="60%" stop-color="#ffb300" stop-opacity="0.4" />
+                            <stop offset="100%" stop-color="#ff6f00" stop-opacity="0" />
+                          </radialGradient>
+                          <filter id="bulbSimpleGlow">
+                            <feGaussianBlur stdDeviation="3" result="blur" />
+                            <feComposite in="SourceGraphic" in2="blur" operator="over" />
+                          </filter>
+                        </defs>
+                        <!-- Glass -->
+                        <path class="bulb-glass-path" d="M50,10 C30,10 15,30 15,55 C15,80 35,95 40,110 L60,110 C65,95 85,80 85,55 C85,30 70,10 50,10 Z" />
+                        <!-- Internal Filament Structure -->
+                        <path class="filament-wires" d="M45,110 L45,80 M55,110 L55,80" />
+                        <path class="filament-main" d="M45,80 Q50,70 55,80" />
+                        <!-- Metallic Base -->
+                        <path class="bulb-base-top" d="M38,110 L62,110 Q62,115 60,120 L40,120 Q38,115 38,110 Z" />
+                        <rect class="bulb-base-mid" x="40" y="120" width="20" height="5" rx="1" />
+                        <rect class="bulb-base-mid" x="40" y="127" width="20" height="5" rx="1" />
+                        <path class="bulb-base-bottom" d="M42,134 L58,134 Q58,142 50,145 Q42,142 42,134 Z" />
+                        <!-- Glow Layer (Hidden when OFF) -->
+                        <circle class="bulb-light-glow" cx="50" cy="55" r="40" fill="url(#bulbGlow)" />
+                      </svg>
+                    </div>
                   </div>
 
                   <!-- FALLBACK -->
@@ -763,24 +788,47 @@ export interface RoomVM {
       z-index: 5;
     }
 
-    /* 💡 LIGHT BULB ANIMATION */
-    .viz-bulb { position: relative; width: 100px; height: 160px; }
-    .bulb-glass {
-      width: 80px; height: 100px; background: rgba(255,255,255,0.05); border: 2px solid rgba(255,255,255,0.1);
-      border-radius: 50% 50% 35% 35%; position: relative;
+    /* 💡 PREMIUM LIGHT BULB REDESIGN */
+    .viz-bulb-premium { 
+      position: relative; width: 140px; height: 180px; 
+      display: flex; justify-content: center; align-items: center;
     }
-    .filament {
-      position: absolute; top: 40%; left: 50%; transform: translateX(-50%);
-      width: 20px; height: 30px; border: 2px solid #475569; border-radius: 5px;
+    .bulb-container { width: 100%; height: 100%; filter: drop-shadow(0 0 0px rgba(251, 191, 36, 0)); transition: 0.5s; }
+    .viz-bulb-premium.on .bulb-container { filter: drop-shadow(0 0 20px rgba(251, 191, 36, 0.4)); }
+    .bulb-svg { width: 100%; height: 100%; overflow: visible; }
+    .bulb-glass-path { 
+      fill: rgba(255, 255, 255, 0.05); 
+      stroke: rgba(255, 255, 255, 0.15); 
+      stroke-width: 1.5;
+      transition: 0.5s;
     }
-    .viz-bulb.on .filament { border-color: #fbbf24; animation: filament-glow 0.1s infinite alternate; }
-    @keyframes filament-glow { from { opacity: 0.8; } to { opacity: 1; } }
-    .bulb-glow {
-      position: absolute; inset: -20px; border-radius: 50%; background: radial-gradient(circle, rgba(251, 191, 36, 0.2) 0%, transparent 70%);
-      opacity: 0; transition: 0.5s;
+    .viz-bulb-premium.on .bulb-glass-path { 
+      fill: rgba(251, 191, 36, 0.1); 
+      stroke: rgba(251, 191, 36, 0.5); 
     }
-    .viz-bulb.on .bulb-glow { opacity: 1; transform: scale(1.2); }
-    .bulb-base { width: 40px; height: 30px; background: #64748b; margin: -5px auto 0; border-radius: 0 0 5px 5px; }
+    .filament-wires { stroke: #475569; stroke-width: 1; fill: none; transition: 0.5s; }
+    .filament-main { stroke: #475569; stroke-width: 2; fill: none; stroke-linecap: round; transition: 0.5s; }
+    .viz-bulb-premium.on .filament-wires { stroke: #f59e0b; }
+    .viz-bulb-premium.on .filament-main { 
+      stroke: #fbbf24; 
+      filter: url(#bulbSimpleGlow); 
+      animation: filament-pulse 0.2s infinite alternate;
+    }
+    @keyframes filament-pulse { 
+      from { stroke-width: 2; opacity: 0.8; } 
+      to { stroke-width: 2.5; opacity: 1; } 
+    }
+    .bulb-base-top, .bulb-base-bottom { fill: #475569; transition: 0.5s; }
+    .bulb-base-mid { fill: #334155; transition: 0.5s; }
+    .viz-bulb-premium.on .bulb-base-top { fill: #64748b; }
+    .bulb-light-glow { 
+      opacity: 0; 
+      transform: scale(0.5); 
+      transform-origin: center; 
+      transition: 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275); 
+      pointer-events: none;
+    }
+    .viz-bulb-premium.on .bulb-light-glow { opacity: 1; transform: scale(1.1); }
     .bulb-lux { margin-top: 10px; font-weight: 700; color: #fbbf24; font-size: 1.1rem; }
 
     /* Footer: Info */
