@@ -55,7 +55,7 @@ import { AuthService } from '../services/auth.service';
           <div class="support-info">
             <div class="info-card">
               <h3>Support Email</h3>
-              <p>iegecetinkaya1907&#64;gmail.com</p>
+              <p>iotendra1&#64;gmail.com</p>
             </div>
             <div class="info-card">
               <h3>Response Time</h3>

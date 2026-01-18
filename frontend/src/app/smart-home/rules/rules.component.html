@@ -53,14 +53,9 @@
 
     <div class="rule-card" *ngFor="let rule of filteredRules" [class.inactive]="!rule.isActive">
       <div class="card-header">
-        <!-- Icon based on name (simple heuristic) -->
+        <!-- Icon based on trigger device sensor type -->
         <div class="rule-icon">
-          <span *ngIf="rule.name.toLowerCase().includes('temp')">🌡️</span>
-          <span *ngIf="rule.name.toLowerCase().includes('motion')">🏃</span>
-          <span *ngIf="rule.name.toLowerCase().includes('humidity')">💧</span>
-          <span *ngIf="rule.name.toLowerCase().includes('light')">💡</span>
-          <span
-            *ngIf="!rule.name.toLowerCase().includes('temp') && !rule.name.toLowerCase().includes('motion') && !rule.name.toLowerCase().includes('humidity') && !rule.name.toLowerCase().includes('light')">⚡</span>
+          {{getRuleIcon(rule)}}
         </div>
         <div class="header-text">
           <h3 class="rule-name" title="{{rule.name}}">{{rule.name}}</h3>

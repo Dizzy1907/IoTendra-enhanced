@@ -33,6 +33,7 @@ namespace IoTendra.Infrastructure.Persistence
         public DbSet<SecurityEmail> SecurityEmails { get; set; } = null!;
         public DbSet<SmartScene> SmartScenes { get; set; } = null!;
         public DbSet<Notification> Notifications { get; set; } = null!;
+        public DbSet<PushSubscription> PushSubscriptions { get; set; } = null!;
 
         // Note: SensorReading and AuditLog moved to MongoDB
         // Use ISensorReadingRepository and IAuditLogRepository instead
@@ -97,6 +98,17 @@ namespace IoTendra.Infrastructure.Persistence
                 .WithMany()
                 .HasForeignKey(d => d.SubAccountId)
                 .OnDelete(DeleteBehavior.SetNull); // If SubAccount (Room) is deleted, Device just becomes unassigned in the Tenant.
+
+            // PushSubscription Configurations
+            modelBuilder.Entity<PushSubscription>()
+                .HasOne(p => p.User)
+                .WithMany()
+                .HasForeignKey(p => p.UserId)
+                .OnDelete(DeleteBehavior.Cascade); // If User is deleted, delete their push subscriptions
+
+            modelBuilder.Entity<PushSubscription>()
+                .HasIndex(p => p.Endpoint)
+                .IsUnique(); // Each endpoint should be unique
 
             base.OnModelCreating(modelBuilder);
         }

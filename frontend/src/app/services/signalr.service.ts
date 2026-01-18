@@ -39,15 +39,18 @@ export class SignalRService implements OnDestroy {
     this.hubConnection.on('ReceiveAlarm', (data: AlarmData) => {
       this.alarms.update(current => [...current, data]);
       this.latestAlarm.set(data);
-      
-      // Add to dashboard notifications
+
+      // Immediately add a client-side notification for instant UI feedback
       this.dashboardApi.addClientNotification({
         id: `alarm-${Date.now()}`,
         title: data.ruleName,
         message: data.message,
-        time: new Date().toLocaleTimeString(),
+        time: 'Now',
         type: 'alert'
       });
+
+      // Also refresh from server after a short delay to sync with persisted data
+      setTimeout(() => this.dashboardApi.refreshNotifications(), 500);
     });
 
     // Listen for sensor updates

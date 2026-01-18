@@ -26,7 +26,8 @@ namespace IoTendra.Application.Common.Interfaces
         DbSet<SecurityEmail> SecurityEmails { get; }
         DbSet<SmartScene> SmartScenes { get; }
         DbSet<Notification> Notifications { get; }
-        
+        DbSet<PushSubscription> PushSubscriptions { get; }
+
         // Note: SensorReadings and AuditLogs are now in MongoDB
         // Use ISensorReadingRepository and IAuditLogRepository instead
 

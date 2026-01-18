@@ -211,8 +211,21 @@ export class DashboardApiService {
     const current = this._notifications.value;
     this._notifications.next(current.filter(n => n.id !== id));
 
-    // If it's a backend ID, ideally we'd tell the backend, but endpoints might not exist yet
+    // Mark as read on the backend if it's a server notification
+    if (!id.startsWith('client-') && !id.startsWith('alarm-')) {
+      this.http.post(`${this.apiRoot}/Notification/mark-read`, JSON.stringify(id), {
+        headers: { 'Content-Type': 'application/json' }
+      }).subscribe({
+        error: () => console.warn('Failed to mark notification as read')
+      });
+    }
+
     return of<void>(undefined);
+  }
+
+  clearAllNotifications(): Observable<void> {
+    this._notifications.next([]);
+    return this.http.post<void>(`${this.apiRoot}/Notification/clear-all`, {});
   }
 
   // --- SMART RECOMMENDATIONS API ---

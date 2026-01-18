@@ -5,6 +5,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using IoTendra.Application.Common.Interfaces;
 using IoTendra.Domain.Entities;
+using IoTendra.Domain.ValueObjects;
 
 namespace IoTendra.Application.Common.Services
 {
@@ -16,6 +17,7 @@ namespace IoTendra.Application.Common.Services
         private readonly INotificationService _notifier;
         private readonly IEmailService _emailService;
         private readonly ISmsService _smsService;
+        private readonly IWebPushService _webPushService;
         private readonly IConfiguration _configuration;
 
         public RuleEngineService(
@@ -25,6 +27,7 @@ namespace IoTendra.Application.Common.Services
             INotificationService notifier,
             IEmailService emailService,
             ISmsService smsService,
+            IWebPushService webPushService,
             IConfiguration configuration)
         {
             _context = context;
@@ -33,6 +36,7 @@ namespace IoTendra.Application.Common.Services
             _notifier = notifier;
             _emailService = emailService;
             _smsService = smsService;
+            _webPushService = webPushService;
             _configuration = configuration;
         }
 
@@ -41,10 +45,14 @@ namespace IoTendra.Application.Common.Services
             // 1. Check for anomalies (sudden jumps)
             await CheckAnomaliesAsync(deviceName, currentValue, cancellationToken);
 
+            // Get device info for better messages
+            var device = await _context.Devices
+                .FirstOrDefaultAsync(d => d.Name == deviceName, cancellationToken);
+
             // 2. Bu cihazı hedefleyen aktif kuralları veritabanından çek
             var rules = await _context.AutomationRules
-                .Where(r => r.TriggerDevice == deviceName 
-                            && r.IsActive 
+                .Where(r => r.TriggerDevice == deviceName
+                            && r.IsActive
                             && !r.Condition.Contains("NoData"))
                 .ToListAsync(cancellationToken);
 
@@ -80,82 +88,109 @@ namespace IoTendra.Application.Common.Services
                         rule.MarkAsTriggered();
                         await _context.SaveChangesAsync(cancellationToken);
 
-                        var message = $"⚠️ {rule.Name}: Value {currentValue} exceeded threshold";
+                        // Generate user-friendly message based on sensor type (also check device name for type detection)
+                        var message = GenerateAlertMessage(rule.Name, device?.SensorType, rule.TriggerDevice, currentValue, device?.Room);
+                        const string notificationType = "alert";
 
-                        _logger.LogWarning($"🔥 ALARM! Rule Triggered: {rule.Name} | Value: {currentValue} | Condition: {rule.Condition}");
+                        _logger.LogWarning("ALARM! Rule Triggered: {RuleName} | Device: {DeviceName} | Type: {SensorType} | Value: {Value} | Condition: {Condition}",
+                            rule.Name, deviceName, device?.SensorType, currentValue, rule.Condition);
 
-                        // Send SignalR notification to frontend
+                        // Send SignalR notification to frontend (also persists to DB)
                         await _notifier.SendAlarm(rule.Name, message);
 
-                        // 2. Send email to all users with email notifications enabled
-                        var usersWithEmail = await _context.Users
-                            .Where(u => !string.IsNullOrEmpty(u.Email))
-                            .ToListAsync(cancellationToken);
-
-                        foreach (var user in usersWithEmail)
-                        {
-                            try
-                            {
-                                bool sendEmail = true;
-                                if (!string.IsNullOrEmpty(user.Preferences))
-                                {
-                                    var prefs = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, System.Text.Json.JsonElement>>(user.Preferences);
-                                    if (prefs != null && prefs.ContainsKey("notifications"))
-                                    {
-                                        sendEmail = prefs["notifications"].GetBoolean();
-                                    }
-                                }
-
-                                if (sendEmail)
-                                {
-                                    await _emailService.SendAlarmEmailAsync(user.Email, rule.Name, message, currentValue);
-                                    _logger.LogInformation($"📧 Email sent to {user.Email}");
-                                }
-                            }
-                            catch (Exception ex)
-                            {
-                                _logger.LogWarning($"Failed to send email to {user.Email}: {ex.Message}");
-                            }
-                        }
-
-                        // 3. Send SMS to all users with SMS notifications enabled
-                        var usersWithPhone = await _context.Users
-                            .Where(u => !string.IsNullOrEmpty(u.PhoneNumber))
-                            .ToListAsync(cancellationToken);
-
-                        foreach (var user in usersWithPhone)
-                        {
-                            try
-                            {
-                                bool sendSms = false;
-                                if (!string.IsNullOrEmpty(user.Preferences))
-                                {
-                                    var prefs = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, System.Text.Json.JsonElement>>(user.Preferences);
-                                    if (prefs != null && prefs.ContainsKey("smsNotifications"))
-                                    {
-                                        sendSms = prefs["smsNotifications"].GetBoolean();
-                                    }
-                                }
-
-                                if (sendSms)
-                                {
-                                    var smsMessage = $"🚨 IoTendra: {rule.Name} - Value: {currentValue:F1}";
-                                    await _smsService.SendAlarmSmsAsync(user.PhoneNumber, smsMessage);
-                                    _logger.LogInformation($"📱 SMS sent to {user.PhoneNumber}");
-                                }
-                            }
-                            catch (Exception ex)
-                            {
-                                _logger.LogWarning($"Failed to send SMS to {user.PhoneNumber}: {ex.Message}");
-                            }
-                        }
+                        // Send notifications to all users based on their preferences
+                        await SendNotificationsToAllUsersAsync(rule.Name, message, currentValue, notificationType, cancellationToken);
                     }
                 }
                 catch (Exception ex)
                 {
-                    _logger.LogError($"Kural Hatası ({rule.Name}): {ex.Message}");
+                    _logger.LogError("Rule Error ({RuleName}): {Error}", rule.Name, ex.Message);
                 }
             }
+        }
+
+        private static string GenerateAlertMessage(string ruleName, string? sensorType, string? deviceName, double value, string? room)
+        {
+            // Build location string: prefer room, fallback to device name
+            var locationPart = !string.IsNullOrEmpty(room) ? room : deviceName ?? "Unknown";
+
+            // Detect sensor type from device name if SensorType is not set
+            var effectiveSensorType = DetectSensorType(sensorType, deviceName);
+
+            return effectiveSensorType switch
+            {
+                "motion" => value >= 1
+                    ? $"Movement detected in {locationPart}! Someone or something is moving in this area."
+                    : $"No more motion detected in {locationPart}. Area is now clear.",
+
+                "smoke" => value >= 1
+                    ? $"Smoke detected in {locationPart}! This could indicate a fire - please check immediately and evacuate if necessary."
+                    : $"Smoke alarm in {locationPart} has cleared. The area appears safe now.",
+
+                "waterleak" => value >= 1
+                    ? $"Water leak detected in {locationPart}! Please check for flooding or pipe damage immediately."
+                    : $"Water leak sensor in {locationPart} is back to normal. No more water detected.",
+
+                "door" => value >= 1
+                    ? $"A door or window in {locationPart} was just opened."
+                    : $"A door or window in {locationPart} was just closed.",
+
+                "temperature" => $"The temperature in {locationPart} has reached {value:F1}°C, which is outside your set limits.",
+
+                "humidity" => $"The humidity level in {locationPart} is now {value:F1}%, which is outside your comfort range.",
+
+                "co2" => $"Air quality warning in {locationPart}! CO2 level is at {value:F0} ppm. Consider opening windows for fresh air.",
+
+                "light" => $"Light level in {locationPart} changed to {value:F0} lux.",
+
+                "distance" => $"Something was detected by {locationPart} at {value:F1}cm distance.",
+
+                _ => $"Alert from {deviceName ?? ruleName}: A sensor reading of {value:F1} triggered this notification."
+            };
+        }
+
+        private static string DetectSensorType(string? sensorType, string? deviceName)
+        {
+            // If SensorType is already set, use it
+            if (!string.IsNullOrEmpty(sensorType))
+            {
+                var type = sensorType.ToLower();
+                // Normalize common variations
+                if (type.Contains("water") || type.Contains("leak") || type.Contains("flood"))
+                    return "waterleak";
+                if (type.Contains("temp") || type.Contains("sıcaklık"))
+                    return "temperature";
+                if (type.Contains("co2") || type.Contains("carbon"))
+                    return "co2";
+                return type;
+            }
+
+            // Try to detect from device name
+            if (string.IsNullOrEmpty(deviceName))
+                return "unknown";
+
+            var nameLower = deviceName.ToLower();
+
+            if (nameLower.Contains("motion") || nameLower.Contains("pir") || nameLower.Contains("hareket"))
+                return "motion";
+            if (nameLower.Contains("smoke") || nameLower.Contains("fire") || nameLower.Contains("duman") || nameLower.Contains("yangın"))
+                return "smoke";
+            if (nameLower.Contains("water") || nameLower.Contains("leak") || nameLower.Contains("flood") || nameLower.Contains("su"))
+                return "waterleak";
+            if (nameLower.Contains("door") || nameLower.Contains("window") || nameLower.Contains("contact") || nameLower.Contains("kapı") || nameLower.Contains("pencere"))
+                return "door";
+            if (nameLower.Contains("temp") || nameLower.Contains("sıcaklık"))
+                return "temperature";
+            if (nameLower.Contains("humid") || nameLower.Contains("nem"))
+                return "humidity";
+            if (nameLower.Contains("co2") || nameLower.Contains("carbon"))
+                return "co2";
+            if (nameLower.Contains("light") || nameLower.Contains("lux") || nameLower.Contains("ışık"))
+                return "light";
+            if (nameLower.Contains("distance") || nameLower.Contains("ultrasonic") || nameLower.Contains("mesafe"))
+                return "distance";
+
+            return "unknown";
         }
 
         private async Task CheckAnomaliesAsync(string deviceName, double currentValue, CancellationToken cancellationToken)
@@ -163,8 +198,15 @@ namespace IoTendra.Application.Common.Services
             // Get device to find its ID
             var device = await _context.Devices
                 .FirstOrDefaultAsync(d => d.Name == deviceName, cancellationToken);
-            
+
             if (device == null) return;
+
+            // Skip anomaly detection for binary sensors (motion, smoke, door, etc.)
+            var binarySensorTypes = new[] { "motion", "smoke", "door", "waterleak", "water", "leak" };
+            if (binarySensorTypes.Contains(device.SensorType?.ToLower()))
+            {
+                return;
+            }
 
             // Get latest reading from MongoDB
             var lastReading = await _sensorRepository.GetLatestByDeviceAsync(device.Id, cancellationToken);
@@ -172,11 +214,164 @@ namespace IoTendra.Application.Common.Services
             if (lastReading == null) return;
 
             var jump = Math.Abs(currentValue - lastReading.Value);
-            
-            if (jump > 0.2)
+
+            // Only alert for significant jumps (scaled based on sensor type)
+            var threshold = GetAnomalyThreshold(device.SensorType);
+            if (jump > threshold)
             {
-                _logger.LogWarning($"⚠️ ANOMALY DETECTED! Device: {deviceName} | Jump: {jump:F2} | Last: {lastReading.Value} | Current: {currentValue}");
-                await _notifier.SendAlarm("Anomaly Detected", $"{deviceName}: Sudden change of {jump:F2} detected!");
+                var message = GenerateAnomalyMessage(device.SensorType, deviceName, device.Room, lastReading.Value, currentValue, jump);
+                _logger.LogWarning("ANOMALY DETECTED! Device: {DeviceName} | Type: {SensorType} | Jump: {Jump:F2} | Last: {Last} | Current: {Current}",
+                    deviceName, device.SensorType, jump, lastReading.Value, currentValue);
+                await _notifier.SendAlarm("Unusual Activity", message);
+
+                // Send notifications to all users for anomaly alert
+                await SendNotificationsToAllUsersAsync("Unusual Activity", message, currentValue, "warning", cancellationToken);
+            }
+        }
+
+        private static double GetAnomalyThreshold(string? sensorType)
+        {
+            return sensorType?.ToLower() switch
+            {
+                "temperature" or "temp" => 5.0,     // 5°C jump is unusual
+                "humidity" => 15.0,                  // 15% humidity jump
+                "co2" or "carbondioxide" => 200.0,  // 200 ppm jump
+                "light" or "lux" => 500.0,          // 500 lux jump
+                "distance" => 50.0,                  // 50cm jump
+                _ => 10.0                            // Default threshold
+            };
+        }
+
+        private static string GenerateAnomalyMessage(string? sensorType, string deviceName, string? room, double lastValue, double currentValue, double jump)
+        {
+            var location = !string.IsNullOrEmpty(room) ? $" in {room}" : "";
+            var direction = currentValue > lastValue ? "increased" : "decreased";
+
+            return sensorType?.ToLower() switch
+            {
+                "temperature" or "temp" => $"Unusual temperature change{location}: {direction} by {jump:F1}°C (now {currentValue:F1}°C).",
+                "humidity" => $"Unusual humidity change{location}: {direction} by {jump:F1}% (now {currentValue:F1}%).",
+                "co2" or "carbondioxide" => $"Unusual CO2 level change{location}: {direction} by {jump:F0} ppm (now {currentValue:F0} ppm).",
+                "light" or "lux" => $"Unusual light level change{location}: {direction} by {jump:F0} lux (now {currentValue:F0} lux).",
+                "distance" => $"Unusual distance reading{location}: {direction} by {jump:F1}cm (now {currentValue:F1}cm).",
+                _ => $"Unusual sensor reading from {deviceName}{location}: value changed by {jump:F2}."
+            };
+        }
+
+        private async Task SendNotificationsToAllUsersAsync(string ruleName, string message, double value, string notificationType, CancellationToken cancellationToken)
+        {
+            var users = await _context.Users.ToListAsync(cancellationToken);
+
+            foreach (var user in users)
+            {
+                var prefs = GetUserNotificationPreferences(user.Preferences);
+
+                // Send Email if enabled and user has email
+                if (!string.IsNullOrEmpty(user.Email) && prefs.ShouldSendEmail(notificationType))
+                {
+                    try
+                    {
+                        await _emailService.SendAlarmEmailAsync(user.Email, ruleName, message, value);
+                        _logger.LogInformation("📧 Email sent to {Email}", user.Email);
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.LogWarning("Failed to send email to {Email}: {Error}", user.Email, ex.Message);
+                    }
+                }
+
+                // Send SMS if enabled and user has phone number
+                if (!string.IsNullOrEmpty(user.PhoneNumber) && prefs.ShouldSendSms(notificationType))
+                {
+                    try
+                    {
+                        // Use the friendly message, truncated for SMS
+                        var smsMessage = message.Length > 140
+                            ? $"IoTendra: {message[..137]}..."
+                            : $"IoTendra: {message}";
+                        await _smsService.SendAlarmSmsAsync(user.PhoneNumber, smsMessage);
+                        _logger.LogInformation("📱 SMS sent to {Phone}", user.PhoneNumber);
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.LogWarning("Failed to send SMS to {Phone}: {Error}", user.PhoneNumber, ex.Message);
+                    }
+                }
+
+                // Send Web Push if enabled
+                if (prefs.ShouldSendWebPush(notificationType))
+                {
+                    try
+                    {
+                        await _webPushService.SendNotificationAsync(user.Id, ruleName, message, notificationType);
+                        _logger.LogInformation("🔔 Web Push sent to user {UserId}", user.Id);
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.LogWarning("Failed to send Web Push to user {UserId}: {Error}", user.Id, ex.Message);
+                    }
+                }
+            }
+        }
+
+        private NotificationPreferences GetUserNotificationPreferences(string? preferencesJson)
+        {
+            if (string.IsNullOrEmpty(preferencesJson))
+            {
+                return NotificationPreferences.Default;
+            }
+
+            try
+            {
+                var prefs = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, System.Text.Json.JsonElement>>(preferencesJson);
+                if (prefs == null)
+                {
+                    return NotificationPreferences.Default;
+                }
+
+                var notificationPrefs = new NotificationPreferences();
+
+                // Email preferences (backward compatible with old 'notifications' key)
+                if (prefs.TryGetValue("emailEnabled", out var emailEnabled))
+                    notificationPrefs.EmailEnabled = emailEnabled.GetBoolean();
+                else if (prefs.TryGetValue("notifications", out var notifications))
+                    notificationPrefs.EmailEnabled = notifications.GetBoolean();
+
+                if (prefs.TryGetValue("emailOnAlert", out var emailOnAlert))
+                    notificationPrefs.EmailOnAlert = emailOnAlert.GetBoolean();
+                if (prefs.TryGetValue("emailOnWarning", out var emailOnWarning))
+                    notificationPrefs.EmailOnWarning = emailOnWarning.GetBoolean();
+                if (prefs.TryGetValue("emailOnInfo", out var emailOnInfo))
+                    notificationPrefs.EmailOnInfo = emailOnInfo.GetBoolean();
+
+                // SMS preferences (backward compatible with old 'smsNotifications' key)
+                if (prefs.TryGetValue("smsEnabled", out var smsEnabled))
+                    notificationPrefs.SmsEnabled = smsEnabled.GetBoolean();
+                else if (prefs.TryGetValue("smsNotifications", out var smsNotifications))
+                    notificationPrefs.SmsEnabled = smsNotifications.GetBoolean();
+
+                if (prefs.TryGetValue("smsOnAlert", out var smsOnAlert))
+                    notificationPrefs.SmsOnAlert = smsOnAlert.GetBoolean();
+                if (prefs.TryGetValue("smsOnWarning", out var smsOnWarning))
+                    notificationPrefs.SmsOnWarning = smsOnWarning.GetBoolean();
+                if (prefs.TryGetValue("smsOnInfo", out var smsOnInfo))
+                    notificationPrefs.SmsOnInfo = smsOnInfo.GetBoolean();
+
+                // Web Push preferences
+                if (prefs.TryGetValue("webPushEnabled", out var webPushEnabled))
+                    notificationPrefs.WebPushEnabled = webPushEnabled.GetBoolean();
+                if (prefs.TryGetValue("webPushOnAlert", out var webPushOnAlert))
+                    notificationPrefs.WebPushOnAlert = webPushOnAlert.GetBoolean();
+                if (prefs.TryGetValue("webPushOnWarning", out var webPushOnWarning))
+                    notificationPrefs.WebPushOnWarning = webPushOnWarning.GetBoolean();
+                if (prefs.TryGetValue("webPushOnInfo", out var webPushOnInfo))
+                    notificationPrefs.WebPushOnInfo = webPushOnInfo.GetBoolean();
+
+                return notificationPrefs;
+            }
+            catch
+            {
+                return NotificationPreferences.Default;
             }
         }
     }
