@@ -52,6 +52,12 @@ const char* MQTT_CLIENT_ID = "IoTendra_ESP32_Complete";  // ✓ Can keep this
 #define LED_PIN 12          // LED for Parent Bedroom Night Light
 #define BUZZER_PIN 14       // Buzzer for Alerts
 
+// Servo Calibration (found via test)
+#define SERVO_SPEED_OPEN 100 
+#define SERVO_SPEED_CLOSE 80   // Mirror of 100 (90 - 10)
+#define SERVO_STOP 90
+#define SERVO_ROTATION_TIME 800 // 800ms for 90 degrees
+
 // ==================== MQTT TOPICS ====================
 // Topics to subscribe (commands from IoTendra)
 const char* TOPIC_COMMANDS = "home/commands/#";
@@ -124,9 +130,9 @@ void setup() {
     Serial.println("✓ BME280 initialized at 0x76");
   }
 
-  // Initialize servo - DISABLED (servo rotating continuously)
-  // doorServo.attach(SERVO_PIN);
-  // doorServo.write(0);  // Start closed
+  // Initialize servo
+  doorServo.attach(SERVO_PIN);
+  doorServo.write(SERVO_STOP);  // Ensure it's stopped initially
 
   // Connect to WiFi
   setupWiFi();
@@ -425,22 +431,38 @@ void handleDoorCommand(const char* command) {
   Serial.print("🚪 Door command: ");
   Serial.println(command);
 
+  bool shouldChange = false;
+  int targetSpeed = SERVO_STOP;
+
   if (strcmp(command, "ON") == 0 || strcmp(command, "OPEN") == 0) {
-    doorOpen = true;
-    // doorServo.write(90);  // DISABLED - servo rotating continuously
-    Serial.println("   → Door state: OPENED (servo disabled)");
+    if (!doorOpen) {
+      doorOpen = true;
+      targetSpeed = SERVO_SPEED_OPEN;
+      shouldChange = true;
+      Serial.println("   → Opening door...");
+    }
   }
   else if (strcmp(command, "OFF") == 0 || strcmp(command, "CLOSE") == 0) {
-    doorOpen = false;
-    // doorServo.write(0);  // DISABLED - servo rotating continuously
-    Serial.println("   → Door state: CLOSED (servo disabled)");
+    if (doorOpen) {
+      doorOpen = false;
+      targetSpeed = SERVO_SPEED_CLOSE;
+      shouldChange = true;
+      Serial.println("   → Closing door...");
+    }
   }
   else if (strcmp(command, "TOGGLE") == 0) {
     doorOpen = !doorOpen;
-    // doorServo.write(doorOpen ? 90 : 0);  // DISABLED - servo rotating continuously
-    Serial.print("   → Door state: ");
-    Serial.print(doorOpen ? "OPEN" : "CLOSED");
-    Serial.println(" (servo disabled)");
+    targetSpeed = doorOpen ? SERVO_SPEED_OPEN : SERVO_SPEED_CLOSE;
+    shouldChange = true;
+    Serial.print("   → Toggling door to: ");
+    Serial.println(doorOpen ? "OPEN" : "CLOSED");
+  }
+
+  if (shouldChange) {
+    doorServo.write(targetSpeed);
+    delay(SERVO_ROTATION_TIME);
+    doorServo.write(SERVO_STOP);
+    Serial.println("   ✓ Movement complete");
   }
 
   publishStatus();

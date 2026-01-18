@@ -47,9 +47,9 @@
               <div class="automation-card" *ngFor="let s of smartScenes">
                 <div class="ac-img"
                   [style.backgroundImage]="'url(' + (s.imageUrl || getTemplateImage(s.templateType)) + ')'">
-                  <button class="ac-del" (click)="deleteScene(s.id)" title="Delete Scene">✕</button>
                   <button class="ac-edit" (click)="editScene(s); $event.stopPropagation()"
                     title="Edit Scene">✏️</button>
+                  <button class="ac-del" (click)="deleteScene(s.id)" title="Delete Scene">✕</button>
                   <span class="ac-badge" [class.active]="s.isEnabled" (click)="toggleScene(s); $event.stopPropagation()"
                     title="Click to Toggle">
                     {{ s.isEnabled ? 'ACTIVE' : 'PASSIVE' }}
