@@ -218,7 +218,7 @@ export class DashboardApiService {
 
     // Mark as read on the backend if it's a server notification
     if (!id.startsWith('client-') && !id.startsWith('alarm-')) {
-      this.http.post(`${this.apiRoot}/Notification/mark-read`, { notificationId: id }).subscribe({
+      this.http.post(`${this.apiRoot}/Notification/mark-read/${id}`, {}).subscribe({
         error: () => console.warn('Failed to mark notification as read')
       });
     }

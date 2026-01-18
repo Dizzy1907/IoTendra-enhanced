@@ -38,10 +38,10 @@ namespace IoTendra.Api.Controllers
             }));
         }
 
-        [HttpPost("mark-read")]
-        public async Task<IActionResult> MarkAsRead([FromBody] MarkReadRequestDto request)
+        [HttpPost("mark-read/{id}")]
+        public async Task<IActionResult> MarkAsRead(string id)
         {
-            var notification = await _context.Notifications.FindAsync(request.NotificationId);
+            var notification = await _context.Notifications.FindAsync(id);
             if (notification == null) return NotFound();
 
             notification.IsRead = true;
