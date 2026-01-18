@@ -52,9 +52,9 @@ const char* MQTT_CLIENT_ID = "IoTendra_ESP32_Complete";  // ✓ Can keep this
 #define LED_PIN 12          // LED for Parent Bedroom Night Light
 #define BUZZER_PIN 14       // Buzzer for Alerts
 
-// Servo Calibration (found via test)
-#define SERVO_SPEED_OPEN 100 
-#define SERVO_SPEED_CLOSE 80   // Mirror of 100 (90 - 10)
+// Servo Calibration (Asymmetric speeds to compensate for motor inconsistency)
+#define SERVO_SPEED_OPEN 97     // Reduced from 100 (was too fast)
+#define SERVO_SPEED_CLOSE 76    // Increased from 80 (distance from 90; was too slow)
 #define SERVO_STOP 90
 #define SERVO_ROTATION_TIME 800 // 800ms for 90 degrees
 

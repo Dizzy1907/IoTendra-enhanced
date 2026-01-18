@@ -373,19 +373,37 @@ export interface RoomVM {
               <div class="sv-body">
                 <div class="sv-stage" [ngSwitch]="type">
                   
-                  <!-- TEMPERATURE -->
-                  <div *ngSwitchCase="'Temperature'" class="viz-thermostat">
-                    <div class="thermo-ring">
-                      <div class="thermo-controls">
-                        <button class="temp-btn minus" (click)="adjustTargetTemp(-1)">-</button>
-                        <div class="thermo-value">
-                          <span class="value">{{ formatTemp(getTempStats(getSelectedItem(type)?.name || '').current) }}</span>
-                          <span class="unit">Indoor</span>
-                          <div class="target-badge">SET: {{ tempTarget() }}°</div>
-                        </div>
-                        <button class="temp-btn plus" (click)="adjustTargetTemp(1)">+</button>
+                  <!-- PREMIUM TEMPERATURE SMART DIAL -->
+                  <div *ngSwitchCase="'Temperature'" class="viz-thermostat-premium">
+                    <div class="thermo-dial">
+                      <svg viewBox="0 0 200 200" class="thermo-svg">
+                        <defs>
+                          <linearGradient id="thermalRing" x1="0%" y1="100%" x2="100%" y2="0%">
+                            <stop offset="0%" stop-color="#3b82f6" /> <!-- Cool Blue -->
+                            <stop offset="50%" stop-color="#f59e0b" /> <!-- Warm Orange -->
+                            <stop offset="100%" stop-color="#ef4444" /> <!-- Hot Red -->
+                          </linearGradient>
+                          <filter id="dialGlow">
+                             <feGaussianBlur stdDeviation="4" result="blur" />
+                             <feComposite in="SourceGraphic" in2="blur" operator="over" />
+                          </filter>
+                        </defs>
+                        <!-- Background Circle -->
+                        <circle cx="100" cy="100" r="85" class="dial-bg" />
+                        <!-- Thermal Progress Ring (Dynamic) -->
+                        <circle cx="100" cy="100" r="85" class="dial-ring" 
+                                [style.stroke-dashoffset]="267 - (267 * (getTempStats(getSelectedItem(type)?.name || '').current / 50))" />
+                        <!-- Glass Content -->
+                        <circle cx="100" cy="100" r="70" class="dial-glass" />
+                      </svg>
+                      <div class="thermo-content">
+                        <div class="main-val">{{ formatTemp(getTempStats(getSelectedItem(type)?.name || '').current) }}</div>
+                        <div class="target-val">SET: {{ tempTarget() }}°</div>
                       </div>
-                      <div class="thermo-glow" [style.opacity]="(tempTarget() - 16) / 14"></div>
+                      <div class="dial-controls">
+                        <button class="d-btn minus" (click)="adjustTargetTemp(-1)">-</button>
+                        <button class="d-btn plus" (click)="adjustTargetTemp(1)">+</button>
+                      </div>
                     </div>
                   </div>
 
@@ -454,10 +472,20 @@ export interface RoomVM {
                     </div>
                   </div>
 
-                  <!-- FALLBACK -->
-                  <div *ngSwitchDefault class="viz-default">
-                    <div class="default-icon"><i class="fas" [ngClass]="isSensor(getSelectedItem(type)!) ? 'fa-microchip' : 'fa-cog'"></i></div>
-                    <span class="default-name">{{ getSelectedItem(type)?.name }}</span>
+                  <!-- PREMIUM HUMIDITY HYDRO SPHERE -->
+                  <div *ngSwitchCase="'Humidity'" class="viz-humidity-premium">
+                    <div class="hydro-sphere">
+                      <div class="hydro-glass"></div>
+                      <div class="hydro-water" [style.height.%]="getRoomHumidityValue(getSelectedItem(type)?.name || '')">
+                        <svg class="hydro-waves" viewBox="0 0 200 20" preserveAspectRatio="none">
+                          <path d="M0,10 C50,0 50,20 100,10 C150,0 150,20 200,10 L200,20 L0,20 Z" />
+                        </svg>
+                      </div>
+                      <div class="hydro-content">
+                        <div class="hydro-val">{{ getRoomHumidityValue(getSelectedItem(type)?.name || '') }}%</div>
+                        <div class="hydro-label">Humidity</div>
+                      </div>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -687,19 +715,44 @@ export interface RoomVM {
     .curtain-fabric.left.open { transform: scaleX(0.1); }
     .curtain-fabric.right.open { transform: scaleX(0.1); }
 
+    /* 🌡️ PREMIUM THERMOSTAT DIAL */
+    .viz-thermostat-premium { width: 200px; height: 200px; position: relative; }
+    .thermo-dial { width: 100%; height: 100%; position: relative; }
+    .thermo-svg { width: 100%; height: 100%; transform: rotate(-90deg); overflow: visible; }
+    .dial-bg { fill: rgba(15, 23, 42, 0.4); stroke: rgba(255, 255, 255, 0.05); stroke-width: 8; }
+    .dial-ring { 
+      fill: none; stroke: url(#thermalRing); stroke-width: 8; stroke-linecap: round;
+      stroke-dasharray: 534; /* 2 * PI * 85 */
+      stroke-dashoffset: 534;
+      transition: stroke-dashoffset 1s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+      filter: drop-shadow(0 0 5px rgba(245, 158, 11, 0.3));
+    }
+    .dial-glass { 
+      fill: rgba(255, 255, 255, 0.02); 
+      stroke: rgba(255, 255, 255, 0.1); 
+      stroke-width: 1;
+    }
+    .thermo-content {
+      position: absolute; inset: 0; display: flex; flex-direction: column;
+      justify-content: center; align-items: center; z-index: 10;
+    }
+    .thermo-content .main-val { font-size: 2.5rem; font-weight: 800; color: #fff; line-height: 1; }
+    .thermo-content .target-val { font-size: 0.7rem; color: #94a3b8; font-weight: 700; background: rgba(0,0,0,0.3); padding: 2px 8px; border-radius: 10px; margin-top: 5px; }
+    
+    .dial-controls {
+      position: absolute; bottom: 0; left: 50%; transform: translateX(-50%);
+      display: flex; gap: 40px; z-index: 20;
+    }
+    .d-btn {
+      width: 32px; height: 32px; border-radius: 50%; background: #1e293b; border: 1px solid #334155;
+      color: #fff; font-size: 1.2rem; cursor: pointer; transition: 0.3s;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .d-btn:hover { background: #38bdf8; border-color: transparent; transform: scale(1.1); }
+    
     /* Interactive Controls */
     .thermo-controls {
       display: flex; align-items: center; justify-content: center; gap: 15px; z-index: 5;
-    }
-    .temp-btn {
-      width: 32px; height: 32px; border-radius: 50%; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2);
-      color: #fff; font-size: 1.2rem; font-weight: 300; display: flex; align-items: center; justify-content: center;
-      cursor: pointer; transition: 0.3s;
-    }
-    .temp-btn:hover { background: rgba(255,255,255,0.2); transform: scale(1.1); }
-    .temp-btn:active { transform: scale(0.9); }
-    .target-badge {
-      margin-top: 4px; font-size: 0.65rem; background: #ef4444; color: #fff; padding: 2px 8px; border-radius: 10px; font-weight: 700;
     }
 
     /* 📡 RADAR ANIMATION */
@@ -764,29 +817,39 @@ export interface RoomVM {
     .viz-smoke-detector.alarm .detector-led { background: #ef4444; box-shadow: 0 0 10px #ef4444; animation: flash-red 0.5s infinite; }
     @keyframes flash-red { 0% { opacity: 1; } 50% { opacity: 0.2; } 100% { opacity: 1; } }
 
-    /* 💧 HUMIDITY ANIMATION */
-    .viz-humidity { width: 120px; height: 150px; }
-    .liquid-container {
-      width: 100%; height: 100%; background: rgba(56, 189, 248, 0.05);
-      border: 3px solid rgba(56, 189, 248, 0.2); border-radius: 60px;
+    /* 💧 PREMIUM HUMIDITY HYDRO SPHERE */
+    .viz-humidity-premium {
+      width: 160px; height: 160px; position: relative;
+    }
+    .hydro-sphere {
+      width: 100%; height: 100%; border-radius: 50%;
+      background: rgba(255, 255, 255, 0.03);
+      border: 2px solid rgba(255, 255, 255, 0.1);
       position: relative; overflow: hidden;
+      box-shadow: inset 0 0 20px rgba(0, 0, 0, 0.5), 0 10px 30px rgba(0, 0, 0, 0.3);
     }
-    .liquid-fill {
+    .hydro-glass {
+      position: absolute; inset: 0;
+      background: linear-gradient(135deg, rgba(255,255,255,0.1) 0%, transparent 50%, rgba(255,255,255,0.05) 100%);
+      pointer-events: none; z-index: 10;
+    }
+    .hydro-water {
       position: absolute; bottom: 0; left: 0; width: 100%;
-      background: linear-gradient(to top, #0ea5e9, #38bdf8);
-      transition: height 1s cubic-bezier(0.4, 0, 0.2, 1);
-    }
-    .liquid-fill::before {
-      content: ''; position: absolute; top: -10px; left: 0; width: 200%; height: 20px;
-      background: rgba(255,255,255,0.3); border-radius: 40%;
-      animation: wave 4s linear infinite;
-    }
-    @keyframes wave { from { transform: translateX(0); } to { transform: translateX(-50%); } }
-    .liquid-label {
-      position: absolute; inset: 0; display: flex; justify-content: center; align-items: center;
-      font-size: 2rem; font-weight: 800; color: #fff; text-shadow: 0 2px 10px rgba(0,0,0,0.3);
+      background: linear-gradient(180deg, #38bdf8 0%, #0369a1 100%);
+      transition: height 1.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
       z-index: 5;
     }
+    .hydro-waves {
+      position: absolute; top: -15px; left: 0; width: 200%; height: 20px;
+      fill: #38bdf8; animation: hydro-wave-move 4s linear infinite;
+    }
+    @keyframes hydro-wave-move { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+    .hydro-content {
+      position: absolute; inset: 0; display: flex; flex-direction: column; 
+      justify-content: center; align-items: center; z-index: 15;
+    }
+    .hydro-val { font-size: 2.2rem; font-weight: 800; color: #fff; text-shadow: 0 4px 10px rgba(0,0,0,0.5); }
+    .hydro-label { font-size: 0.7rem; font-weight: 700; color: rgba(255,255,255,0.6); text-transform: uppercase; letter-spacing: 1px; }
 
     /* 💡 PREMIUM LIGHT BULB REDESIGN */
     .viz-bulb-premium { 
