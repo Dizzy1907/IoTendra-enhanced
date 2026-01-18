@@ -48,6 +48,7 @@ export class RuleFormComponent implements OnInit, OnChanges {
   // Form data
   formData = {
     name: '',
+    sensorType: '', // NEW: Sensor type filter
     triggerDevice: '',
     ruleType: 'threshold' as RuleType,
     operator: '>' as Operator,
@@ -63,6 +64,17 @@ export class RuleFormComponent implements OnInit, OnChanges {
     isActive: true
   };
 
+  sensorTypes = [
+    { value: 'Motion', label: 'Motion Sensor', icon: '🚶', hasValue: false },
+    { value: 'Temperature', label: 'Temperature Sensor', icon: '🌡️', hasValue: true },
+    { value: 'Humidity', label: 'Humidity Sensor', icon: '💧', hasValue: true },
+    { value: 'Light', label: 'Light Sensor', icon: '💡', hasValue: true },
+    { value: 'Smoke', label: 'Smoke Detector', icon: '🔥', hasValue: false },
+    { value: 'CO2', label: 'CO2 Sensor', icon: '🌫️', hasValue: true },
+    { value: 'WaterLeak', label: 'Water Leak Sensor', icon: '💦', hasValue: false },
+    { value: 'Door', label: 'Door Sensor', icon: '🚪', hasValue: false }
+  ];
+
   constructor(private rulesService: RulesService, private authService: AuthService) { }
 
   ngOnInit() {
@@ -73,8 +85,10 @@ export class RuleFormComponent implements OnInit, OnChanges {
     if (this.rule) {
       // Parse existing rule into form data
       const action = this.rule.action || 'notify';
+      
       this.formData = {
         name: this.rule.name || '',
+        sensorType: '',
         triggerDevice: this.rule.triggerDevice || '',
         ruleType: this.parseRuleType(this.rule.condition),
         operator: this.parseOperator(this.rule.condition),
@@ -89,6 +103,11 @@ export class RuleFormComponent implements OnInit, OnChanges {
         notificationMethods: this.rule.notificationMethods || ['web'],
         isActive: this.rule.isActive ?? true
       };
+      
+      // Try to infer sensor type if devices are already loaded
+      if (this.devices.length > 0) {
+        this.inferSensorType();
+      }
     }
   }
 
@@ -96,11 +115,14 @@ export class RuleFormComponent implements OnInit, OnChanges {
     this.rulesService.getDevices().subscribe({
       next: (devices) => {
         try {
-          // Filter devices based on user permissions
           const activeDevices = devices?.filter(d => d?.isActive) || [];
           this.devices = activeDevices.filter(device =>
             this.authService.canControlDevice(device.id, device.subAccountId)
           );
+          
+          if (this.rule && this.formData.triggerDevice && !this.formData.sensorType) {
+            this.inferSensorType();
+          }
         } catch {
           this.devices = [];
         }
@@ -109,6 +131,56 @@ export class RuleFormComponent implements OnInit, OnChanges {
         this.devices = [];
       }
     });
+  }
+
+  inferSensorType() {
+    let device = this.devices.find(d => d.id === this.formData.triggerDevice);
+    if (!device) {
+      device = this.devices.find(d => d.name === this.formData.triggerDevice);
+    }
+    
+    if (device) {
+      const deviceName = device.name.toLowerCase();
+      if (deviceName.includes('motion')) this.formData.sensorType = 'Motion';
+      else if (deviceName.includes('temperature') || deviceName.includes('temp')) this.formData.sensorType = 'Temperature';
+      else if (deviceName.includes('humidity')) this.formData.sensorType = 'Humidity';
+      else if (deviceName.includes('light')) this.formData.sensorType = 'Light';
+      else if (deviceName.includes('smoke')) this.formData.sensorType = 'Smoke';
+      else if (deviceName.includes('co2')) this.formData.sensorType = 'CO2';
+      else if (deviceName.includes('water')) this.formData.sensorType = 'WaterLeak';
+      else if (deviceName.includes('door')) this.formData.sensorType = 'Door';
+    }
+  }
+
+  get filteredDevices(): RuleDevice[] {
+    if (!this.formData.sensorType) return this.devices;
+    return this.devices.filter(d => 
+      d.name.toLowerCase().includes(this.formData.sensorType.toLowerCase())
+    );
+  }
+
+  get availableRuleTypes() {
+    const sensorInfo = this.selectedSensorTypeInfo;
+    if (!sensorInfo) return this.ruleTypes;
+
+    // For sensors without values (Motion, Door, Smoke, WaterLeak), only show detection and no_data
+    if (!sensorInfo.hasValue) {
+      return [
+        { value: 'threshold', label: 'Detection', description: 'When sensor detects activity', icon: '🎯' },
+        { value: 'no_data', label: 'Device Offline', description: 'When device stops responding', icon: '📡' }
+      ] as { value: RuleType; label: string; description: string; icon: string }[];
+    }
+
+    // For value-based sensors, show all options
+    return this.ruleTypes;
+  }
+
+  get selectedSensorTypeInfo() {
+    return this.sensorTypes.find(t => t.value === this.formData.sensorType);
+  }
+
+  get shouldShowThreshold(): boolean {
+    return this.selectedSensorTypeInfo?.hasValue ?? true;
   }
 
   toggleAction(actionValue: string) {
@@ -167,6 +239,12 @@ export class RuleFormComponent implements OnInit, OnChanges {
     if (this.formData.actions.length === 0) {
       alert('Please select at least one action.');
       return;
+    }
+
+    // For detection sensors (no value), set threshold to 0 and operator to >
+    if (!this.shouldShowThreshold && this.formData.ruleType === 'threshold') {
+      this.formData.threshold = 0;
+      this.formData.operator = '>';
     }
 
     const condition = this.rulesService.buildCondition(

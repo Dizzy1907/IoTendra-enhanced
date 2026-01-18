@@ -19,29 +19,45 @@
                     </div>
                 </div>
 
-                <!-- Step 2: Select Sensor -->
+                <!-- Step 2: Select Sensor Type -->
                 <div class="form-section">
                     <div class="section-number">2</div>
+                    <div class="section-content">
+                        <label class="section-label">Select Sensor Type</label>
+                        <div class="sensor-type-grid">
+                            <button type="button" *ngFor="let type of sensorTypes" class="sensor-type-btn"
+                                [class.active]="formData.sensorType === type.value"
+                                (click)="formData.sensorType = type.value; formData.triggerDevice = ''">
+                                <span class="type-icon">{{type.icon}}</span>
+                                <span class="type-label">{{type.label}}</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Step 3: Select Sensor -->
+                <div class="form-section" *ngIf="formData.sensorType">
+                    <div class="section-number">3</div>
                     <div class="section-content">
                         <label class="section-label">Select Sensor</label>
                         <select [(ngModel)]="formData.triggerDevice" name="triggerDevice" required
                             class="form-input select">
                             <option value="" disabled>Choose a sensor...</option>
-                            <option *ngFor="let device of devices" [value]="device.name">
+                            <option *ngFor="let device of filteredDevices" [value]="device.name">
                                 {{device.name}}
                             </option>
                         </select>
-                        <p class="hint" *ngIf="devices.length === 0">No active sensors found. Add devices first.</p>
+                        <p class="hint" *ngIf="filteredDevices.length === 0">No {{formData.sensorType}} sensors found.</p>
                     </div>
                 </div>
 
                 <!-- Step 3: Choose Rule Type -->
-                <div class="form-section">
-                    <div class="section-number">3</div>
+                <div class="form-section" *ngIf="formData.triggerDevice">
+                    <div class="section-number">4</div>
                     <div class="section-content">
                         <label class="section-label">What should trigger this rule?</label>
                         <div class="rule-type-grid">
-                            <button type="button" *ngFor="let type of ruleTypes" class="rule-type-btn"
+                            <button type="button" *ngFor="let type of availableRuleTypes" class="rule-type-btn"
                                 [class.active]="formData.ruleType === type.value"
                                 (click)="formData.ruleType = type.value">
                                 <span class="type-icon">{{type.icon}}</span>
@@ -53,8 +69,8 @@
                 </div>
 
                 <!-- Step 4: Set Condition (conditional display) -->
-                <div class="form-section" *ngIf="formData.ruleType === 'threshold'">
-                    <div class="section-number">4</div>
+                <div class="form-section" *ngIf="formData.ruleType === 'threshold' && shouldShowThreshold">
+                    <div class="section-number">5</div>
                     <div class="section-content">
                         <label class="section-label">Set Condition</label>
                         <div class="condition-row">
@@ -68,9 +84,9 @@
                     </div>
                 </div>
 
-                <!-- No Data specific condition -->
+<!-- No Data specific condition -->
                 <div class="form-section" *ngIf="formData.ruleType === 'no_data'">
-                    <div class="section-number">4</div>
+                    <div class="section-number">5</div>
                     <div class="section-content">
                         <label class="section-label">{{getThresholdLabel()}}</label>
                         <div class="condition-row">
@@ -84,7 +100,7 @@
 
                 <!-- Spike specific condition -->
                 <div class="form-section" *ngIf="formData.ruleType === 'spike'">
-                    <div class="section-number">4</div>
+                    <div class="section-number">5</div>
                     <div class="section-content">
                         <label class="section-label">{{getThresholdLabel()}}</label>
                         <div class="condition-row">
@@ -98,7 +114,7 @@
 
                 <!-- Step 5: Choose Actions -->
                 <div class="form-section">
-                    <div class="section-number">5</div>
+                    <div class="section-number">6</div>
                     <div class="section-content">
                         <label class="section-label">What should happen? (Select one or more)</label>
                         <div class="action-grid">
@@ -114,7 +130,7 @@
 
                 <!-- Step 6: Notification Methods (only if notify action is selected) -->
                 <div class="form-section" *ngIf="hasAction('notify')">
-                    <div class="section-number">6</div>
+                    <div class="section-number">7</div>
                     <div class="section-content">
                         <label class="section-label">How would you like to be notified?</label>
                         <p class="hint">Select one or more notification methods</p>
@@ -131,7 +147,7 @@
 
                 <!-- Device Selection for Turn On action -->
                 <div class="form-section" *ngIf="hasAction('turn_on')">
-                    <div class="section-number">6</div>
+                    <div class="section-number">7</div>
                     <div class="section-content">
                         <label class="section-label">Which device to turn ON?</label>
                         <select [(ngModel)]="formData.actionDevices.turn_on" name="actionDeviceTurnOn" class="form-input select" required>
@@ -145,7 +161,7 @@
 
                 <!-- Device Selection for Turn Off action -->
                 <div class="form-section" *ngIf="hasAction('turn_off')">
-                    <div class="section-number">6</div>
+                    <div class="section-number">7</div>
                     <div class="section-content">
                         <label class="section-label">Which device to turn OFF?</label>
                         <select [(ngModel)]="formData.actionDevices.turn_off" name="actionDeviceTurnOff" class="form-input select" required>

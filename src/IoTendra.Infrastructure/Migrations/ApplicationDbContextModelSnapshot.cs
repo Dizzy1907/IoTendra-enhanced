@@ -95,6 +95,9 @@ namespace IoTendra.Infrastructure.Migrations
                     b.Property<string>("Room")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("SensorType")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("SerialNumber")
                         .IsRequired()
                         .HasColumnType("TEXT");
@@ -146,6 +149,38 @@ namespace IoTendra.Infrastructure.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("EmailVerificationOtps");
+                });
+
+            modelBuilder.Entity("IoTendra.Domain.Entities.Notification", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("IsRead")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Message")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Notifications");
                 });
 
             modelBuilder.Entity("IoTendra.Domain.Entities.Permission", b =>
@@ -295,6 +330,9 @@ namespace IoTendra.Infrastructure.Migrations
 
                     b.Property<string>("ActionCommand")
                         .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("AllowedRoleIds")
                         .HasColumnType("TEXT");
 
                     b.Property<string>("ConfigJson")

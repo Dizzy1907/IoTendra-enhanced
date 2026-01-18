@@ -1,6 +1,7 @@
-import { Injectable, signal, OnDestroy } from '@angular/core';
+import { Injectable, signal, OnDestroy, inject } from '@angular/core';
 import * as signalR from '@microsoft/signalr';
 import { environment } from '../../environments/environment';
+import { DashboardApiService } from './dashboard-api.service';
 
 export interface AlarmData {
   ruleName: string;
@@ -13,6 +14,7 @@ export interface AlarmData {
 export class SignalRService implements OnDestroy {
   private hubConnection: signalR.HubConnection | null = null;
   private alarms = signal<AlarmData[]>([]);
+  private dashboardApi = inject(DashboardApiService);
 
   // Expose latest alarm as a signal for reactive UI
   latestAlarm = signal<AlarmData | null>(null);
@@ -37,6 +39,15 @@ export class SignalRService implements OnDestroy {
     this.hubConnection.on('ReceiveAlarm', (data: AlarmData) => {
       this.alarms.update(current => [...current, data]);
       this.latestAlarm.set(data);
+      
+      // Add to dashboard notifications
+      this.dashboardApi.addClientNotification({
+        id: `alarm-${Date.now()}`,
+        title: data.ruleName,
+        message: data.message,
+        time: new Date().toLocaleTimeString(),
+        type: 'alert'
+      });
     });
 
     // Listen for sensor updates

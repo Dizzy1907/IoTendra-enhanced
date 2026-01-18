@@ -1,6 +1,7 @@
 import { Component, Input, EventEmitter, Output, OnInit, HostListener, ElementRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterLink, RouterLinkActive, Router } from '@angular/router';
+import { HttpClient } from '@angular/common/http';
 import { AuthService, User } from '../../../services/auth.service';
 import { ThemeService } from '../../../services/theme.service';
 import { DashboardApiService, NotificationDto } from '../../../services/dashboard-api.service';
@@ -66,7 +67,21 @@ import { DashboardApiService, NotificationDto } from '../../../services/dashboar
                 <span>Notifications</span>
                 <button class="clear-btn" (click)="markAllRead()">Clear</button>
              </div>
-             <div class="dd-item" *ngFor="let n of notifications">{{n.message}}</div>
+             <div class="notif-item" *ngFor="let n of notifications" [class.alert]="n.type === 'alert'" [class.warning]="n.type === 'warning'">
+                <div class="notif-icon" [class.alert]="n.type === 'alert'" [class.warning]="n.type === 'warning'">
+                   <svg *ngIf="n.type === 'alert'" viewBox="0 0 24 24"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                   <svg *ngIf="n.type === 'warning'" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+                   <svg *ngIf="n.type === 'info'" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+                </div>
+                <div class="notif-content">
+                   <div class="notif-title">{{n.title}}</div>
+                   <div class="notif-message">{{n.message}}</div>
+                   <div class="notif-time">{{n.time}}</div>
+                </div>
+                <button class="notif-close" (click)="dismissNotification(n.id, $event)" title="Dismiss">
+                   <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                </button>
+             </div>
              <div class="dd-item empty-state" *ngIf="notifications.length===0">No new notifications</div>
          </div>
       </div>
@@ -273,6 +288,110 @@ import { DashboardApiService, NotificationDto } from '../../../services/dashboar
       opacity: 0.5;
       text-align: center;
     }
+    .notif-menu {
+      min-width: 320px;
+      max-width: 380px;
+      max-height: 480px;
+      overflow-y: auto;
+    }
+    .notif-item {
+      display: flex;
+      gap: 12px;
+      padding: 12px 16px;
+      border-bottom: 1px solid rgba(255,255,255,0.05);
+      transition: all 0.2s;
+      cursor: pointer;
+    }
+    .notif-item:hover {
+      background: rgba(255,255,255,0.05);
+    }
+    .notif-item.alert {
+      background: rgba(239, 68, 68, 0.05);
+      border-left: 3px solid #ef4444;
+    }
+    .notif-item.warning {
+      background: rgba(251, 191, 36, 0.05);
+      border-left: 3px solid #fbbf24;
+    }
+    .notif-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(59, 130, 246, 0.1);
+      flex-shrink: 0;
+    }
+    .notif-icon svg {
+      width: 20px;
+      height: 20px;
+      stroke: #3b82f6;
+      fill: none;
+      stroke-width: 2;
+    }
+    .notif-icon.alert {
+      background: rgba(239, 68, 68, 0.15);
+    }
+    .notif-icon.alert svg {
+      stroke: #ef4444;
+      fill: #ef4444;
+    }
+    .notif-icon.warning {
+      background: rgba(251, 191, 36, 0.15);
+    }
+    .notif-icon.warning svg {
+      stroke: #fbbf24;
+      fill: #fbbf24;
+    }
+    .notif-content {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .notif-title {
+      font-weight: 600;
+      font-size: 0.9rem;
+      color: #e2e8f0;
+    }
+    .notif-message {
+      font-size: 0.85rem;
+      color: #94a3b8;
+      line-height: 1.4;
+    }
+    .notif-time {
+      font-size: 0.75rem;
+      color: #64748b;
+      margin-top: 2px;
+    }
+    .notif-close {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.1);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: all 0.2s;
+      flex-shrink: 0;
+    }
+    .notif-close:hover {
+      background: rgba(239,68,68,0.2);
+      border-color: #ef4444;
+    }
+    .notif-close svg {
+      width: 14px;
+      height: 14px;
+      stroke: #94a3b8;
+      fill: none;
+      stroke-width: 2;
+    }
+    .notif-close:hover svg {
+      stroke: #ef4444;
+    }
     /* Light Mode Override - Highly Distinct & Unique Artistic Style */
     :host-context([data-theme='light']) .premium-nav,
     :host-context(.cyber-shell[data-theme='light']) .premium-nav {
@@ -410,7 +529,8 @@ export class NavbarComponent implements OnInit {
     public themeService: ThemeService,
     private dashboardApi: DashboardApiService,
     private router: Router,
-    private elementRef: ElementRef
+    private elementRef: ElementRef,
+    private http: HttpClient
   ) {
     // Update time every minute
     setInterval(() => this.currentDate = new Date(), 60000);
@@ -470,7 +590,20 @@ export class NavbarComponent implements OnInit {
   }
 
   markAllRead() {
-    this.notifications = [];
+    this.http.post(`http://localhost:5083/api/Notification/clear-all`, {}).subscribe(() => {
+      this.notifications = [];
+      this.dashboardApi.refreshNotifications();
+    });
+  }
+
+  dismissNotification(id: string, event: Event) {
+    event.stopPropagation();
+    this.http.post(`http://localhost:5083/api/Notification/mark-read`, JSON.stringify(id), {
+      headers: { 'Content-Type': 'application/json' }
+    }).subscribe(() => {
+      this.notifications = this.notifications.filter(n => n.id !== id);
+      this.dashboardApi.refreshNotifications();
+    });
   }
 
   @HostListener('document:click', ['$event'])

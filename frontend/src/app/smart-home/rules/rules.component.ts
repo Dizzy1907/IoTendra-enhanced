@@ -143,18 +143,36 @@ export class RulesComponent implements OnInit {
 
     let description = '';
 
+    // Check if it's a detection sensor (Motion, Door, Smoke, WaterLeak)
+    const isDetectionSensor = triggerDevice.toLowerCase().includes('motion') ||
+                              triggerDevice.toLowerCase().includes('door') ||
+                              triggerDevice.toLowerCase().includes('smoke') ||
+                              triggerDevice.toLowerCase().includes('water');
+
     // Build natural language description
     if (condition.includes('NoData')) {
       const minutes = parseInt(condition.match(/\d+/)?.[0] || '5');
       description = `If device did not send data in last ${minutes} minute${minutes > 1 ? 's' : ''}, notify the user`;
     } else if (condition.includes('Value >') || condition.includes('>')) {
       const value = condition.match(/\d+/)?.[0] || '';
-      if (action.includes('SystemAlert') || action.includes('Alert')) {
-        description = `If value exceeds ${value}, notify the user`;
-      } else if (action.includes('TurnOn') || action === 'ON') {
-        description = `If value exceeds ${value}, turn on ${actionDevice}`;
-      } else if (action.includes('TurnOff') || action === 'OFF') {
-        description = `If value exceeds ${value}, turn off ${actionDevice}`;
+      
+      // For detection sensors with value > 0, show "triggered" instead
+      if (isDetectionSensor && value === '0') {
+        if (action.includes('SystemAlert') || action.includes('Alert')) {
+          description = `When ${triggerDevice} is triggered, notify the user`;
+        } else if (action.includes('TurnOn') || action === 'ON') {
+          description = `When ${triggerDevice} is triggered, turn on ${actionDevice}`;
+        } else if (action.includes('TurnOff') || action === 'OFF') {
+          description = `When ${triggerDevice} is triggered, turn off ${actionDevice}`;
+        }
+      } else {
+        if (action.includes('SystemAlert') || action.includes('Alert')) {
+          description = `If value exceeds ${value}, notify the user`;
+        } else if (action.includes('TurnOn') || action === 'ON') {
+          description = `If value exceeds ${value}, turn on ${actionDevice}`;
+        } else if (action.includes('TurnOff') || action === 'OFF') {
+          description = `If value exceeds ${value}, turn off ${actionDevice}`;
+        }
       }
     } else if (condition.includes('Value <') || condition.includes('<')) {
       const value = condition.match(/\d+/)?.[0] || '';

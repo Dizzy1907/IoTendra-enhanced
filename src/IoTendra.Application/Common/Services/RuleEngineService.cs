@@ -55,13 +55,27 @@ namespace IoTendra.Application.Common.Services
             {
                 try
                 {
-                    // Check cooldown - prevent rapid re-triggering
-                    if (rule.LastTriggeredAt.HasValue && rule.CooldownSeconds > 0)
+                    // Check cooldown - but allow re-notification every 30 seconds if not dismissed
+                    if (rule.LastTriggeredAt.HasValue)
                     {
                         var elapsed = DateTime.UtcNow - rule.LastTriggeredAt.Value;
-                        if (elapsed.TotalSeconds < rule.CooldownSeconds)
+                        
+                        // Check if there are unread notifications for this rule
+                        var hasUnreadNotif = await _context.Notifications
+                            .AnyAsync(n => n.Title == rule.Name && !n.IsRead, cancellationToken);
+                        
+                        if (hasUnreadNotif)
                         {
-                            continue; // Skip this rule, still in cooldown
+                            // Has unread notification - resend every 30 seconds
+                            if (elapsed.TotalSeconds < 30)
+                            {
+                                continue;
+                            }
+                        }
+                        else if (rule.CooldownSeconds > 0 && elapsed.TotalSeconds < rule.CooldownSeconds)
+                        {
+                            // No unread notification - respect full cooldown
+                            continue;
                         }
                     }
 
@@ -80,28 +94,87 @@ namespace IoTendra.Application.Common.Services
                         rule.MarkAsTriggered();
                         await _context.SaveChangesAsync(cancellationToken);
 
-                        var message = $"Değer sınırın üzerinde: {currentValue}";
+                        var message = $"⚠️ {rule.Name}: Value {currentValue} exceeded threshold";
 
-                        _logger.LogWarning($"🔥 ALARM! Kural Tetiklendi: {rule.Name} | Değer: {currentValue} | Şart: {rule.Condition}");
+                        _logger.LogWarning($"🔥 ALARM! Rule Triggered: {rule.Name} | Value: {currentValue} | Condition: {rule.Condition}");
 
-                        // 1. Frontend'e SignalR bildirim gönder
+                        // Save notification to database
+                        var notification = new Notification
+                        {
+                            UserId = "system",
+                            Title = rule.Name,
+                            Message = message,
+                            Type = "alert",
+                            CreatedAt = DateTime.UtcNow,
+                            IsRead = false
+                        };
+                        _context.Notifications.Add(notification);
+                        await _context.SaveChangesAsync(cancellationToken);
+
+                        // 1. Send SignalR notification to frontend
                         await _notifier.SendAlarm(rule.Name, message);
 
-                        // 2. Email bildirim gönder
-                        var alertEmail = _configuration["AlertRecipients:Email"];
-                        if (!string.IsNullOrEmpty(alertEmail))
+                        // 2. Send email to all users with email notifications enabled
+                        var usersWithEmail = await _context.Users
+                            .Where(u => !string.IsNullOrEmpty(u.Email))
+                            .ToListAsync(cancellationToken);
+
+                        foreach (var user in usersWithEmail)
                         {
-                            await _emailService.SendAlarmEmailAsync(alertEmail, rule.Name, message, currentValue);
-                            _logger.LogInformation($"📧 Email sent to {alertEmail}");
+                            try
+                            {
+                                bool sendEmail = true;
+                                if (!string.IsNullOrEmpty(user.Preferences))
+                                {
+                                    var prefs = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, System.Text.Json.JsonElement>>(user.Preferences);
+                                    if (prefs != null && prefs.ContainsKey("notifications"))
+                                    {
+                                        sendEmail = prefs["notifications"].GetBoolean();
+                                    }
+                                }
+
+                                if (sendEmail)
+                                {
+                                    await _emailService.SendAlarmEmailAsync(user.Email, rule.Name, message, currentValue);
+                                    _logger.LogInformation($"📧 Email sent to {user.Email}");
+                                }
+                            }
+                            catch (Exception ex)
+                            {
+                                _logger.LogWarning($"Failed to send email to {user.Email}: {ex.Message}");
+                            }
                         }
 
-                        // 3. SMS bildirim gönder
-                        var alertPhone = _configuration["AlertRecipients:Phone"];
-                        if (!string.IsNullOrEmpty(alertPhone))
+                        // 3. Send SMS to all users with SMS notifications enabled
+                        var usersWithPhone = await _context.Users
+                            .Where(u => !string.IsNullOrEmpty(u.PhoneNumber))
+                            .ToListAsync(cancellationToken);
+
+                        foreach (var user in usersWithPhone)
                         {
-                            var smsMessage = $"🚨 IoTendra Alarm: {rule.Name} - Değer: {currentValue:F1}";
-                            await _smsService.SendAlarmSmsAsync(alertPhone, smsMessage);
-                            _logger.LogInformation($"📱 SMS sent to {alertPhone}");
+                            try
+                            {
+                                bool sendSms = false;
+                                if (!string.IsNullOrEmpty(user.Preferences))
+                                {
+                                    var prefs = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, System.Text.Json.JsonElement>>(user.Preferences);
+                                    if (prefs != null && prefs.ContainsKey("smsNotifications"))
+                                    {
+                                        sendSms = prefs["smsNotifications"].GetBoolean();
+                                    }
+                                }
+
+                                if (sendSms)
+                                {
+                                    var smsMessage = $"🚨 IoTendra: {rule.Name} - Value: {currentValue:F1}";
+                                    await _smsService.SendAlarmSmsAsync(user.PhoneNumber, smsMessage);
+                                    _logger.LogInformation($"📱 SMS sent to {user.PhoneNumber}");
+                                }
+                            }
+                            catch (Exception ex)
+                            {
+                                _logger.LogWarning($"Failed to send SMS to {user.PhoneNumber}: {ex.Message}");
+                            }
                         }
                     }
                 }

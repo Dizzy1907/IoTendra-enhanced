@@ -32,6 +32,7 @@ namespace IoTendra.Infrastructure.Persistence
         public DbSet<EmailVerificationOtp> EmailVerificationOtps { get; set; } = null!;
         public DbSet<SecurityEmail> SecurityEmails { get; set; } = null!;
         public DbSet<SmartScene> SmartScenes { get; set; } = null!;
+        public DbSet<Notification> Notifications { get; set; } = null!;
 
         // Note: SensorReading and AuditLog moved to MongoDB
         // Use ISensorReadingRepository and IAuditLogRepository instead

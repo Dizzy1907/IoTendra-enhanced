@@ -133,14 +133,14 @@ import { SubAccountService, SubAccount } from '../services/sub-account.service';
           <p class="modal-hint">Update device name and sensor type</p>
           
           <div class="form-group" style="margin-bottom: 20px;">
-            <label>Friendly Name</label>
+            <label>Device Name</label>
             <input type="text" [(ngModel)]="newName" placeholder="e.g. Kitchen Temperature" class="rename-input" autofocus>
           </div>
 
-          <div class="form-group" *ngIf="editDevice.type === 0">
+          <div class="form-group" style="margin-bottom: 20px;" *ngIf="editDevice.type === 0 || editDevice.type === 'Sensor'">
             <label>Sensor Type</label>
             <select class="rename-input" [(ngModel)]="selectedSensorType">
-              <option value="" disabled>Select Type...</option>
+              <option value="">None</option>
               <option *ngFor="let t of sensorTypes" [value]="t">{{t}}</option>
             </select>
           </div>
@@ -483,6 +483,130 @@ import { SubAccountService, SubAccount } from '../services/sub-account.service';
       font-weight: 600;
     }
     :host-context([data-theme='light']) .form-group label { color: #334155; font-weight: 750; }
+
+    /* Modal Overlay */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.7);
+      backdrop-filter: blur(8px);
+      display: grid;
+      place-items: center;
+      z-index: 1000;
+      animation: fadeIn 0.2s ease;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    /* Rename Modal */
+    .rename-modal {
+      background: rgba(15, 23, 42, 0.95);
+      backdrop-filter: blur(20px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 24px;
+      padding: 32px;
+      max-width: 480px;
+      width: 90%;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.4);
+      animation: slideUp 0.3s ease;
+    }
+
+    @keyframes slideUp {
+      from { transform: translateY(20px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+
+    .rename-modal h3 {
+      margin: 0 0 8px;
+      font-size: 1.5rem;
+      font-weight: 700;
+      color: #fff;
+    }
+
+    .modal-hint {
+      color: #94a3b8;
+      font-size: 0.9rem;
+      margin-bottom: 24px;
+    }
+
+    .rename-input {
+      width: 100%;
+      padding: 14px 18px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      background: rgba(255, 255, 255, 0.05);
+      color: #fff;
+      font-size: 1rem;
+      transition: all 0.2s;
+    }
+
+    .rename-input:focus {
+      outline: none;
+      border-color: #22d3ee;
+      box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.15);
+    }
+
+    select.rename-input {
+      background: rgba(34, 211, 238, 0.1);
+      border-color: rgba(34, 211, 238, 0.3);
+      cursor: pointer;
+    }
+
+    select.rename-input:hover {
+      background: rgba(34, 211, 238, 0.15);
+      border-color: rgba(34, 211, 238, 0.5);
+    }
+
+    select.rename-input option {
+      background: #1e293b;
+      color: #fff;
+    }
+
+    .modal-actions {
+      display: flex;
+      gap: 12px;
+      margin-top: 24px;
+    }
+
+    .btn-cancel, .btn-save {
+      flex: 1;
+      padding: 12px;
+      border-radius: 12px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+      border: none;
+    }
+
+    .btn-cancel {
+      background: rgba(255, 255, 255, 0.05);
+      color: #94a3b8;
+    }
+
+    .btn-cancel:hover {
+      background: rgba(255, 255, 255, 0.1);
+      color: #fff;
+    }
+
+    .btn-save {
+      background: linear-gradient(135deg, #22d3ee, #0891b2);
+      color: #0f172a;
+    }
+
+    .btn-save:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 20px rgba(34, 211, 238, 0.3);
+    }
+
+    .btn-save:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+      transform: none;
+    }
 
     /* Rename Button */
     .rename-btn { background: none; border: none; cursor: pointer; opacity: 0.5; transition: opacity .2s; margin-left: 8px; font-size: 0.9rem; }

@@ -1411,10 +1411,39 @@ export interface RoomVM {
     .alarm-toast.security .toast-icon { background: rgba(234, 179, 8, 0.2); color: #eab308; }
     .alarm-toast.security .toast-title { color: #eab308; }
 
-    .alarm-toast.rule-alert { border-left-color: #a855f7; box-shadow: 0 10px 40px rgba(168, 85, 247, 0.3); animation: pulse-alert 2s infinite; }
-    .alarm-toast.rule-alert .toast-icon { background: rgba(168, 85, 247, 0.2); color: #a855f7; }
-    .alarm-toast.rule-alert .toast-title { color: #a855f7; }
-    @keyframes pulse-alert { 0%, 100% { opacity: 1; } 50% { opacity: 0.85; } }
+    .alarm-toast.rule-alert { 
+      border-left-color: #f59e0b; 
+      background: linear-gradient(135deg, rgba(245, 158, 11, 0.15), rgba(251, 191, 36, 0.1));
+      box-shadow: 0 10px 40px rgba(245, 158, 11, 0.4), 0 0 20px rgba(251, 191, 36, 0.2); 
+      animation: pulse-alert 2s infinite; 
+      border: 1px solid rgba(251, 191, 36, 0.3);
+    }
+    .alarm-toast.rule-alert .toast-icon { 
+      background: linear-gradient(135deg, rgba(245, 158, 11, 0.3), rgba(251, 191, 36, 0.2)); 
+      color: #fbbf24;
+      box-shadow: 0 0 15px rgba(251, 191, 36, 0.4);
+    }
+    .alarm-toast.rule-alert .toast-title { 
+      color: #fbbf24; 
+      font-weight: 800;
+      text-shadow: 0 0 10px rgba(251, 191, 36, 0.3);
+    }
+    .alarm-toast.rule-alert .toast-desc {
+      color: #fde68a;
+      font-weight: 500;
+    }
+    @keyframes pulse-alert { 
+      0%, 100% { 
+        opacity: 1; 
+        transform: scale(1);
+        box-shadow: 0 10px 40px rgba(245, 158, 11, 0.4), 0 0 20px rgba(251, 191, 36, 0.2);
+      } 
+      50% { 
+        opacity: 0.95; 
+        transform: scale(1.02);
+        box-shadow: 0 15px 50px rgba(245, 158, 11, 0.6), 0 0 30px rgba(251, 191, 36, 0.4);
+      } 
+    }
 
     .toast-icon {
        width: 44px; height: 44px; border-radius: 12px;

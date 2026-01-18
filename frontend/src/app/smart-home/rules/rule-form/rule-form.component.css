@@ -166,13 +166,19 @@
 }
 
 /* RULE TYPE GRID */
-.rule-type-grid {
+.rule-type-grid,
+.sensor-type-grid {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
     gap: 10px;
 }
 
-.rule-type-btn {
+.sensor-type-grid {
+    grid-template-columns: repeat(4, 1fr);
+}
+
+.rule-type-btn,
+.sensor-type-btn {
     background: rgba(0, 0, 0, 0.2);
     border: 2px solid var(--bord);
     border-radius: 14px;
@@ -186,15 +192,37 @@
     text-align: center;
 }
 
-.rule-type-btn:hover {
+.rule-type-btn:hover,
+.sensor-type-btn:hover {
     border-color: var(--pri);
     background: rgba(59, 130, 246, 0.1);
 }
 
-.rule-type-btn.active {
+.rule-type-btn.active,
+.sensor-type-btn.active {
     border-color: var(--pri);
     background: rgba(59, 130, 246, 0.15);
     box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.2);
+}
+
+.detection-info {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 16px;
+    background: rgba(34, 197, 94, 0.1);
+    border: 2px solid rgba(34, 197, 94, 0.3);
+    border-radius: 12px;
+}
+
+.detection-icon {
+    font-size: 2rem;
+}
+
+.detection-text {
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: #22c55e;
 }
 
 .type-icon {

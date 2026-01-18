@@ -114,10 +114,8 @@ export class DashboardApiService {
   }
 
   refreshNotifications() {
-    this.http.get<NotificationDto[]>(`${this.apiRoot}/Dashboard/notifications`).subscribe({
+    this.http.get<NotificationDto[]>(`${this.apiRoot}/Notification`).subscribe({
       next: (data) => {
-        // Merge with existing client-side only ones if needed, or just replace
-        // For now, let's keep it simple: Replace, but maybe we want to keep alerts triggered by Home
         const current = this._notifications.value.filter(n => n.id.startsWith('client-'));
         this._notifications.next([...current, ...data]);
       },

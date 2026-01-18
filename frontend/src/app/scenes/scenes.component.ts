@@ -131,38 +131,22 @@ export class ScenesComponent implements OnInit {
 
    refreshScenes() {
       this.smartSceneService.getAll().subscribe(scenes => {
-         console.log('[SCENE DEBUG] All scenes from backend:', scenes);
-         // Filter scenes based on user role permissions
          this.smartScenes = scenes.filter(scene => this.canViewScene(scene));
-         console.log('[SCENE DEBUG] Filtered scenes:', this.smartScenes);
       });
    }
 
    canViewScene(scene: SmartScene): boolean {
-      // If no role restrictions, everyone can see it
       if (!scene.allowedRoleIds || scene.allowedRoleIds.length === 0) {
-         console.log('[SCENE DEBUG] No role restrictions for scene:', scene.name);
          return true;
       }
 
-      // Get user's role name
       const userRoleName = this.auth.getUserRole();
-      console.log('[SCENE DEBUG] User role name:', userRoleName);
-      console.log('[SCENE DEBUG] Available roles:', this.availableRoles);
-      console.log('[SCENE DEBUG] Scene allowed role IDs:', scene.allowedRoleIds);
-
       if (!userRoleName) return false;
 
-      // Find the role ID from the role name
       const userRole = this.availableRoles.find(r => r.name === userRoleName);
-      console.log('[SCENE DEBUG] Found user role:', userRole);
-
       if (!userRole) return false;
 
-      // Check if user's role ID is in allowed roles
-      const canView = scene.allowedRoleIds.includes(userRole.id);
-      console.log('[SCENE DEBUG] Can view scene?', canView);
-      return canView;
+      return scene.allowedRoleIds.includes(userRole.id);
    }
 
    // HELPERS
@@ -759,18 +743,15 @@ export class ScenesComponent implements OnInit {
    }
 
    editScene(scene: SmartScene) {
-      console.log('[EDIT] Scene data:', scene);
       const template = this.templates.find(t => t.type === scene.templateType);
       if (!template) return;
 
-      // Set editing mode
       this.editingSceneId = scene.id;
       this.activeTemplate = template;
       this.customName = scene.name;
       this.tempImage = scene.imageUrl || null;
       this.selectedRoles = scene.allowedRoleIds || [];
       
-      // Parse schedule
       if (scene.cronExpression) {
          const parts = scene.cronExpression.split(' ');
          this.scheduleMinute = parts[0] || '';
@@ -782,16 +763,12 @@ export class ScenesComponent implements OnInit {
          this.cronExpression = '';
       }
 
-      // Parse ConfigJson to restore selections
       const sceneAny = scene as any;
-      console.log('[EDIT] ConfigJson:', sceneAny.configJson);
       
       if (sceneAny.configJson && sceneAny.configJson !== '{}') {
          try {
             const config = JSON.parse(sceneAny.configJson);
-            console.log('[EDIT] Parsed config:', config);
             
-            // Convert PascalCase to camelCase for compatibility
             this.wizardConfig = {
                roomNames: config.RoomNames || config.roomNames || [],
                triggers: (config.Triggers || config.triggers || []).map((t: any) => ({
@@ -818,26 +795,20 @@ export class ScenesComponent implements OnInit {
                }
             };
             
-            // Restore selected rooms from config
             if (this.wizardConfig.roomNames && this.wizardConfig.roomNames.length > 0) {
-               console.log('[EDIT] Restoring rooms:', this.wizardConfig.roomNames);
                this.selectedRooms = this.rooms.filter(r => this.wizardConfig.roomNames.includes(r.name));
-               console.log('[EDIT] Selected rooms:', this.selectedRooms);
             } else {
                this.selectedRooms = scene.roomName ? this.rooms.filter(r => r.name === scene.roomName) : [];
             }
          } catch (e) {
-            console.error('[EDIT] Failed to parse configJson:', e);
             this.selectedRooms = scene.roomName ? this.rooms.filter(r => r.name === scene.roomName) : [];
             this.prepareActionsStep();
          }
       } else {
-         console.log('[EDIT] No config, using roomName:', scene.roomName);
          this.selectedRooms = scene.roomName ? this.rooms.filter(r => r.name === scene.roomName) : [];
          this.prepareActionsStep();
       }
       
-      console.log('[EDIT] Final selected rooms:', this.selectedRooms);
       this.wizardStep = 1;
    }
 
