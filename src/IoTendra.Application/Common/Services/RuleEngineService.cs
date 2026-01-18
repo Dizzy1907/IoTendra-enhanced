@@ -146,8 +146,33 @@ namespace IoTendra.Application.Common.Services
                         // Send notifications (bell, SMS, Email) - throttled to every 30 seconds for motion
                         if (sendNotifications)
                         {
-                            // Send SignalR notification to frontend
-                            await _notifier.SendAlarm(rule.Name, message);
+                            // Parse allowed notification methods from rule parameters
+                            var allowedMethods = new List<string> { "web" }; // Web is always default for SignalR/Bell
+                            try 
+                            {
+                                if (!string.IsNullOrEmpty(rule.ActionParameters))
+                                {
+                                    var paramsDoc = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, System.Text.Json.JsonElement>>(rule.ActionParameters);
+                                    if (paramsDoc != null && paramsDoc.TryGetValue("notificationMethods", out var methodsElement) && methodsElement.ValueKind == System.Text.Json.JsonValueKind.Array)
+                                    {
+                                        foreach (var m in methodsElement.EnumerateArray())
+                                        {
+                                            allowedMethods.Add(m.GetString()?.ToLower() ?? "");
+                                        }
+                                    }
+                                }
+                            }
+                            catch (Exception ex)
+                            {
+                                _logger.LogWarning("Failed to parse notification methods for rule {RuleName}: {Error}", rule.Name, ex.Message);
+                                allowedMethods.AddRange(new[] { "email", "sms", "web" }); // Fallback to all if parse fails
+                            }
+
+                            // Send SignalR notification to frontend (Bell)
+                            if (allowedMethods.Contains("web"))
+                            {
+                                await _notifier.SendAlarm(rule.Name, message);
+                            }
 
                             // Activate buzzer on physical devices via MQTT
                             try
@@ -161,7 +186,7 @@ namespace IoTendra.Application.Common.Services
                             }
 
                             // Send SMS/Email notifications
-                            await SendNotificationsToAllUsersAsync(rule.Name, message, currentValue, notificationType, true, cancellationToken);
+                            await SendNotificationsToAllUsersAsync(rule.Name, message, currentValue, notificationType, true, allowedMethods, cancellationToken);
                         }
                     }
                 }
@@ -288,7 +313,7 @@ namespace IoTendra.Application.Common.Services
                 await _notifier.SendAlarm("Unusual Activity", message);
 
                 // Send notifications to all users for anomaly alert (always send SMS/Email)
-                await SendNotificationsToAllUsersAsync("Unusual Activity", message, currentValue, "warning", true, cancellationToken);
+                await SendNotificationsToAllUsersAsync("Unusual Activity", message, currentValue, "warning", true, new List<string> { "web", "email", "sms" }, cancellationToken);
             }
         }
 
@@ -321,7 +346,7 @@ namespace IoTendra.Application.Common.Services
             };
         }
 
-        private async Task SendNotificationsToAllUsersAsync(string ruleName, string message, double value, string notificationType, bool sendSmsEmail, CancellationToken cancellationToken)
+        private async Task SendNotificationsToAllUsersAsync(string ruleName, string message, double value, string notificationType, bool sendSmsEmail, List<string> allowedMethods, CancellationToken cancellationToken)
         {
             var users = await _context.Users.ToListAsync(cancellationToken);
 
@@ -329,8 +354,8 @@ namespace IoTendra.Application.Common.Services
             {
                 var prefs = GetUserNotificationPreferences(user.Preferences);
 
-                // Send Email if enabled, user has email, and SMS/Email flag allows it
-                if (sendSmsEmail && !string.IsNullOrEmpty(user.Email) && prefs.ShouldSendEmail(notificationType))
+                // Send Email if enabled, user has email, rule allows it, and global preference allows it
+                if (sendSmsEmail && allowedMethods.Contains("email") && !string.IsNullOrEmpty(user.Email) && prefs.ShouldSendEmail(notificationType))
                 {
                     try
                     {
@@ -343,8 +368,8 @@ namespace IoTendra.Application.Common.Services
                     }
                 }
 
-                // Send SMS if enabled, user has phone number, and SMS/Email flag allows it
-                if (sendSmsEmail && !string.IsNullOrEmpty(user.PhoneNumber) && prefs.ShouldSendSms(notificationType))
+                // Send SMS if enabled, user has phone number, rule allows it, and global preference allows it
+                if (sendSmsEmail && allowedMethods.Contains("sms") && !string.IsNullOrEmpty(user.PhoneNumber) && prefs.ShouldSendSms(notificationType))
                 {
                     try
                     {
@@ -361,8 +386,8 @@ namespace IoTendra.Application.Common.Services
                     }
                 }
 
-                // Send Web Push if enabled (always send, not throttled)
-                if (prefs.ShouldSendWebPush(notificationType))
+                // Send Web Push if enabled (Web Push maps to 'web' in rule methods)
+                if (allowedMethods.Contains("web") && prefs.ShouldSendWebPush(notificationType))
                 {
                     try
                     {
