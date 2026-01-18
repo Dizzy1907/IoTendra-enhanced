@@ -116,6 +116,5 @@ namespace IoTendra.Infrastructure.Services
                 </div>
             ";
         }
-        }
     }
 }
