@@ -31,5 +31,6 @@ namespace IoTendra.Application.Features.Auth.Commands.Login
         public string? ProfilePictureUrl { get; init; }
         public string? PhoneNumber { get; init; }
         public string? Preferences { get; init; }
+        public string[]? AllowedRoomIds { get; init; }
     }
 }

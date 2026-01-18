@@ -35,6 +35,12 @@ namespace IoTendra.Infrastructure.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<DateTime?>("AlertStartedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("AlertTriggerCount")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("Condition")
                         .IsRequired()
                         .HasColumnType("TEXT");
@@ -53,6 +59,9 @@ namespace IoTendra.Infrastructure.Migrations
 
                     b.Property<bool>("IsSystemRule")
                         .HasColumnType("INTEGER");
+
+                    b.Property<DateTime?>("LastSmsEmailSentAt")
+                        .HasColumnType("TEXT");
 
                     b.Property<DateTime?>("LastTriggeredAt")
                         .HasColumnType("TEXT");
@@ -183,6 +192,32 @@ namespace IoTendra.Infrastructure.Migrations
                     b.ToTable("Notifications");
                 });
 
+            modelBuilder.Entity("IoTendra.Domain.Entities.Permission", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Category")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("IsSystemPermission")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Permissions");
+                });
+
             modelBuilder.Entity("IoTendra.Domain.Entities.PushSubscription", b =>
                 {
                     b.Property<Guid>("Id")
@@ -218,32 +253,6 @@ namespace IoTendra.Infrastructure.Migrations
                     b.HasIndex("UserId");
 
                     b.ToTable("PushSubscriptions");
-                });
-
-            modelBuilder.Entity("IoTendra.Domain.Entities.Permission", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("TEXT");
-
-                    b.Property<int>("Category")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<string>("Description")
-                        .HasMaxLength(200)
-                        .HasColumnType("TEXT");
-
-                    b.Property<bool>("IsSystemPermission")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("TEXT");
-
-                    b.HasKey("Id");
-
-                    b.ToTable("Permissions");
                 });
 
             modelBuilder.Entity("IoTendra.Domain.Entities.Role", b =>

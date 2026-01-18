@@ -61,12 +61,12 @@ namespace IoTendra.Api.Controllers
         public async Task<ActionResult<IEnumerable<RoomDto>>> GetRooms()
         {
             var rooms = await _roleService.GetAllRoomsAsync();
-            var result = rooms.Select(roomName => new RoomDto
+            var result = rooms.Select(room => new RoomDto
             {
-                Id = roomName,
-                Name = roomName
+                Id = room.Id.ToString(),
+                Name = room.Name
             }).ToList();
-            
+
             return Ok(result);
         }
 

@@ -64,6 +64,7 @@ export type AuthResponse = {
   role?: string;
   accessToken?: string;
   preferences?: string;
+  allowedRoomIds?: string[];
 };
 
 @Injectable({ providedIn: 'root' })
@@ -367,19 +368,21 @@ export class AuthService {
     const phoneNumber = userData.phoneNumber;
     const preferences = userData.preferences;
 
+    // Get allowedRoomIds directly from the response (from user's role)
     let allowedRoomIds: string[] = [];
-    if (preferences) {
+    if (userData.allowedRoomIds && Array.isArray(userData.allowedRoomIds)) {
+      allowedRoomIds = userData.allowedRoomIds;
+    } else if (preferences) {
+      // Fallback to preferences for backwards compatibility
       try {
         const prefs = JSON.parse(preferences);
         if (prefs.allowedRoomIds) {
           if (Array.isArray(prefs.allowedRoomIds)) {
             allowedRoomIds = prefs.allowedRoomIds;
           } else if (typeof prefs.allowedRoomIds === 'string') {
-            // Handle case where it might be stored as a string
             allowedRoomIds = [prefs.allowedRoomIds];
           }
         }
-
       } catch (e) {
         // Failed to parse preferences
       }

@@ -1,5 +1,6 @@
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using IoTendra.Application.Common.Interfaces;
 using System;
 using System.Threading;
@@ -26,10 +27,17 @@ namespace IoTendra.Application.Features.Devices.Commands.ControlDevice
     public class ControlDeviceCommandHandler : IRequestHandler<ControlDeviceCommand, bool>
     {
         private readonly IApplicationDbContext _context;
+        private readonly IMqttPublisher _mqttPublisher;
+        private readonly ILogger<ControlDeviceCommandHandler> _logger;
 
-        public ControlDeviceCommandHandler(IApplicationDbContext context)
+        public ControlDeviceCommandHandler(
+            IApplicationDbContext context,
+            IMqttPublisher mqttPublisher,
+            ILogger<ControlDeviceCommandHandler> logger)
         {
             _context = context;
+            _mqttPublisher = mqttPublisher;
+            _logger = logger;
         }
 
         public async Task<bool> Handle(ControlDeviceCommand request, CancellationToken cancellationToken)
@@ -38,6 +46,8 @@ namespace IoTendra.Application.Features.Devices.Commands.ControlDevice
                 .FirstOrDefaultAsync(d => d.Id == request.DeviceId && d.TenantId == request.TenantId, cancellationToken);
 
             if (device == null) return false;
+
+            bool newState = false;
 
             if (request.Command == "toggle")
             {
@@ -54,17 +64,47 @@ namespace IoTendra.Application.Features.Devices.Commands.ControlDevice
                         {
                             // Automatically close the pair window
                             pairWindow.Deactivate();
+
+                            // Also send MQTT command to close the pair window
+                            if (!string.IsNullOrEmpty(pairWindow.MqttTopic))
+                            {
+                                await _mqttPublisher.PublishCommandAsync(pairWindow.MqttTopic, "OFF", null);
+                            }
                         }
                     }
                 }
 
-                if (device.IsActive) device.Deactivate();
-                else device.UpdateLastSeen();
-                // Note: Logic here is simplified from original service,
-                // but maintains the reactive 'toggle' behavior.
+                if (device.IsActive)
+                {
+                    device.Deactivate();
+                    newState = false;
+                }
+                else
+                {
+                    device.UpdateLastSeen();
+                    newState = true;
+                }
             }
 
             await _context.SaveChangesAsync(cancellationToken);
+
+            // Publish MQTT command to physical device (Arduino/ESP32)
+            if (!string.IsNullOrEmpty(device.MqttTopic))
+            {
+                try
+                {
+                    var mqttCommand = newState ? "ON" : "OFF";
+                    await _mqttPublisher.PublishCommandAsync(device.MqttTopic, mqttCommand, request.Value);
+                    _logger.LogInformation("Sent MQTT command {Command} to device {DeviceName} on topic {Topic}",
+                        mqttCommand, device.Name, device.MqttTopic);
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogError(ex, "Failed to send MQTT command to device {DeviceName}", device.Name);
+                    // Don't fail the operation if MQTT fails - database state is already updated
+                }
+            }
+
             return true;
         }
 

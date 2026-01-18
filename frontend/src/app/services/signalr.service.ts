@@ -62,6 +62,8 @@ export class SignalRService implements OnDestroy {
   clearAlarms(): void {
     this.alarms.set([]);
     this.latestAlarm.set(null);
+    // Also clear the buzzer on physical devices (Arduino/ESP32)
+    this.dashboardApi.clearBuzzer().subscribe();
   }
 
   getAlarms(): AlarmData[] {

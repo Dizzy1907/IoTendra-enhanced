@@ -28,7 +28,7 @@ namespace IoTendra.Application.Common.Interfaces
         Task<bool> DeleteRoleAsync(Guid roleId);
         Task<bool> UpdateRoleAsync(Guid roleId, string name, string? description, bool isActive, string[]? allowedRooms, string[]? allowedDevices);
         Task InitializeSystemRolesAsync();
-        Task<List<string>> GetAllRoomsAsync();
+        Task<List<SubAccount>> GetAllRoomsAsync();
         Task<List<Device>> GetAllDevicesAsync();
     }
 

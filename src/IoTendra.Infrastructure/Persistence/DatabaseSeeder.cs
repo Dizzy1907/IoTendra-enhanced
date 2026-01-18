@@ -194,18 +194,20 @@ namespace IoTendra.Infrastructure.Persistence
                 ("Kitchen Night Light", "KITCH-LIT-3", "kitchen/light/3", DeviceType.Actuator, "Kitchen"),
                 ("Kitchen Door", "KITCH-DOOR-1", "kitchen/door/1", DeviceType.Actuator, "Kitchen"),
 
-                // Parent Bedroom (6 devices)
+                // Parent Bedroom (7 devices)
                 ("Parent Bedroom Door", "PBEDROOM-DOOR-1", "parent_bedroom/door/1", DeviceType.Actuator, "Parent Bedroom"),
-                ("Parent Bedroom Ceiling Light", "PBEDROOM-LIT-1", "parent_bedroom/light/1", DeviceType.Actuator, "Parent Bedroom"),
-                ("Parent Bedroom Night Light", "PBEDROOM-LIT-2", "parent_bedroom/light/2", DeviceType.Actuator, "Parent Bedroom"),
+                ("Parent Bedroom Ceiling Light 1", "PBEDROOM-LIT-1", "parent_bedroom/light/1", DeviceType.Actuator, "Parent Bedroom"),
+                ("Parent Bedroom Ceiling Light 2", "PBEDROOM-LIT-2", "parent_bedroom/light/2", DeviceType.Actuator, "Parent Bedroom"),
+                ("Parent Bedroom Night Light", "PBEDROOM-LIT-3", "parent_bedroom/light/3", DeviceType.Actuator, "Parent Bedroom"),
                 ("Parent Bedroom Curtain", "PBEDROOM-CURT-1", "parent_bedroom/curtain/1", DeviceType.Actuator, "Parent Bedroom"),
                 ("Parent Bedroom Window - Left", "PBEDROOM-WIN-L1", "parent_bedroom/window/L1", DeviceType.Actuator, "Parent Bedroom"),
                 ("Parent Bedroom Window - Right", "PBEDROOM-WIN-R1", "parent_bedroom/window/R1", DeviceType.Actuator, "Parent Bedroom"),
 
-                // Child Bedroom (9 devices)
+                // Child Bedroom (10 devices)
                 ("Kids Room Door", "CBEDROOM-DOOR-1", "child_bedroom/door/1", DeviceType.Actuator, "Kids Room"),
-                ("Kids Room Ceiling Light", "CBEDROOM-LIT-1", "child_bedroom/light/1", DeviceType.Actuator, "Kids Room"),
-                ("Kids Room Night Light", "CBEDROOM-LIT-2", "child_bedroom/light/2", DeviceType.Actuator, "Kids Room"),
+                ("Kids Room Ceiling Light 1", "CBEDROOM-LIT-1", "child_bedroom/light/1", DeviceType.Actuator, "Kids Room"),
+                ("Kids Room Ceiling Light 2", "CBEDROOM-LIT-2", "child_bedroom/light/2", DeviceType.Actuator, "Kids Room"),
+                ("Kids Room Night Light", "CBEDROOM-LIT-3", "child_bedroom/light/3", DeviceType.Actuator, "Kids Room"),
                 ("Kids Room Curtain 1", "CBEDROOM-CURT-1", "child_bedroom/curtain/1", DeviceType.Actuator, "Kids Room"),
                 ("Kids Room Curtain 2", "CBEDROOM-CURT-2", "child_bedroom/curtain/2", DeviceType.Actuator, "Kids Room"),
                 ("Kids Room Window 1 - Left", "CBEDROOM-WIN-L1", "child_bedroom/window/L1", DeviceType.Actuator, "Kids Room"),

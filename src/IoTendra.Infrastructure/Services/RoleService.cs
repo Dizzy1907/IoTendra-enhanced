@@ -141,13 +141,10 @@ namespace IoTendra.Infrastructure.Services
             await _context.SaveChangesAsync(CancellationToken.None);
         }
 
-        public async Task<List<string>> GetAllRoomsAsync()
+        public async Task<List<SubAccount>> GetAllRoomsAsync()
         {
-            return await _context.Devices
-                .Where(d => !string.IsNullOrEmpty(d.Room))
-                .Select(d => d.Room!)
-                .Distinct()
-                .OrderBy(r => r)
+            return await _context.SubAccounts
+                .OrderBy(r => r.Name)
                 .ToListAsync();
         }
 

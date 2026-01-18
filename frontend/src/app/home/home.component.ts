@@ -67,52 +67,6 @@ export interface RoomVM {
       <!-- MAIN LAYOUT-FULL WIDTH -->
       <div class="main-dashboard">
       
-          <!-- CHILD HERO SECTION -->
-          <div *ngIf="isChildUser" class="child-header">
-             <div class="gamification-card">
-               <svg class="star-icon" viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
-               <span>{{ childStats().stars }} Stars Today!</span>
-             </div>
-             
-             <!-- TIMER WIDGET -->
-             <div class="gamification-card study-timer" [class.active]="isStudyMode()">
-               <div class="timer-display" *ngIf="isStudyMode()">
-                  <div class="timer-kpi">{{ formatTime(timeLeft()) }}</div>
-                  <div class="timer-label">Focusing on: {{ activeTask()?.text }}</div>
-                  <button class="stop-btn" (click)="stopTimer()">⏸ Pause / Stop</button>
-               </div>
-               <div class="timer-placeholder" *ngIf="!isStudyMode()">
-                  <span>👈 Select a mission from the list to start timer.</span>
-               </div>
-             </div>
-
-             <!-- NEW TASKS WIDGET -->
-             <div class="gamification-card tasks-card">
-                <h3>📝 My Missions</h3>
-                <div class="task-list">
-                  <div *ngFor="let t of childStats().tasks" class="task-item" [class.approved]="t.status==='approved'">
-                    <!-- Checkbox for manual quick complete or status indicator -->
-                    <div class="status-indicator">
-                        <span *ngIf="t.status==='todo'" (click)="startTaskTimer(t)" title="Start Timer">▶️</span>
-                        <span *ngIf="t.status==='in_progress'">⏳</span>
-                        <span *ngIf="t.status==='pending'" title="Waiting for Parent">🕒</span>
-                        <span *ngIf="t.status==='approved'" title="Approved!">✅</span>
-                    </div>
-                    
-                    <div class="task-info">
-                        <span class="t-text" [class.done]="t.status==='approved' || t.status==='pending'">{{ t.text }}</span>
-                        <span class="t-dur">{{ t.duration }}m</span>
-                    </div>
-                  </div>
-                  
-                  <div class="add-task">
-                    <input #newTask type="text" placeholder="Mission Name..." style="flex:2">
-                    <input #newDur type="number" placeholder="Min" style="width:60px" value="20">
-                    <button (click)="addTask(newTask.value, newDur.value); newTask.value=''" class="add-btn">+</button>
-                  </div>
-                </div>
-             </div>
-          </div>
           
           <!-- TOP ROW:Quick Actions + Smart Recs + Energy Chart + Notifications -->
           <div class="top-widgets-row">
@@ -2993,7 +2947,7 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
       else if (nameStr.includes('motion') || rawType.includes('motion')) type = 'Motion';
       else if (nameStr.includes('smoke') || rawType.includes('smoke')) type = 'Smoke';
       else if (nameStr.includes('humid') || rawType.includes('humid')) type = 'Humidity';
-      else if (nameStr.includes('light') || rawType.includes('light')) type = 'Light';
+      else if (nameStr.includes('light') || nameStr.includes('chandelier') || nameStr.includes('lamp') || rawType.includes('light')) type = 'Light';
       else if (nameStr.includes('door') || rawType.includes('lock')) type = 'Door';
       else if (nameStr.includes('window')) type = 'Window';
       else if (nameStr.includes('curtain')) type = 'Curtain';

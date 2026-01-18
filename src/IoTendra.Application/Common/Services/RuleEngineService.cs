@@ -18,6 +18,7 @@ namespace IoTendra.Application.Common.Services
         private readonly IEmailService _emailService;
         private readonly ISmsService _smsService;
         private readonly IWebPushService _webPushService;
+        private readonly IMqttPublisher _mqttPublisher;
         private readonly IConfiguration _configuration;
 
         public RuleEngineService(
@@ -28,6 +29,7 @@ namespace IoTendra.Application.Common.Services
             IEmailService emailService,
             ISmsService smsService,
             IWebPushService webPushService,
+            IMqttPublisher mqttPublisher,
             IConfiguration configuration)
         {
             _context = context;
@@ -37,6 +39,7 @@ namespace IoTendra.Application.Common.Services
             _emailService = emailService;
             _smsService = smsService;
             _webPushService = webPushService;
+            _mqttPublisher = mqttPublisher;
             _configuration = configuration;
         }
 
@@ -86,20 +89,80 @@ namespace IoTendra.Application.Common.Services
                     {
                         // Update last triggered time
                         rule.MarkAsTriggered();
+                        
+                        // Detect if this is a motion sensor
+                        var sensorType = DetectSensorType(device?.SensorType, rule.TriggerDevice);
+                        var isMotionSensor = sensorType == "motion";
+                        
+                        // Handle motion detection - throttle both bell and SMS/Email to 30 seconds
+                        bool sendNotifications = true;
+                        
+                        if (isMotionSensor)
+                        {
+                            if (currentValue >= 1) // Motion detected
+                            {
+                                if (rule.AlertStartedAt == null)
+                                {
+                                    // First detection in this session
+                                    rule.StartAlert();
+                                    sendNotifications = true;
+                                    _logger.LogInformation("Motion alert started for rule: {RuleName}", rule.Name);
+                                }
+                                else
+                                {
+                                    // Ongoing motion - check if 30 seconds passed since last notification
+                                    rule.IncrementAlertCount();
+                                    sendNotifications = rule.ShouldSendSmsEmail(); // Use same 30-second throttle
+                                    
+                                    if (sendNotifications)
+                                    {
+                                        rule.UpdateLastSmsEmailSent();
+                                        _logger.LogInformation("Motion continuing for rule: {RuleName}, sending periodic notification", rule.Name);
+                                    }
+                                    else
+                                    {
+                                        _logger.LogInformation("Motion continuing for rule: {RuleName}, notification throttled", rule.Name);
+                                    }
+                                }
+                            }
+                            else // Motion cleared (value == 0)
+                            {
+                                // Motion ended, send clear notification and reset
+                                rule.ClearAlert();
+                                sendNotifications = true;
+                                _logger.LogInformation("Motion cleared for rule: {RuleName}", rule.Name);
+                            }
+                        }
+                        
                         await _context.SaveChangesAsync(cancellationToken);
 
-                        // Generate user-friendly message based on sensor type (also check device name for type detection)
+                        // Generate user-friendly message (no counter)
                         var message = GenerateAlertMessage(rule.Name, device?.SensorType, rule.TriggerDevice, currentValue, device?.Room);
                         const string notificationType = "alert";
 
                         _logger.LogWarning("ALARM! Rule Triggered: {RuleName} | Device: {DeviceName} | Type: {SensorType} | Value: {Value} | Condition: {Condition}",
                             rule.Name, deviceName, device?.SensorType, currentValue, rule.Condition);
 
-                        // Send SignalR notification to frontend (also persists to DB)
-                        await _notifier.SendAlarm(rule.Name, message);
+                        // Send notifications (bell, SMS, Email) - throttled to every 30 seconds for motion
+                        if (sendNotifications)
+                        {
+                            // Send SignalR notification to frontend
+                            await _notifier.SendAlarm(rule.Name, message);
 
-                        // Send notifications to all users based on their preferences
-                        await SendNotificationsToAllUsersAsync(rule.Name, message, currentValue, notificationType, cancellationToken);
+                            // Activate buzzer on physical devices via MQTT
+                            try
+                            {
+                                await _mqttPublisher.PublishAlertAsync(currentValue >= 1);
+                                _logger.LogInformation("Buzzer alert {Action} via MQTT", currentValue >= 1 ? "activated" : "cleared");
+                            }
+                            catch (Exception mqttEx)
+                            {
+                                _logger.LogWarning("Failed to publish buzzer alert: {Error}", mqttEx.Message);
+                            }
+
+                            // Send SMS/Email notifications
+                            await SendNotificationsToAllUsersAsync(rule.Name, message, currentValue, notificationType, true, cancellationToken);
+                        }
                     }
                 }
                 catch (Exception ex)
@@ -224,8 +287,8 @@ namespace IoTendra.Application.Common.Services
                     deviceName, device.SensorType, jump, lastReading.Value, currentValue);
                 await _notifier.SendAlarm("Unusual Activity", message);
 
-                // Send notifications to all users for anomaly alert
-                await SendNotificationsToAllUsersAsync("Unusual Activity", message, currentValue, "warning", cancellationToken);
+                // Send notifications to all users for anomaly alert (always send SMS/Email)
+                await SendNotificationsToAllUsersAsync("Unusual Activity", message, currentValue, "warning", true, cancellationToken);
             }
         }
 
@@ -258,7 +321,7 @@ namespace IoTendra.Application.Common.Services
             };
         }
 
-        private async Task SendNotificationsToAllUsersAsync(string ruleName, string message, double value, string notificationType, CancellationToken cancellationToken)
+        private async Task SendNotificationsToAllUsersAsync(string ruleName, string message, double value, string notificationType, bool sendSmsEmail, CancellationToken cancellationToken)
         {
             var users = await _context.Users.ToListAsync(cancellationToken);
 
@@ -266,8 +329,8 @@ namespace IoTendra.Application.Common.Services
             {
                 var prefs = GetUserNotificationPreferences(user.Preferences);
 
-                // Send Email if enabled and user has email
-                if (!string.IsNullOrEmpty(user.Email) && prefs.ShouldSendEmail(notificationType))
+                // Send Email if enabled, user has email, and SMS/Email flag allows it
+                if (sendSmsEmail && !string.IsNullOrEmpty(user.Email) && prefs.ShouldSendEmail(notificationType))
                 {
                     try
                     {
@@ -280,8 +343,8 @@ namespace IoTendra.Application.Common.Services
                     }
                 }
 
-                // Send SMS if enabled and user has phone number
-                if (!string.IsNullOrEmpty(user.PhoneNumber) && prefs.ShouldSendSms(notificationType))
+                // Send SMS if enabled, user has phone number, and SMS/Email flag allows it
+                if (sendSmsEmail && !string.IsNullOrEmpty(user.PhoneNumber) && prefs.ShouldSendSms(notificationType))
                 {
                     try
                     {
@@ -298,7 +361,7 @@ namespace IoTendra.Application.Common.Services
                     }
                 }
 
-                // Send Web Push if enabled
+                // Send Web Push if enabled (always send, not throttled)
                 if (prefs.ShouldSendWebPush(notificationType))
                 {
                     try

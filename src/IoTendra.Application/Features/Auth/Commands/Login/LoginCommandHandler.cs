@@ -127,7 +127,8 @@ namespace IoTendra.Application.Features.Auth.Commands.Login
                     TenantId = user.TenantId,
                     ProfilePictureUrl = user.ProfilePictureUrl,
                     PhoneNumber = user.PhoneNumber,
-                    Preferences = user.Preferences
+                    Preferences = user.Preferences,
+                    AllowedRoomIds = user.UserRole.GetAllowedRoomIds()
                 },
                 RequiresMfa = false // TODO: Implement MFA in future
             };

@@ -128,6 +128,9 @@ builder.Services.AddScoped<ISmartSceneExecutor, IoTendra.Infrastructure.Services
 builder.Services.AddHostedService<IoTendra.Infrastructure.Services.MqttWorkerService>();
 builder.Services.AddHostedService<IoTendra.Infrastructure.Services.SceneSchedulerService>();
 
+// MQTT Publisher Service - For sending commands to physical devices (Arduino, ESP32)
+builder.Services.AddSingleton<IoTendra.Application.Common.Interfaces.IMqttPublisher, IoTendra.Infrastructure.Services.MqttPublisherService>();
+
 // MediatR servisini kaydet (Application katmanındaki tüm Handler'ları bulur)
 builder.Services.AddMediatR(cfg =>
 {

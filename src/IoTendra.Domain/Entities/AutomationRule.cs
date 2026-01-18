@@ -17,6 +17,11 @@ namespace IoTendra.Domain.Entities
         public DateTime? LastTriggeredAt { get; private set; }
         public bool IsActive { get; private set; }
         public bool IsSystemRule { get; private set; }    // System-managed health check rules
+        
+        // Motion detection notification throttling
+        public DateTime? AlertStartedAt { get; private set; }      // When continuous alert started 
+        public int AlertTriggerCount { get; private set; }         // Number of times triggered in current alert session
+        public DateTime? LastSmsEmailSentAt { get; private set; } // Last time SMS/Email were sent
 
         public AutomationRule(string name, string triggerDevice, string condition, string actionDevice, string action)
         {
@@ -91,6 +96,37 @@ namespace IoTendra.Domain.Entities
         public void Toggle(bool isActive)
         {
             IsActive = isActive;
+        }
+        
+        public void StartAlert()
+        {
+            AlertStartedAt = DateTime.UtcNow;
+            AlertTriggerCount = 1;
+            LastSmsEmailSentAt = DateTime.UtcNow;
+        }
+        
+        public void IncrementAlertCount()
+        {
+            AlertTriggerCount++;
+        }
+        
+        public void ClearAlert()
+        {
+            AlertStartedAt = null;
+            AlertTriggerCount = 0;
+            LastSmsEmailSentAt = null;
+        }
+        
+        public void UpdateLastSmsEmailSent()
+        {
+            LastSmsEmailSentAt = DateTime.UtcNow;
+        }
+        
+        public bool ShouldSendSmsEmail()
+        {
+            // Send if this is the first alert, or if 30 seconds have passed
+            if (LastSmsEmailSentAt == null) return true;
+            return (DateTime.UtcNow - LastSmsEmailSentAt.Value).TotalSeconds >= 30;
         }
 
         public static AutomationRule CreateHealthCheckRule(string deviceName, int maxInactiveMinutes = 5)

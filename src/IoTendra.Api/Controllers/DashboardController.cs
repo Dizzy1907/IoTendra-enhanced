@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Authorization;
+using IoTendra.Application.Common.Interfaces;
 
 namespace IoTendra.Api.Controllers
 {
@@ -8,6 +9,12 @@ namespace IoTendra.Api.Controllers
     [Authorize] // SECURITY: Authentication required
     public class DashboardController : ControllerBase
     {
+        private readonly IMqttPublisher _mqttPublisher;
+
+        public DashboardController(IMqttPublisher mqttPublisher)
+        {
+            _mqttPublisher = mqttPublisher;
+        }
         [HttpGet("recommendations")]
         public async Task<IActionResult> GetRecommendations()
         {
@@ -77,8 +84,25 @@ namespace IoTendra.Api.Controllers
                 activeUsers = 3,
                 totalRooms = 8
             };
-            
+
             return Ok(stats);
+        }
+
+        /// <summary>
+        /// Clears the buzzer alert on all connected physical devices
+        /// </summary>
+        [HttpPost("clear-buzzer")]
+        public async Task<IActionResult> ClearBuzzer()
+        {
+            try
+            {
+                await _mqttPublisher.PublishAlertAsync(false);
+                return Ok(new { success = true, message = "Buzzer alert cleared" });
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new { success = false, message = ex.Message });
+            }
         }
     }
 }

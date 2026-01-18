@@ -116,7 +116,8 @@ export class DashboardApiService {
   refreshNotifications() {
     this.http.get<NotificationDto[]>(`${this.apiRoot}/Notification`).subscribe({
       next: (data) => {
-        const current = this._notifications.value.filter(n => n.id.startsWith('client-'));
+        // Keep client-generated and alarm notifications, merge with server notifications
+        const current = this._notifications.value.filter(n => n.id.startsWith('client-') || n.id.startsWith('alarm-'));
         this._notifications.next([...current, ...data]);
       },
       error: () => console.warn('Failed to fetch notifications')
@@ -225,7 +226,14 @@ export class DashboardApiService {
 
   clearAllNotifications(): Observable<void> {
     this._notifications.next([]);
+    // Also clear the buzzer on physical devices
+    this.clearBuzzer().subscribe();
     return this.http.post<void>(`${this.apiRoot}/Notification/clear-all`, {});
+  }
+
+  // Clear buzzer alert on physical devices (Arduino/ESP32)
+  clearBuzzer(): Observable<any> {
+    return this.http.post(`${this.apiRoot}/Dashboard/clear-buzzer`, {});
   }
 
   // --- SMART RECOMMENDATIONS API ---

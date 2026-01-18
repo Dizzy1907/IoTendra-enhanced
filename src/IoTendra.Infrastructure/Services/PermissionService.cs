@@ -144,12 +144,12 @@ namespace IoTendra.Infrastructure.Services
             if (allowedDeviceIds.Contains(deviceId.ToString()))
                 return true;
 
-            // Check if device's room is in the allowed rooms list
-            var allowedRooms = user.UserRole.GetAllowedRoomIds();
-            if (allowedRooms.Length > 0)
+            // Check if device's room (SubAccount) is in the allowed rooms list
+            var allowedRoomIds = user.UserRole.GetAllowedRoomIds();
+            if (allowedRoomIds.Length > 0)
             {
                 var device = await _context.Devices.FirstOrDefaultAsync(d => d.Id == deviceId);
-                if (device?.Room != null && allowedRooms.Contains(device.Room))
+                if (device?.SubAccountId != null && allowedRoomIds.Contains(device.SubAccountId.ToString()))
                     return true;
             }
 
@@ -220,14 +220,20 @@ namespace IoTendra.Infrastructure.Services
                 .Where(id => id != Guid.Empty)
                 .ToList();
 
-            // Get allowed room names
-            var allowedRooms = user.UserRole.GetAllowedRoomIds();
+            // Get allowed room IDs (SubAccount IDs)
+            var allowedRoomIds = user.UserRole.GetAllowedRoomIds();
 
             // If user has allowed rooms, get all devices in those rooms
-            if (allowedRooms.Length > 0)
+            if (allowedRoomIds.Length > 0)
             {
+                // Parse room IDs to GUIDs for comparison
+                var allowedRoomGuids = allowedRoomIds
+                    .Select(id => Guid.TryParse(id, out var guid) ? guid : Guid.Empty)
+                    .Where(id => id != Guid.Empty)
+                    .ToList();
+
                 var devicesInAllowedRooms = await _context.Devices
-                    .Where(d => d.TenantId == user.TenantId && d.Room != null && allowedRooms.Contains(d.Room))
+                    .Where(d => d.TenantId == user.TenantId && d.SubAccountId != null && allowedRoomGuids.Contains(d.SubAccountId.Value))
                     .Select(d => d.Id)
                     .ToListAsync();
 
