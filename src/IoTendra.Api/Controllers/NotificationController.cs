@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using IoTendra.Application.Common.Interfaces;
 using IoTendra.Domain.Entities;
+using IoTendra.Application.DTOs;
 
 namespace IoTendra.Api.Controllers
 {
@@ -37,13 +38,8 @@ namespace IoTendra.Api.Controllers
             }));
         }
 
-        public class MarkReadRequest
-        {
-            public string NotificationId { get; set; } = string.Empty;
-        }
-
         [HttpPost("mark-read")]
-        public async Task<IActionResult> MarkAsRead([FromBody] MarkReadRequest request)
+        public async Task<IActionResult> MarkAsRead([FromBody] MarkReadRequestDto request)
         {
             var notification = await _context.Notifications.FindAsync(request.NotificationId);
             if (notification == null) return NotFound();
