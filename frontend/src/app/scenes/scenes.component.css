@@ -340,6 +340,31 @@ h3 {
     box-shadow: 0 4px 16px rgba(239, 68, 68, 0.5);
 }
 
+.ac-edit {
+    position: absolute;
+    top: 56px;
+    /* 12px (del top) + 36px (del height) + 8px (gap) */
+    right: 12px;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: rgba(0, 0, 0, 0.6);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    color: #fff;
+    cursor: pointer;
+    display: grid;
+    place-items: center;
+    font-size: 14px;
+    transition: all 0.3s ease;
+    backdrop-filter: blur(8px);
+}
+
+.ac-edit:hover {
+    background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+    transform: scale(1.1);
+    box-shadow: 0 4px 16px rgba(59, 130, 246, 0.5);
+}
+
 .ac-badge {
     position: absolute;
     bottom: 12px;
@@ -1316,7 +1341,9 @@ h3 {
 
 :host-context([data-theme='light']) .empty-state span {
     color: #475569;
-}/* ==================== DEVICE LIST (Actions Step) ==================== */
+}
+
+/* ==================== DEVICE LIST (Actions Step) ==================== */
 .device-list {
     display: flex;
     flex-direction: column;

@@ -4460,8 +4460,14 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
     // Fetch all devices to find the device ID for the selected sensor type
     this.api.getDevices().subscribe({
       next: (devices) => {
-        // Find device matching sensor type (e.g., "Temperature Sensor")
-        const targetDevice = devices.find(d => d.name && d.name.includes(sensorType));
+        // Find device matching sensor type - prioritize exact match first
+        const exactName = `${sensorType} Sensor`;
+        let targetDevice = devices.find(d => d.name === exactName);
+
+        // Fallback to partial match if exact match not found
+        if (!targetDevice) {
+          targetDevice = devices.find(d => d.name && d.name.includes(sensorType));
+        }
 
         if (!targetDevice) {
           console.log('No device found for sensor type:', sensorType);
