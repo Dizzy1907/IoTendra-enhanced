@@ -65,6 +65,16 @@ export type AuthResponse = {
   accessToken?: string;
   preferences?: string;
   allowedRoomIds?: string[];
+  // Potential PascalCase versions
+  Id?: string;
+  UserName?: string;
+  Email?: string;
+  Role?: string;
+  ProfilePictureUrl?: string;
+  PhoneNumber?: string;
+  Preferences?: string;
+  AllowedRoomIds?: string[];
+  user?: any; // Nested user object
 };
 
 @Injectable({ providedIn: 'root' })
@@ -353,58 +363,59 @@ export class AuthService {
   // helper logic continues
 
   private persistAuth(res: AuthResponse): void {
-    // Backend may return user data nested under 'user' object
-    const userData = (res as any).user || res;
+    // 1. Determine the source of user data (could be top-level or nested under 'user')
+    const source = (res as any).user || res;
 
-    // user alanlarını kaydet
-    if (!userData.id || !userData.userName || !userData.email) return;
+    // 2. Extract fields with casing fallback (backend often uses PascalCase)
+    const id = source.id || source.Id;
+    const userName = source.userName || source.UserName;
+    const email = source.email || source.Email;
 
-    // Use userData instead of res for user fields
-    const id = userData.id;
-    const userName = userData.userName;
-    const email = userData.email;
-    const role = userData.role || 'User';
-    const profilePictureUrl = userData.profilePictureUrl;
-    const phoneNumber = userData.phoneNumber;
-    const preferences = userData.preferences;
+    if (!id || !userName || !email) {
+      console.warn('[persistAuth] Missing core user fields in response', source);
+      return;
+    }
 
-    // Get allowedRoomIds directly from the response (from user's role)
+    const role = source.role || source.Role || 'User';
+    const profilePictureUrl = source.profilePictureUrl || source.ProfilePictureUrl;
+    const phoneNumber = source.phoneNumber || source.PhoneNumber;
+    const preferences = source.preferences || source.Preferences;
+
+    // 3. Extract AllowedRoomIds
     let allowedRoomIds: string[] = [];
-    if (userData.allowedRoomIds && Array.isArray(userData.allowedRoomIds)) {
-      allowedRoomIds = userData.allowedRoomIds;
+    const rawRoomIds = source.allowedRoomIds || source.AllowedRoomIds;
+
+    if (rawRoomIds && Array.isArray(rawRoomIds)) {
+      allowedRoomIds = rawRoomIds;
     } else if (preferences) {
-      // Fallback to preferences for backwards compatibility
       try {
         const prefs = JSON.parse(preferences);
         if (prefs.allowedRoomIds) {
-          if (Array.isArray(prefs.allowedRoomIds)) {
-            allowedRoomIds = prefs.allowedRoomIds;
-          } else if (typeof prefs.allowedRoomIds === 'string') {
-            allowedRoomIds = [prefs.allowedRoomIds];
-          }
+          allowedRoomIds = Array.isArray(prefs.allowedRoomIds)
+            ? prefs.allowedRoomIds
+            : [prefs.allowedRoomIds];
         }
       } catch (e) {
-        // Failed to parse preferences
+        // Silent catch for parse error
       }
     }
 
     const user: User = {
-      id: id,
-      userName: userName,
-      email: email,
-      role: role,
-      profilePictureUrl: profilePictureUrl,
-      phoneNumber: phoneNumber,
-      preferences: preferences,
-      allowedRoomIds: allowedRoomIds
+      id,
+      userName,
+      email,
+      role,
+      profilePictureUrl,
+      phoneNumber,
+      preferences,
+      allowedRoomIds
     };
-
 
     localStorage.setItem(this.STORAGE_USER, JSON.stringify(user));
     this.currentUserSubject.next(user);
 
-    // token alan isimleri backend'e göre değişebilir
-    const t = res.token ?? res.accessToken ?? null;
+    // 4. Token handling
+    const t = res.token || res.accessToken || (res as any).Token || (res as any).AccessToken;
     if (t) localStorage.setItem(this.STORAGE_TOKEN, t);
   }
 

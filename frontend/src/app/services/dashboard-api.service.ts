@@ -20,6 +20,11 @@ export interface DeviceDto {
     timestamp: string; // ISO
   } | null;
   batteryLevel?: number; // Added battery level
+  subAccountId?: string;
+  room?: string;
+  sensorType?: string;
+  isActive?: boolean;
+  readingCount?: number;
 }
 
 export interface LatestReadingDto {
@@ -28,6 +33,7 @@ export interface LatestReadingDto {
   unit: string;
   timestamp: string; // ISO
   deviceId: string;
+  DeviceName: string;
 }
 
 export interface DeviceStatusDto {

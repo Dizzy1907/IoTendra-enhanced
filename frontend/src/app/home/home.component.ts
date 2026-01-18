@@ -472,13 +472,13 @@ export interface RoomVM {
                   <div *ngSwitchCase="'Humidity'" class="viz-humidity-premium">
                     <div class="hydro-sphere">
                       <div class="hydro-glass"></div>
-                      <div class="hydro-water" [style.height.%]="getRoomHumidityValue(getSelectedItem(type)?.name || '')">
+                      <div class="hydro-water" [style.height.%]="getDeviceHumidityValue(getSelectedItem(type)?.name || '')">
                         <svg class="hydro-waves" viewBox="0 0 200 20" preserveAspectRatio="none">
                           <path d="M0,10 C50,0 50,20 100,10 C150,0 150,20 200,10 L200,20 L0,20 Z" />
                         </svg>
                       </div>
                       <div class="hydro-content">
-                        <div class="hydro-val">{{ getRoomHumidityValue(getSelectedItem(type)?.name || '') }}%</div>
+                        <div class="hydro-val">{{ getDeviceHumidityValue(getSelectedItem(type)?.name || '') }}%</div>
                         <div class="hydro-label">Humidity</div>
                       </div>
                     </div>
@@ -3386,12 +3386,15 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
     }, 2000);
   }
 
-  // Poll for latest sensor data (optimized for frequent updates)
   refreshLiveReadings() {
     this.api.getLatestReadings().subscribe({
       next: (readings) => {
         readings.forEach((r: any) => {
-          const stats = this.deviceStats.get(r.deviceName);
+          // Use Case-Sensitive DeviceName from Backend
+          const name = r.DeviceName || r.deviceName;
+          if (!name) return;
+
+          const stats = this.deviceStats.get(name);
           if (stats) {
             // Update current value
             stats.current = r.value;
@@ -3400,7 +3403,7 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
             if (r.value > stats.max) stats.max = r.value;
           } else {
             // Initialize if missing
-            this.deviceStats.set(r.deviceName, {
+            this.deviceStats.set(name, {
               min: r.value,
               max: r.value,
               avg: r.value,
@@ -4556,11 +4559,42 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
     // Fetch all devices to find the device ID for the selected sensor type
     this.api.getDevices().subscribe({
       next: (devices) => {
-        // Find device matching sensor type (e.g., "Temperature Sensor")
-        const targetDevice = devices.find(d => d.name && d.name.includes(sensorType));
+        // Find best device matching sensor type
+        let targetDevice: DeviceDto | undefined;
+        const normalizedType = sensorType.toLowerCase();
+
+        // Check selected room first
+        const selRoom = this.selectedRoom();
+        if (selRoom) {
+          targetDevice = devices.find(d =>
+            (d.subAccountId === selRoom.id || (d.room && d.room.toLowerCase() === selRoom.name.toLowerCase())) &&
+            (d.name.toLowerCase().includes(normalizedType) || (d.sensorType && d.sensorType.toLowerCase().includes(normalizedType)))
+          );
+        }
+
+        // If not found in selected room (or no room selected), find any device of that type that has data
+        if (!targetDevice) {
+          const matchingDevices = devices.filter(d =>
+            d.name.toLowerCase().includes(normalizedType) || (d.sensorType && d.sensorType.toLowerCase().includes(normalizedType))
+          );
+
+          // Sort matching devices: 
+          // 1. Prioritize those with actual HISTORICAL readings in DB
+          // 2. Prioritize those with LIVE stats in memory
+          const sorted = [...matchingDevices].sort((a, b) => {
+            const countA = a.readingCount || 0;
+            const countB = b.readingCount || 0;
+            if (countB !== countA) return countB - countA;
+
+            const hasA = this.deviceStats.has(a.name) ? 1 : 0;
+            const hasB = this.deviceStats.has(b.name) ? 1 : 0;
+            return hasB - hasA;
+          });
+
+          targetDevice = sorted[0];
+        }
 
         if (!targetDevice) {
-          console.log('No device found for sensor type:', sensorType);
           this.historyData.set([]);
           this.minVal.set(null);
           this.maxVal.set(null);
@@ -4568,13 +4602,10 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
           return;
         }
 
-        console.log('Found device:', targetDevice.name, 'fetching readings...');
 
-        // Fetch readings for this specific device (API expects device name, not ID)
+        // Fetch readings for this specific device
         this.api.getReadingsByDevice(targetDevice.name, hours).subscribe({
           next: (readings) => {
-            console.log('Received readings:', readings.length);
-
             const data = readings.map(r => ({
               value: r.value,
               timestamp: new Date(r.timestamp)
@@ -4725,9 +4756,9 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
     this.fetchSensorHistory(this.selectedHistorySensor());
   }
 
-  getRoomHumidityValue(deviceName: string): number {
-    const val = this.getRoomHumidity(deviceName);
-    return parseFloat(val.replace('%', '')) || 0;
+  getDeviceHumidityValue(deviceName: string): number {
+    const stats = this.getDeviceStats(deviceName);
+    return stats ? Math.round(stats.current) : 0;
   }
 
 }

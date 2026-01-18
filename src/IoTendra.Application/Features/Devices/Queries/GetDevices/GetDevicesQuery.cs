@@ -65,6 +65,7 @@ namespace IoTendra.Application.Features.Devices.Queries.GetDevices
                     TenantId = d.TenantId,
                     SubAccountId = d.SubAccountId,
                     Room = d.Room,
+                    SensorType = d.SensorType,
                     ReadingCount = readingCount
                 });
             }

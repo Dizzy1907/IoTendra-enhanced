@@ -552,7 +552,8 @@ export class NavbarComponent implements OnInit {
     if (!url) return this.fallbackAvatar;
     if (url.startsWith('http')) return url;
     const baseUrl = `http://localhost:5083${url}`;
-    return `${baseUrl}?v=${new Date().getTime()}`;
+    // Use a simpler cache buster or none if not needed, but keep it consistent
+    return `${baseUrl}?v=${this.currentDate.getTime()}`;
   }
 
   handleImageError(event: any) {
