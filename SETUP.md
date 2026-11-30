@@ -40,6 +40,7 @@ dotnet ef database update --project src/IoTendra.Infrastructure --startup-projec
 ```
 Pass the full path: a relative `Data Source` resolves from where you run the command, which can silently create a new empty DB.
 This applies all pending migrations. For an old DB that includes dropping `Tenants`/`RoleTemplates` and the `TenantId` columns, and later ones move any HomeOwner user to Admin (`RemoveHomeOwnerRole`) and add the room plan layout columns (`AddRoomPlanLayout`). Users, devices and rooms are kept. It is one-way.
+Before running it on an old multi-tenant DB, make sure usernames are unique across all old tenants: `RemoveMultiTenancy` makes `UserName` unique across the whole DB, so duplicates make the migration fail.
 
 ### 4. Run Frontend
 ```bash
