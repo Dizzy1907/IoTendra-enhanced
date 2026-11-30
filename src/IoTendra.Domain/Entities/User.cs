@@ -28,10 +28,6 @@ namespace IoTendra.Domain.Entities
 
     public class User : BaseEntity
     {
-        // Multi-Tenancy
-        public Guid TenantId { get; private set; }
-        public virtual Tenant Tenant { get; private set; } = null!;
-
         public Guid? SubAccountId { get; private set; }
         public virtual SubAccount? SubAccount { get; private set; }
 
@@ -61,9 +57,6 @@ namespace IoTendra.Domain.Entities
         public DateTime? ActivationCodeExpires { get; private set; }
         public bool UsernameLoginEnabled { get; private set; } = false;
 
-        public Guid? RoleTemplateId { get; private set; }
-        public virtual RoleTemplate? RoleTemplate { get; private set; }
-
         public DateTime? LastLoginAt { get; private set; }
         public Guid? CreatedBy { get; private set; }
         
@@ -78,12 +71,11 @@ namespace IoTendra.Domain.Entities
             Email = string.Empty;
         }
 
-        public User(string userName, string email, Guid tenantId, Guid roleId)
+        public User(string userName, string email, Guid roleId)
         {
             Id = Guid.NewGuid();
             UserName = userName;
             Email = email;
-            TenantId = tenantId;
             RoleId = roleId;
             LegacyRole = Entities.UserRole.Viewer;
             State = UserState.Pending_Activation;
@@ -91,7 +83,7 @@ namespace IoTendra.Domain.Entities
             PasswordHash = null;
         }
         
-        public User(string userName, string email, Guid tenantId, Guid roleId, Guid createdBy) : this(userName, email, tenantId, roleId)
+        public User(string userName, string email, Guid roleId, Guid createdBy) : this(userName, email, roleId)
         {
             CreatedBy = createdBy;
         }

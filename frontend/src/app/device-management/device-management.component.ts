@@ -355,11 +355,6 @@ import { SubAccountService, SubAccount } from '../services/sub-account.service';
     .empty-state h3 { margin: 16px 0 8px; color: #94a3b8; }
     .empty-state p { color: #64748b; font-size: 0.9rem; }
 
-    /* Claim Card */
-    .claim-illustration { text-align: center; margin-bottom: 24px; }
-    .device-icon-large { width: 80px; height: 80px; margin: 0 auto 16px; background: linear-gradient(135deg, rgba(34,211,238,0.15), rgba(56,189,248,0.08)); border-radius: 20px; display: grid; place-items: center; }
-    .device-icon-large svg { width: 40px; height: 40px; stroke: #22d3ee; fill: none; stroke-width: 1.5; }
-    .claim-desc { color: #94a3b8; font-size: 0.9rem; max-width: 280px; margin: 0 auto; }
 
     /* Form */
     .form-content { display: flex; flex-direction: column; gap: 20px; }
@@ -636,27 +631,10 @@ export class DeviceManagementComponent implements OnInit {
   loadData() {
     this.isLoading = true;
 
-    // ForkJoin isn't imported, so chaining manually for simplicity or using promise.all
-    // Let's settle for sequential or parallel independent calls.
-
-    // 1. Get My Devices (Assigned/Claimed)
     this.deviceService.getMyDevices().subscribe({
       next: (myDevices) => {
-        // 2. Get Inventory (Unclaimed)
-        this.deviceService.getInventory().subscribe({
-          next: (unclaimed) => {
-            // Mark unclaimed devices
-            const taggedUnclaimed = unclaimed.map(d => ({ ...d, isUnclaimed: true }));
-            // Merge
-            this.devices = [...myDevices, ...taggedUnclaimed] as any[]; // Cast to any to accept custom prop if needed
-            this.isLoading = false;
-          },
-          error: () => {
-            // If inventory fails (e.g. permission), just show my devices
-            this.devices = myDevices;
-            this.isLoading = false;
-          }
-        });
+        this.devices = myDevices;
+        this.isLoading = false;
       },
       error: () => {
         this.isLoading = false;
@@ -670,7 +648,7 @@ export class DeviceManagementComponent implements OnInit {
   }
 
   get unassignedDevices(): any[] {
-    // Unassigned = No SubAccount (includes both Unclaimed and Claimed-but-no-room)
+    // Unassigned = No SubAccount
     return this.devices.filter(d => !d.subAccountId);
   }
 
@@ -777,23 +755,7 @@ export class DeviceManagementComponent implements OnInit {
       return;
     }
 
-    // Check if device needs claiming first
-    if (device.isUnclaimed) {
-      if (!confirm(`Do you want to claim and assign '${device.name}'?`)) return;
-
-      // 1. Claim
-      this.deviceService.claimDevice(device.serialNumber).subscribe({
-        next: () => {
-          // 2. Assign (using the ID, assuming ID doesn't change on claim, which is true for this backend)
-          this.performAssign(device.id, roomId);
-        },
-        error: () => {
-          alert('❌ Failed to claim device.');
-        }
-      });
-    } else {
-      this.performAssign(device.id, roomId);
-    }
+    this.performAssign(device.id, roomId);
   }
 
   private performAssign(deviceId: string, roomId: string) {

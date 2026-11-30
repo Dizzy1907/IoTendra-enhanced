@@ -21,7 +21,6 @@ namespace IoTendra.Infrastructure.Services
         {
             var users = await _context.Users
                 .Include(u => u.UserRole)
-                .Include(u => u.Tenant)
                 .Include(u => u.SubAccount)
                 .Where(u => u.State == UserState.Active)
                 .OrderBy(u => u.UserRole.Name)
@@ -34,7 +33,6 @@ namespace IoTendra.Infrastructure.Services
                 UserName = u.UserName,
                 Email = u.Email,
                 RoleName = u.UserRole?.Name ?? "Unknown",
-                TenantName = u.Tenant?.Name ?? "Unknown",
                 SubAccountName = u.SubAccount?.Name,
                 IsManager = u.UserRole?.Name == "Manager",
                 ParentUserId = u.CreatedBy
@@ -45,7 +43,6 @@ namespace IoTendra.Infrastructure.Services
         {
             var manager = await _context.Users
                 .Include(u => u.UserRole)
-                .Include(u => u.Tenant)
                 .FirstOrDefaultAsync(u => u.Id == managerId && u.UserRole.Name == "Manager");
 
             if (manager == null) return null;
@@ -53,7 +50,7 @@ namespace IoTendra.Infrastructure.Services
             var operatorRole = await _context.Roles.FirstOrDefaultAsync(r => r.Name == "Operator");
             if (operatorRole == null) return null;
 
-            var newUser = new User(request.UserName, request.Email, manager.TenantId, operatorRole.Id, managerId);
+            var newUser = new User(request.UserName, request.Email, operatorRole.Id, managerId);
             newUser.SetPassword(_passwordHasher.Hash(request.Password));
             if (manager.SubAccountId.HasValue)
             {
@@ -69,7 +66,6 @@ namespace IoTendra.Infrastructure.Services
                 UserName = newUser.UserName,
                 Email = newUser.Email,
                 RoleName = operatorRole.Name,
-                TenantName = manager.Tenant?.Name ?? "Unknown",
                 SubAccountName = manager.SubAccount?.Name,
                 IsManager = false,
                 ParentUserId = managerId
@@ -84,7 +80,6 @@ namespace IoTendra.Infrastructure.Services
         public string UserName { get; set; } = string.Empty;
         public string Email { get; set; } = string.Empty;
         public string RoleName { get; set; } = string.Empty;
-        public string TenantName { get; set; } = string.Empty;
         public string? SubAccountName { get; set; }
         public bool IsManager { get; set; }
         public Guid? ParentUserId { get; set; }

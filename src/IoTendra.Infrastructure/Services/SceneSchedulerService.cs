@@ -106,7 +106,7 @@ namespace IoTendra.Infrastructure.Services
                     return;
                 }
 
-                var config = System.Text.Json.JsonSerializer.Deserialize<SceneConfig>(scene.ConfigJson, new System.Text.Json.JsonSerializerOptions 
+                var config = System.Text.Json.JsonSerializer.Deserialize<IoTendra.Application.DTOs.SmartSceneConfig>(scene.ConfigJson, new System.Text.Json.JsonSerializerOptions 
                 { 
                     PropertyNameCaseInsensitive = true 
                 });
@@ -174,23 +174,6 @@ namespace IoTendra.Infrastructure.Services
             {
                 _logger.LogError(ex, $"Failed to execute scene {scene.Name}");
             }
-        }
-
-        // Helper classes for JSON deserialization
-        private class SceneConfig
-        {
-            public List<SceneTrigger>? Triggers { get; set; }
-        }
-
-        private class SceneTrigger
-        {
-            public List<SceneAction>? Actions { get; set; }
-        }
-
-        private class SceneAction
-        {
-            public string DeviceName { get; set; } = string.Empty;
-            public string TargetState { get; set; } = string.Empty;
         }
     }
 }

@@ -43,13 +43,6 @@ namespace IoTendra.Application.Features.Readings.Commands
                 var serialNumber = Guid.NewGuid().ToString().ToUpper();
                 device = new Device(request.DeviceName, serialNumber, $"home/{request.DeviceName}", DeviceType.Sensor);
                 
-                // Auto-claim for the system tenant so it appears in device lists
-                var systemTenant = await _context.Tenants.FirstOrDefaultAsync(t => t.Name == "System", cancellationToken);
-                if (systemTenant != null)
-                {
-                    device.Claim(systemTenant.Id);
-                }
-                
                 _context.Devices.Add(device);
                 isNewDevice = true;
             }

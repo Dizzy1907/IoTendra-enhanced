@@ -11,13 +11,11 @@ namespace IoTendra.Application.Features.Devices.Commands.UpdateSensorType
     {
         public Guid DeviceId { get; set; }
         public string? SensorType { get; set; }
-        public Guid? TenantId { get; set; }
 
-        public UpdateSensorTypeCommand(Guid deviceId, string? sensorType, Guid? tenantId)
+        public UpdateSensorTypeCommand(Guid deviceId, string? sensorType)
         {
             DeviceId = deviceId;
             SensorType = sensorType;
-            TenantId = tenantId;
         }
     }
 
@@ -34,10 +32,6 @@ namespace IoTendra.Application.Features.Devices.Commands.UpdateSensorType
         {
             var device = await _context.Devices.FirstOrDefaultAsync(d => d.Id == request.DeviceId, cancellationToken);
             if (device == null) return false;
-
-            // If device is claimed, verify tenant ownership
-            if (device.TenantId != null && device.TenantId != request.TenantId)
-                return false;
 
             device.UpdateSensorType(request.SensorType);
             await _context.SaveChangesAsync(cancellationToken);

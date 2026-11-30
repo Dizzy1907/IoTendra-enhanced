@@ -32,6 +32,15 @@ dotnet run
 - SQLite: `IoTendra_Local.db` (users, devices, rules)
 - MongoDB: `IoTendra` database (sensor readings, audit logs)
 
+**Upgrading an old `IoTendra_Local.db` (made before multi-tenancy was removed)?**
+Startup uses `EnsureCreated`, which never changes an existing DB. Stop the API, back up the `.db` file (plus any `-wal`/`-shm` files next to it), then run once from the repo root (PowerShell):
+```powershell
+$env:DOTNET_ROLL_FORWARD = 'Major'   # only needed if the ASP.NET Core 8 runtime is not installed
+dotnet ef database update --project src/IoTendra.Infrastructure --startup-project src/IoTendra.Api --connection "Data Source=$PWD\src\IoTendra.Api\IoTendra_Local.db"
+```
+Pass the full path: a relative `Data Source` resolves from where you run the command, which can silently create a new empty DB.
+This drops `Tenants`/`RoleTemplates` and the `TenantId` columns; users, devices and rooms are kept. It is one-way.
+
 ### 4. Run Frontend
 ```bash
 cd frontend

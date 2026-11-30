@@ -7,22 +7,17 @@ namespace IoTendra.Api.Services
     public class SubAccountService : ISubAccountService
     {
         private readonly IApplicationDbContext _context;
-        private readonly ITenantService _tenantService;
 
-        public SubAccountService(IApplicationDbContext context, ITenantService tenantService)
+        public SubAccountService(IApplicationDbContext context)
         {
             _context = context;
-            _tenantService = tenantService;
         }
-
-        private Guid CurrentTenantId => _tenantService.TenantId ?? throw new UnauthorizedAccessException("Tenant context required.");
 
         public async Task<SubAccount> CreateSubAccountAsync(string name, string? description)
         {
             var subAccount = new SubAccount
             {
                 Id = Guid.NewGuid(),
-                TenantId = CurrentTenantId,
                 Name = name,
                 Description = description,
                 CreatedAt = DateTime.UtcNow
@@ -35,21 +30,19 @@ namespace IoTendra.Api.Services
 
         public async Task<List<SubAccount>> GetSubAccountsAsync()
         {
-            return await _context.SubAccounts
-                .Where(s => s.TenantId == CurrentTenantId)
-                .ToListAsync();
+            return await _context.SubAccounts.ToListAsync();
         }
 
         public async Task<SubAccount?> GetSubAccountAsync(Guid id)
         {
             return await _context.SubAccounts
-                .FirstOrDefaultAsync(s => s.Id == id && s.TenantId == CurrentTenantId);
+                .FirstOrDefaultAsync(s => s.Id == id);
         }
 
         public async Task<bool> UpdateSubAccountAsync(Guid id, string name, string? description)
         {
             var subAccount = await _context.SubAccounts
-                .FirstOrDefaultAsync(s => s.Id == id && s.TenantId == CurrentTenantId);
+                .FirstOrDefaultAsync(s => s.Id == id);
 
             if (subAccount == null) return false;
 
@@ -63,7 +56,7 @@ namespace IoTendra.Api.Services
         public async Task<bool> DeleteSubAccountAsync(Guid id)
         {
             var subAccount = await _context.SubAccounts
-                .FirstOrDefaultAsync(s => s.Id == id && s.TenantId == CurrentTenantId);
+                .FirstOrDefaultAsync(s => s.Id == id);
 
             if (subAccount == null) return false;
 

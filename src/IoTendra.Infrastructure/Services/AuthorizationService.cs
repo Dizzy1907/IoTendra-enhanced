@@ -91,13 +91,8 @@ namespace IoTendra.Infrastructure.Services
             // System Admin can manage everyone
             if (manager.Type == RoleType.Admin) return true;
 
-            // Tenant Admin can manage users in same tenant (except System Admins)
-            if (manager.Type == RoleType.HomeOwner && target.Type != RoleType.Admin)
-            {
-                var managerUser = await _context.Users.FindAsync(managerId);
-                var targetUser = await _context.Users.FindAsync(targetUserId);
-                return managerUser?.TenantId == targetUser?.TenantId;
-            }
+            // HomeOwner can manage everyone except System Admins
+            if (manager.Type == RoleType.HomeOwner && target.Type != RoleType.Admin) return true;
 
             return false;
         }
@@ -111,9 +106,6 @@ namespace IoTendra.Infrastructure.Services
             var device = await _context.Devices.FindAsync(deviceId);
 
             if (user == null || device == null) return false;
-
-            // Same tenant check
-            if (user.TenantId != device.TenantId) return false;
 
             // If user has SubAccount, check if device is assigned to same SubAccount
             if (user.SubAccountId.HasValue)
@@ -132,11 +124,10 @@ namespace IoTendra.Infrastructure.Services
 
             if (user == null) return new List<Guid>();
 
-            // System Admin and Tenant Admin can access all sub-accounts in tenant
+            // System Admin and HomeOwner can access all sub-accounts
             if (user.UserRole.Type == RoleType.Admin || user.UserRole.Type == RoleType.HomeOwner)
             {
                 return await _context.SubAccounts
-                    .Where(sa => sa.TenantId == user.TenantId)
                     .Select(sa => sa.Id)
                     .ToListAsync();
             }

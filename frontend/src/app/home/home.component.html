@@ -1,0 +1,440 @@
+    <div class="cyber-shell" [attr.data-theme]="theme$ | async" [class.child-theme]="isChildUser" [ngClass]="{'child-theme': isChildUser}">
+      <div class="bg-layer"></div>
+      <div class="glass-overlay"></div>
+      
+      <!-- SHARED NAVBAR REMOVED -->
+      <!-- MAIN LAYOUT-FULL WIDTH -->
+      <div class="main-dashboard">
+      
+          
+          <!-- TOP ROW:Quick Actions + Smart Recs + Energy Chart + Notifications -->
+          <div class="top-widgets-row">
+              <!-- Stack Container for Weather & Support -->
+              <div class="weather-support-stack" style="display:flex; flex-direction:column; gap:16px;">
+                  
+                  <!-- Premium Weather Widget (Compact Height, Wide) -->
+                  <div class="widget-card premium-weather-card compact">
+                      <!-- Compact Header -->
+                      <div class="weather-header compact-header">
+                          <div class="loc-badge"><span class="loc-icon">📍</span> Ankara</div>
+                          <div class="current-main compact-main">
+                              <span class="main-icon">{{currentWeather()?.icon || '☀️'}}</span>
+                              <div class="main-temp">
+                                 <span class="val">{{formatTemp(currentWeather()?.temp || 0)}}</span>
+                              </div>
+                          </div>
+                      </div>
+
+                      <!-- Compact Scroll -->
+                      <div class="weather-scroll compact-scroll">
+                          <div class="day-card compact-day" *ngFor="let d of weather7Days(); let i = index" [class.today]="i===0">
+                              <span class="d-name">{{d.day}}</span>
+                              <span class="d-icon">{{d.icon}}</span>
+                              <span class="d-range">{{formatTemp(d.max)}}/{{formatTemp(d.min)}}</span>
+                          </div>
+                      </div>
+                  </div>
+
+                  <!-- Explicit Unique Support Button -->
+                  <button class="premium-support-btn" (click)="openSupport()">
+                      <div class="support-glow"></div>
+                      <div class="support-content">
+                          <div class="support-icon-box">
+                              <svg viewBox="0 0 24 24" class="sup-svg"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+                          </div>
+                          <div class="support-text">
+                              <span class="sup-title">SUPPORT CENTER</span>
+                              <span class="sup-subtitle">24/7 Live Assistance</span>
+                          </div>
+                          <div class="support-action">
+                              <svg viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+                          </div>
+                      </div>
+                  </button>
+
+              </div>
+
+              <!-- Sensor History & Alarms (High Visibility Glass) -->
+              <div class="sensor-analytics-inline widget-card" style="border-radius:24px; padding:28px;">
+                 <div class="sa-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:20px;">
+                     <h4 style="margin:0;">Sensor History & Alarms</h4>
+                     <div class="sa-sensor-selector" style="display:flex; gap:10px; flex-wrap:wrap;">
+                         <button class="filter-btn" [class.active]="selectedHistorySensor().includes('Temperature')" (click)="fetchSensorHistory('Temperature')">Temp</button>
+                         <button class="filter-btn" [class.active]="selectedHistorySensor().includes('Humidity')" (click)="fetchSensorHistory('Humidity')">Humidity</button>
+                     </div>
+                     <div class="sa-filters" style="display:flex; gap:6px;">
+                         <button class="filter-btn" [class.active]="selectedTimeRange()==='10m'" (click)="selectTimeRange('10m')">10m</button>
+                         <button class="filter-btn" [class.active]="selectedTimeRange()==='1h'" (click)="selectTimeRange('1h')">1h</button>
+                         <button class="filter-btn" [class.active]="selectedTimeRange()==='6h'" (click)="selectTimeRange('6h')">6h</button>
+                         <button class="filter-btn" [class.active]="selectedTimeRange()==='12h'" (click)="selectTimeRange('12h')">12h</button>
+                         <button class="filter-btn" [class.active]="selectedTimeRange()==='24h'" (click)="selectTimeRange('24h')">24h</button>
+                         <button class="filter-btn" [class.active]="selectedTimeRange()==='1w'" (click)="selectTimeRange('1w')">1w</button>
+                     </div>
+                 </div>
+                 
+                 <!-- NO DATA MESSAGE -->
+                 <div *ngIf="!historyData() || historyData().length === 0" style="text-align:center; padding:40px 20px; color:var(--mut);">
+                     <svg viewBox="0 0 24 24" style="width:40px; height:40px; stroke:currentColor; fill:none; margin:0 auto 15px; opacity:0.3;">
+                         <path d="M12 2v20M2 12h20"/>
+                     </svg>
+                     <h4 style="margin:0 0 8px; color:var(--txt);">No Sensor Data</h4>
+                     <p style="margin:0; font-size:0.85rem;">Connect MQTT sensors to see data.</p>
+                 </div>
+                 
+                 <!-- DATA VISUALIZATION -->
+                 <div class="sa-content" *ngIf="historyData() && historyData().length > 0" style="display:grid; grid-template-columns: 1fr 2fr; gap:20px; min-height: 200px;">
+                     <!-- STATUS FLOW (Left) -->
+                     <div style="background:rgba(255,255,255,0.03); border-radius:12px; padding:16px;">
+                         <h5 style="margin:0 0 16px; color:var(--mut); font-size:0.85rem;">{{selectedHistorySensor()}} Status</h5>
+                         <div style="display:flex; justify-content:space-between; align-items:center; height:100px;">
+                            <div style="text-align:center; padding:12px; background:var(--bg-card); border:2px solid #22c55e; border-radius:50%; width:60px; height:60px; display:grid; place-items:center;">
+                                <div style="font-size:0.65rem; color:#22c55e;">MIN</div>
+                                <div style="font-weight:700; font-size:0.9rem;">{{formatSensorValue(minVal())}}</div>
+                            </div>
+                            <div style="text-align:center; padding:14px; background:var(--bg-card); border:2px solid #3b82f6; border-radius:50%; width:70px; height:70px; display:grid; place-items:center;">
+                                <div style="font-size:0.65rem; color:#3b82f6;">AVG</div>
+                                <div style="font-weight:700; font-size:1rem;">{{formatSensorValue(avgVal())}}</div>
+                            </div>
+                            <div style="text-align:center; padding:12px; background:var(--bg-card); border:2px solid #f97316; border-radius:50%; width:60px; height:60px; display:grid; place-items:center;">
+                                <div style="font-size:0.65rem; color:#f97316;">MAX</div>
+                                <div style="font-weight:700; font-size:0.9rem;">{{formatSensorValue(maxVal())}}</div>
+                            </div>
+                         </div>
+                     </div>
+                     <!-- CHART (Right) -->
+                     <div style="background:rgba(255,255,255,0.03); border-radius:12px; padding:16px; display:flex; flex-direction:column;">
+                         <div style="flex:1; position:relative; display:flex;">
+                             <!-- Y-axis labels -->
+                             <div style="display:flex; flex-direction:column-reverse; justify-content:space-between; padding-right:8px; font-size:0.7rem; color:var(--mut); min-width:35px;">
+                                <span *ngFor="let label of yAxisLabels">{{label}}</span>
+                             </div>
+                             <!-- Chart -->
+                             <svg [attr.data-key]="chartUpdateKey()" viewBox="0 0 800 180" preserveAspectRatio="none" style="width:100%; height:100%;">
+                                <defs>
+                                   <linearGradient id="chartFill2" x1="0" x2="0" y1="0" y2="1">
+                                      <stop offset="0%" stop-color="#3b82f6" stop-opacity="0.4"/>
+                                      <stop offset="100%" stop-color="#3b82f6" stop-opacity="0"/>
+                                   </linearGradient>
+                                </defs>
+                                <line x1="0" y1="45" x2="800" y2="45" stroke="rgba(255,255,255,0.05)" />
+                                <line x1="0" y1="90" x2="800" y2="90" stroke="rgba(255,255,255,0.05)" />
+                                <line x1="0" y1="135" x2="800" y2="135" stroke="rgba(255,255,255,0.05)" />
+                                <path [attr.d]="historyGradientPath" fill="url(#chartFill2)" />
+                                <path [attr.d]="historyPath" fill="none" stroke="#60a5fa" stroke-width="3" vector-effect="non-scaling-stroke" style="filter:drop-shadow(0 0 4px #60a5fa);" />
+                             </svg>
+                         </div>
+                         <div style="display:flex; justify-content:space-between; margin-top:8px; font-size:0.7rem; color:var(--mut);">
+                            <span *ngFor="let i of [0,1,2,3,4]">{{getHistoryLabel(i)}}</span>
+                         </div>
+                     </div>
+                 </div>
+              </div>
+          </div>
+
+          <!-- Floating Alarm Toast Container -->
+      <div class="alarm-toast-container">
+        <!-- Smoke Alert Toast -->
+        <div class="alarm-toast fire" *ngIf="anyRoomHasSmoke">
+          <div class="toast-icon">
+             <svg viewBox="0 0 24 24"><path d="M8.5 14.5A2.5 2.5 0 0011 12c0-1.38-2.5-4.5-2.5-4.5S6 10.62 6 12a2.5 2.5 0 002.5 2.5zM15.5 14.5A2.5 2.5 0 0018 12c0-1.38-2.5-4.5-2.5-4.5S13 10.62 13 12a2.5 2.5 0 002.5 2.5zM12 22c4.97 0 9-4.03 9-9 0-4.97-9-13-9-13S3 8.03 3 13c0 4.97 4.03 9 9 9z"/></svg>
+          </div>
+          <div class="toast-content">
+             <div class="toast-title">FIRE ALARM</div>
+             <div class="toast-desc">Smoke detected! Check rooms immediately.</div>
+          </div>
+          <div class="toast-actions">
+             <button class="toast-btn" (click)="dismissAllSmoke()">DISMISS</button>
+          </div>
+        </div>
+
+        <!-- Water Leak Toast -->
+        <div class="alarm-toast water" *ngIf="anyRoomHasLeak">
+          <div class="toast-icon">
+             <svg viewBox="0 0 24 24"><path d="M12 2.69l5.74 5.88a6 6 0 0 1-5.74 9.17A6 6 0 0 1 6.26 8.57L12 2.69z"/></svg>
+          </div>
+          <div class="toast-content">
+             <div class="toast-title">WATER LEAK</div>
+             <div class="toast-desc">Leak detected! Action required.</div>
+          </div>
+          <div class="toast-actions">
+             <button class="toast-btn"(click)="dismissAllLeak()">ACKNOWLEDGE</button>
+          </div>
+        </div>
+
+        <!-- Motion Alert Toast -->
+        <div class="alarm-toast security" *ngIf="anyRoomHasMotion">
+           <div class="toast-icon">
+              <svg viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+           </div>
+           <div class="toast-content">
+              <div class="toast-title">INTRUSION</div>
+              <div class="toast-desc">Motion detected in secure areas.</div>
+           </div>
+           <div class="toast-actions">
+              <button class="toast-btn" (click)="dismissAllMotion()">SECURE</button>
+           </div>
+        </div>
+
+        <!-- 🚨 SignalR Real-Time Rule Alarm Toast -->
+        <div class="alarm-toast rule-alert" *ngIf="signalRService.latestAlarm()">
+           <div class="toast-icon">
+              <svg viewBox="0 0 24 24"><path d="M12 2L2 22h20L12 2zM12 16v2h-2v-2h2zm0-6v4H10v-4h2z"/></svg>
+           </div>
+           <div class="toast-content">
+              <div class="toast-title">🔥 {{ signalRService.latestAlarm()?.ruleName }}</div>
+              <div class="toast-desc">{{ signalRService.latestAlarm()?.message }}</div>
+           </div>
+           <div class="toast-actions">
+              <button class="toast-btn" (click)="signalRService.clearAlarms()">DISMISS</button>
+           </div>
+        </div>
+      </div>
+
+          <!-- ROOM CONTROLS SECTION -->
+          <div class="rooms-section">
+              <div class="section-header">
+                  <h3>My Rooms</h3>
+
+              </div>
+              <div class="rooms-grid-4col">
+                  <div class="room-card-new" *ngFor="let r of rooms()" (click)="selectRoom(r)" 
+                       [class.has-alert]="r.smoke || r.leak"
+                       [class.disabled-room]="isChildUser && !canControlRoom(r.id)">
+                      <div class="rcn-bg" [style.backgroundImage]="'url(' + r.imageUrl + ')'"></div>
+                      <div class="rcn-overlay">
+                          <div class="rcn-top">
+                              <!-- Sensor Status Icons -->
+                              <div class="rcn-sensors">
+                                  <span class="sensor-dot" [class.active]="r.motion" title="Motion">
+                                      <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 3c1.66 0 3 1.34 3 3s-1.34 3-3 3-3-1.34-3-3 1.34-3 3-3zm0 14.2c-2.5 0-4.71-1.28-6-3.22.03-1.99 4-3.08 6-3.08 1.99 0 5.97 1.09 6 3.08-1.29 1.94-3.5 3.22-6 3.22z"/></svg>
+                                  </span>
+                                  <span class="sensor-dot smoke" [class.alert]="r.smoke" title="Smoke">
+                                      <svg viewBox="0 0 24 24"><path d="M12 3c-1.1 0-2 .9-2 2v8c0 1.1.9 2 2 2s2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z"/></svg>
+                                  </span>
+                                  <span class="sensor-dot water" [class.alert]="r.leak" title="Water Leak">
+                                      <svg viewBox="0 0 24 24"><path d="M12 2c-5.33 4.55-8 8.48-8 11.8 0 4.98 3.8 8.2 8 8.2s8-3.22 8-8.2c0-3.32-2.67-7.25-8-11.8z"/></svg>
+                                  </span>
+                              </div>
+                              <span class="rcn-icon" [class.lights-on]="hasAnyLightsOn(r.name)" [style.background]="hasAnyLightsOn(r.name) ? 'linear-gradient(135deg, #fbbf24, #f59e0b)' : '#1e293b'">
+                                  💡
+                              </span>
+                          </div>
+                          <div class="rcn-bot">
+                              <h4>{{r.name}}</h4>
+                              <div class="rcn-info">
+                                  <span class="rcn-temp">🌡️ {{getRoomTemperature(r.name)}}</span>
+                                  <span class="rcn-humidity">💧 {{getRoomHumidity(r.name)}}</span>
+                                  <span class="rcn-status" [class.locked]="hasAnyDoorsLocked(r.name)">
+                                      {{hasAnyDoorsLocked(r.name) ? '🔒' : '🔓'}}
+                                  </span>
+                              </div>
+                          </div>
+                      </div>
+                  </div>
+              </div>
+          </div>
+    </div>
+    <!-- VOICE LISTENING MODAL -->
+    <div class="voice-modal" *ngIf="showVoiceModal()">
+      <div class="vm-content">
+        <div class="vm-icon">
+          <svg viewBox="0 0 24 24"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/></svg>
+          <div class="vm-pulse"></div>
+        </div>
+        <h2>Listening...</h2>
+        <p>Try saying "Salon", "Mutfak", "Otopark"</p>
+      </div>
+    </div>
+
+  <!-- 🏠 ROOM DETAILS MODAL -->
+  <div class="view-detail-overlay" *ngIf="selectedRoom()" (click)="clearSelection()">
+    <div class="room-detail-modal" (click)="$event.stopPropagation()">
+      
+      <!-- Modal Header -->
+      <div class="rd-header">
+        <div class="rd-title">
+          <h2>{{ selectedRoom()?.name }}</h2>
+          <p>{{ roomDevices().length }} Active Units • Intelligent Control</p>
+        </div>
+        <button class="rd-close" (click)="clearSelection()" title="Close">
+          <i class="fas fa-times"></i>
+        </button>
+      </div>
+
+      <!-- Modal Content -->
+      <div class="rd-content">
+        
+        <!-- Unified Item Visualization Grid (Sensors & Actuators) -->
+        <div class="sensor-visualization-grid">
+          <ng-container *ngFor="let type of getGroupedTypes()">
+            <div class="sensor-viz-card glass-panel" [class.alert-state]="getSelectedItem(type)?.isActive" [attr.data-type]="type">
+              
+              <!-- Card Header -->
+              <div class="sv-header">
+                <span class="sv-type-label">{{type}}</span>
+                
+                <!-- Multi-item Selector (for non-Window types) -->
+                <div class="sv-selector" *ngIf="groupedItems()[type].length > 1 && type !== 'Window'">
+                  <button *ngFor="let item of groupedItems()[type]" 
+                          (click)="selectSensorForType(type, item.id)"
+                          [class.active]="selectedSensorIds()[type] === item.id"
+                          class="sv-select-pill">
+                    {{ item.name.split(' ').pop() }}
+                  </button>
+                </div>
+                
+                <!-- Window Selector: Number + Left/Right -->
+                <div class="sv-selector" *ngIf="type === 'Window' && groupedItems()[type].length >= 2">
+                  <!-- Window Numbers -->
+                  <button *ngFor="let num of getWindowNumbers(type)" 
+                          (click)="selectWindowNumber(type, num)"
+                          [class.active]="selectedWindowNum()[type] === num"
+                          class="sv-select-pill">
+                    {{num}}
+                  </button>
+                  <!-- Left/Right -->
+                  <button (click)="selectWindowSideInCard(type, 'Left')"
+                          [class.active]="isWindowSideSelected(type, 'Left')"
+                          class="sv-select-pill">
+                    Left
+                  </button>
+                  <button (click)="selectWindowSideInCard(type, 'Right')"
+                          [class.active]="isWindowSideSelected(type, 'Right')"
+                          class="sv-select-pill">
+                    Right
+                  </button>
+                </div>
+                
+                <div class="sv-status-orb" [class.active]="getSelectedItem(type)?.isActive"></div>
+              </div>
+
+              <!-- Card Body: Animation Stage -->
+              <div class="sv-body">
+                <div class="sv-stage" [ngSwitch]="type">
+                  
+                  <!-- PREMIUM TEMPERATURE SMART DIAL -->
+                  <div *ngSwitchCase="'Temperature'" class="viz-thermostat-premium">
+                    <div class="thermo-dial">
+                      <svg viewBox="0 0 200 200" class="thermo-svg">
+                        <defs>
+                          <linearGradient id="thermalRing" x1="0%" y1="100%" x2="100%" y2="0%">
+                            <stop offset="0%" stop-color="#3b82f6" /> <!-- Cool Blue -->
+                            <stop offset="50%" stop-color="#f59e0b" /> <!-- Warm Orange -->
+                            <stop offset="100%" stop-color="#ef4444" /> <!-- Hot Red -->
+                          </linearGradient>
+                          <filter id="dialGlow">
+                             <feGaussianBlur stdDeviation="4" result="blur" />
+                             <feComposite in="SourceGraphic" in2="blur" operator="over" />
+                          </filter>
+                        </defs>
+                        <!-- Background Circle -->
+                        <circle cx="100" cy="100" r="85" class="dial-bg" />
+                        <!-- Thermal Progress Ring (Dynamic) -->
+                        <circle cx="100" cy="100" r="85" class="dial-ring" 
+                                [style.stroke-dashoffset]="267 - (267 * (getTempStats(getSelectedItem(type)?.name || '').current / 50))" />
+                        <!-- Glass Content -->
+                        <circle cx="100" cy="100" r="70" class="dial-glass" />
+                      </svg>
+                      <div class="thermo-content">
+                        <div class="main-val">{{ formatTemp(getTempStats(getSelectedItem(type)?.name || '').current) }}</div>
+                        <div class="main-label">Indoor Temp</div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- DOOR: 3D Perspective Swing -->
+                  <div *ngSwitchCase="'Door'" class="viz-door">
+                    <div class="door-frame">
+                      <div class="door-leaf" [class.open]="getSelectedItem(type)?.isActive" [class.locked]="!getSelectedItem(type)?.isActive">
+                        <div class="door-handle"></div>
+                        <i class="fas door-lock-icon" [ngClass]="getSelectedItem(type)?.isActive ? 'fa-unlock' : 'fa-lock'"></i>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- WINDOW: Realistic Sliding -->
+                  <div *ngSwitchCase="'Window'" class="viz-window">
+                    <div class="window-pane">
+                      <div class="window-leaf left" [class.open]="getSelectedItem(type)?.isActive"></div>
+                    </div>
+                    <div class="window-pane">
+                      <div class="window-leaf right" [class.open]="getSelectedItem(type)?.isActive"></div>
+                    </div>
+                  </div>
+
+                  <!-- CURTAIN: Dual Fabric Slide -->
+                  <div *ngSwitchCase="'Curtain'" class="viz-curtain">
+                    <div class="curtain-fabric left" [class.open]="getSelectedItem(type)?.isActive"></div>
+                    <div class="curtain-fabric right" [class.open]="getSelectedItem(type)?.isActive"></div>
+                  </div>
+
+                  <!-- MOTION: Radar -->
+                  <div *ngSwitchCase="'Motion'" class="viz-radar" [class.detecting]="getSelectedItem(type)?.isActive">
+                    <div class="radar-circle">
+                      <div class="radar-sweep"></div>
+                      <div class="radar-blip"></div>
+                    </div>
+                  </div>
+
+                  <!-- PREMIUM LIGHT BULB REDESIGN -->
+                  <div *ngSwitchCase="'Light'" class="viz-bulb-premium" [class.on]="getSelectedItem(type)?.isActive">
+                    <div class="bulb-container">
+                      <svg viewBox="0 0 100 150" class="bulb-svg">
+                        <defs>
+                          <radialGradient id="bulbGlow" cx="50%" cy="40%" r="50%">
+                            <stop offset="0%" stop-color="#fff8e1" stop-opacity="0.9" />
+                            <stop offset="60%" stop-color="#ffb300" stop-opacity="0.4" />
+                            <stop offset="100%" stop-color="#ff6f00" stop-opacity="0" />
+                          </radialGradient>
+                          <filter id="bulbSimpleGlow">
+                            <feGaussianBlur stdDeviation="3" result="blur" />
+                            <feComposite in="SourceGraphic" in2="blur" operator="over" />
+                          </filter>
+                        </defs>
+                        <!-- Glass -->
+                        <path class="bulb-glass-path" d="M50,10 C30,10 15,30 15,55 C15,80 35,95 40,110 L60,110 C65,95 85,80 85,55 C85,30 70,10 50,10 Z" />
+                        <!-- Internal Filament Structure -->
+                        <path class="filament-wires" d="M45,110 L45,80 M55,110 L55,80" />
+                        <path class="filament-main" d="M45,80 Q50,70 55,80" />
+                        <!-- Metallic Base -->
+                        <path class="bulb-base-top" d="M38,110 L62,110 Q62,115 60,120 L40,120 Q38,115 38,110 Z" />
+                        <rect class="bulb-base-mid" x="40" y="120" width="20" height="5" rx="1" />
+                        <rect class="bulb-base-mid" x="40" y="127" width="20" height="5" rx="1" />
+                        <path class="bulb-base-bottom" d="M42,134 L58,134 Q58,142 50,145 Q42,142 42,134 Z" />
+                        <!-- Glow Layer (Hidden when OFF) -->
+                        <circle class="bulb-light-glow" cx="50" cy="55" r="40" fill="url(#bulbGlow)" />
+                      </svg>
+                    </div>
+                  </div>
+
+                  <!-- PREMIUM HUMIDITY HYDRO SPHERE -->
+                  <div *ngSwitchCase="'Humidity'" class="viz-humidity-premium">
+                    <div class="hydro-sphere">
+                      <div class="hydro-glass"></div>
+                      <div class="hydro-water" [style.height.%]="getDeviceHumidityValue(getSelectedItem(type)?.name || '')">
+                        <svg class="hydro-waves" viewBox="0 0 200 20" preserveAspectRatio="none">
+                          <path d="M0,10 C50,0 50,20 100,10 C150,0 150,20 200,10 L200,20 L0,20 Z" />
+                        </svg>
+                      </div>
+                      <div class="hydro-content">
+                        <div class="hydro-val">{{ getDeviceHumidityValue(getSelectedItem(type)?.name || '') }}%</div>
+                        <div class="hydro-label">Humidity</div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Card Footer: Controls -->
+              <div class="sv-footer">
+                <button class="sv-action-btn" (click)="toggleDevice(getSelectedItem(type)!)" 
+                        [class.active]="getSelectedItem(type)?.isActive">
+                  {{ getSelectedItem(type)?.isActive ? 'CLOSE / OFF' : 'OPEN / ON' }}
+                </button>
+              </div>
+            </div>
+          </ng-container>
+        </div>
+      </div>
+    </div>
+  </div>

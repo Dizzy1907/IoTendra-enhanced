@@ -10,12 +10,10 @@ namespace IoTendra.Application.Features.Devices.Commands.UnassignDevice
     public class UnassignDeviceCommand : IRequest<bool>
     {
         public Guid DeviceId { get; set; }
-        public Guid TenantId { get; set; }
 
-        public UnassignDeviceCommand(Guid deviceId, Guid tenantId)
+        public UnassignDeviceCommand(Guid deviceId)
         {
             DeviceId = deviceId;
-            TenantId = tenantId;
         }
     }
 
@@ -31,7 +29,7 @@ namespace IoTendra.Application.Features.Devices.Commands.UnassignDevice
         public async Task<bool> Handle(UnassignDeviceCommand request, CancellationToken cancellationToken)
         {
             var device = await _context.Devices
-                .FirstOrDefaultAsync(d => d.Id == request.DeviceId && d.TenantId == request.TenantId, cancellationToken);
+                .FirstOrDefaultAsync(d => d.Id == request.DeviceId, cancellationToken);
             
             if (device == null) return false;
 

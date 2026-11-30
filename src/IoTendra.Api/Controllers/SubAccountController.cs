@@ -13,20 +13,15 @@ namespace IoTendra.Api.Controllers
     public class SubAccountController : ControllerBase
     {
         private readonly IApplicationDbContext _context;
-        private readonly ITenantService _tenantService;
 
-        public SubAccountController(IApplicationDbContext context, ITenantService tenantService)
+        public SubAccountController(IApplicationDbContext context)
         {
             _context = context;
-            _tenantService = tenantService;
         }
 
         [HttpGet]
         public async Task<IActionResult> GetSubAccounts()
         {
-            var tenantId = _tenantService.TenantId;
-            if (tenantId == null) return Unauthorized();
-
             // Get current user to check permissions
             var userId = Guid.Parse(User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? Guid.Empty.ToString());
             var permissionService = HttpContext.RequestServices.GetRequiredService<IPermissionService>();
@@ -35,7 +30,7 @@ namespace IoTendra.Api.Controllers
             var accessibleRoomIds = await permissionService.GetAccessibleRoomIdsAsync(userId);
 
             var subAccounts = await _context.SubAccounts
-                .Where(s => s.TenantId == tenantId.Value && accessibleRoomIds.Contains(s.Id))
+                .Where(s => accessibleRoomIds.Contains(s.Id))
                 .Select(s => new 
                 {
                     s.Id,
@@ -52,15 +47,11 @@ namespace IoTendra.Api.Controllers
         [HttpPost]
         public async Task<IActionResult> CreateSubAccount([FromBody] CreateSubAccountRequest request)
         {
-            var tenantId = _tenantService.TenantId;
-            if (tenantId == null) return Unauthorized();
-
             var subAccount = new SubAccount
             {
                 Id = Guid.NewGuid(),
                 Name = request.Name,
                 Description = request.Description,
-                TenantId = tenantId.Value,
                 CreatedAt = DateTime.UtcNow
             };
 
@@ -73,11 +64,8 @@ namespace IoTendra.Api.Controllers
         [HttpPut("{id}")]
         public async Task<IActionResult> UpdateSubAccount(Guid id, [FromBody] UpdateSubAccountRequest request)
         {
-            var tenantId = _tenantService.TenantId;
-            if (tenantId == null) return Unauthorized();
-
             var subAccount = await _context.SubAccounts
-                .FirstOrDefaultAsync(s => s.Id == id && s.TenantId == tenantId.Value);
+                .FirstOrDefaultAsync(s => s.Id == id);
 
             if (subAccount == null) return NotFound();
 
@@ -91,11 +79,8 @@ namespace IoTendra.Api.Controllers
         [HttpDelete("{id}")]
         public async Task<IActionResult> DeleteSubAccount(Guid id)
         {
-            var tenantId = _tenantService.TenantId;
-            if (tenantId == null) return Unauthorized();
-
             var subAccount = await _context.SubAccounts
-                .FirstOrDefaultAsync(s => s.Id == id && s.TenantId == tenantId.Value);
+                .FirstOrDefaultAsync(s => s.Id == id);
 
             if (subAccount == null) return NotFound();
 

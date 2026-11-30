@@ -52,19 +52,11 @@ namespace IoTendra.Application.Features.Users.Commands.CreateUser
                     return new CreateUserCommandResponse(false, "Invalid role");
                 }
 
-                // Get default tenant ID - use the first available tenant or system tenant
-                var defaultTenant = await _context.Tenants.FirstOrDefaultAsync(cancellationToken);
-                if (defaultTenant == null)
-                {
-                    return new CreateUserCommandResponse(false, "No tenant found. Please ensure system is properly initialized.");
-                }
-
                 // Create user with correct constructor
                 // User starts in Pending_Activation state by default
                 var user = new User(
                     request.UserName,
                     request.Email,
-                    defaultTenant.Id,
                     request.RoleId.Value
                 );
 

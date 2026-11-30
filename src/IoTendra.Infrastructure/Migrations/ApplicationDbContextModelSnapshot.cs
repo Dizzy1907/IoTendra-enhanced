@@ -114,9 +114,6 @@ namespace IoTendra.Infrastructure.Migrations
                     b.Property<Guid?>("SubAccountId")
                         .HasColumnType("TEXT");
 
-                    b.Property<Guid?>("TenantId")
-                        .HasColumnType("TEXT");
-
                     b.Property<int>("Type")
                         .HasColumnType("INTEGER");
 
@@ -126,8 +123,6 @@ namespace IoTendra.Infrastructure.Migrations
                         .IsUnique();
 
                     b.HasIndex("SubAccountId");
-
-                    b.HasIndex("TenantId");
 
                     b.ToTable("Devices");
                 });
@@ -319,30 +314,6 @@ namespace IoTendra.Infrastructure.Migrations
                     b.ToTable("RolePermissions");
                 });
 
-            modelBuilder.Entity("IoTendra.Domain.Entities.RoleTemplate", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("PermissionsJson")
-                        .IsRequired()
-                        .HasColumnType("TEXT");
-
-                    b.Property<Guid?>("TenantId")
-                        .HasColumnType("TEXT");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("TenantId");
-
-                    b.ToTable("RoleTemplates");
-                });
-
             modelBuilder.Entity("IoTendra.Domain.Entities.SecurityEmail", b =>
                 {
                     b.Property<Guid>("Id")
@@ -441,45 +412,9 @@ namespace IoTendra.Infrastructure.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
-                    b.Property<Guid>("TenantId")
-                        .HasColumnType("TEXT");
-
                     b.HasKey("Id");
-
-                    b.HasIndex("TenantId");
 
                     b.ToTable("SubAccounts");
-                });
-
-            modelBuilder.Entity("IoTendra.Domain.Entities.Tenant", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("TEXT");
-
-                    b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("TEXT");
-
-                    b.Property<bool>("IsActive")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<int>("MaxDevices")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<int>("MaxUsers")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("OwnerContact")
-                        .IsRequired()
-                        .HasColumnType("TEXT");
-
-                    b.HasKey("Id");
-
-                    b.ToTable("Tenants");
                 });
 
             modelBuilder.Entity("IoTendra.Domain.Entities.User", b =>
@@ -535,16 +470,10 @@ namespace IoTendra.Infrastructure.Migrations
                     b.Property<Guid>("RoleId")
                         .HasColumnType("TEXT");
 
-                    b.Property<Guid?>("RoleTemplateId")
-                        .HasColumnType("TEXT");
-
                     b.Property<int>("State")
                         .HasColumnType("INTEGER");
 
                     b.Property<Guid?>("SubAccountId")
-                        .HasColumnType("TEXT");
-
-                    b.Property<Guid>("TenantId")
                         .HasColumnType("TEXT");
 
                     b.Property<string>("UserName")
@@ -562,11 +491,9 @@ namespace IoTendra.Infrastructure.Migrations
 
                     b.HasIndex("RoleId");
 
-                    b.HasIndex("RoleTemplateId");
-
                     b.HasIndex("SubAccountId");
 
-                    b.HasIndex("TenantId", "UserName")
+                    b.HasIndex("UserName")
                         .IsUnique();
 
                     b.ToTable("Users");
@@ -579,14 +506,7 @@ namespace IoTendra.Infrastructure.Migrations
                         .HasForeignKey("SubAccountId")
                         .OnDelete(DeleteBehavior.SetNull);
 
-                    b.HasOne("IoTendra.Domain.Entities.Tenant", "Tenant")
-                        .WithMany()
-                        .HasForeignKey("TenantId")
-                        .OnDelete(DeleteBehavior.Cascade);
-
                     b.Navigation("SubAccount");
-
-                    b.Navigation("Tenant");
                 });
 
             modelBuilder.Entity("IoTendra.Domain.Entities.PushSubscription", b =>
@@ -619,26 +539,6 @@ namespace IoTendra.Infrastructure.Migrations
                     b.Navigation("Role");
                 });
 
-            modelBuilder.Entity("IoTendra.Domain.Entities.RoleTemplate", b =>
-                {
-                    b.HasOne("IoTendra.Domain.Entities.Tenant", "Tenant")
-                        .WithMany("RoleTemplates")
-                        .HasForeignKey("TenantId");
-
-                    b.Navigation("Tenant");
-                });
-
-            modelBuilder.Entity("IoTendra.Domain.Entities.SubAccount", b =>
-                {
-                    b.HasOne("IoTendra.Domain.Entities.Tenant", "Tenant")
-                        .WithMany("SubAccounts")
-                        .HasForeignKey("TenantId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("Tenant");
-                });
-
             modelBuilder.Entity("IoTendra.Domain.Entities.User", b =>
                 {
                     b.HasOne("IoTendra.Domain.Entities.Role", "UserRole")
@@ -647,26 +547,12 @@ namespace IoTendra.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.HasOne("IoTendra.Domain.Entities.RoleTemplate", "RoleTemplate")
-                        .WithMany()
-                        .HasForeignKey("RoleTemplateId");
-
                     b.HasOne("IoTendra.Domain.Entities.SubAccount", "SubAccount")
                         .WithMany("Users")
                         .HasForeignKey("SubAccountId")
                         .OnDelete(DeleteBehavior.Restrict);
 
-                    b.HasOne("IoTendra.Domain.Entities.Tenant", "Tenant")
-                        .WithMany("Users")
-                        .HasForeignKey("TenantId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("RoleTemplate");
-
                     b.Navigation("SubAccount");
-
-                    b.Navigation("Tenant");
 
                     b.Navigation("UserRole");
                 });
@@ -685,15 +571,6 @@ namespace IoTendra.Infrastructure.Migrations
 
             modelBuilder.Entity("IoTendra.Domain.Entities.SubAccount", b =>
                 {
-                    b.Navigation("Users");
-                });
-
-            modelBuilder.Entity("IoTendra.Domain.Entities.Tenant", b =>
-                {
-                    b.Navigation("RoleTemplates");
-
-                    b.Navigation("SubAccounts");
-
                     b.Navigation("Users");
                 });
 #pragma warning restore 612, 618

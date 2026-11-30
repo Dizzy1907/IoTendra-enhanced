@@ -17,16 +17,13 @@ namespace IoTendra.Api.Controllers.Child
     {
         private readonly IoTendra.Application.Common.Interfaces.IAuthorizationService _authorizationService;
         private readonly IMediator _mediator;
-        private readonly ITenantService _tenantService;
 
         public DeviceController(
             IoTendra.Application.Common.Interfaces.IAuthorizationService authorizationService,
-            IMediator mediator,
-            ITenantService tenantService)
+            IMediator mediator)
         {
             _authorizationService = authorizationService;
             _mediator = mediator;
-            _tenantService = tenantService;
         }
 
         [HttpGet("dashboard")]
@@ -68,9 +65,6 @@ namespace IoTendra.Api.Controllers.Child
         public async Task<IActionResult> ControlDevice(Guid deviceId, [FromBody] ChildDeviceControlRequest request)
         {
             var userId = GetUserId();
-            var tenantId = _tenantService.TenantId;
-
-            if (tenantId == null) return Unauthorized();
             
             // Check child-safe control permissions
             if (!await _authorizationService.HasPermissionAsync(userId, "control:light") && 
@@ -86,7 +80,7 @@ namespace IoTendra.Api.Controllers.Child
             if (!await _authorizationService.CanControlDeviceAsync(userId, deviceId))
                 return Forbid("You can only control devices in your assigned room");
 
-            var success = await _mediator.Send(new ControlDeviceCommand(deviceId, request.Command, request.Value, tenantId.Value));
+            var success = await _mediator.Send(new ControlDeviceCommand(deviceId, request.Command, request.Value));
             if (!success) return BadRequest("Control command failed");
 
             return Ok(new { 

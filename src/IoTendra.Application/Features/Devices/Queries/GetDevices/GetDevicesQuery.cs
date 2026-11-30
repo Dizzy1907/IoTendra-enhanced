@@ -62,7 +62,6 @@ namespace IoTendra.Application.Features.Devices.Queries.GetDevices
                     IsActive = d.IsActive,
                     LastSeen = d.LastSeen,
                     SerialNumber = d.SerialNumber,
-                    TenantId = d.TenantId,
                     SubAccountId = d.SubAccountId,
                     Room = d.Room,
                     SensorType = d.SensorType,

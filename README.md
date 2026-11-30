@@ -33,7 +33,7 @@ IoTendra, modern akıllı ev sistemleri için tasarlanmış, **kurumsal düzeyde
 - 🏠 **3D Ev Görselleştirmesi**: Three.js ile gerçekçi 3D ev modeli, WASD kontrolleri, kapı/pencere etkileşimi
 - 🎙️ **Sesli Komutlar**: "Mutfak", "Salon", "Ayarlar" gibi sesli navigasyon
 - 📱 **Çoklu Platform**: Angular Web App + Flutter Mobile App (iOS & Android)
-- 👥 **Multi-Tenant**: Birden fazla ev/kuruluş desteği, rol tabanlı erişim kontrolü (RBAC)
+- 👥 **Rol Tabanlı Erişim (RBAC)**: Oda ve cihaz bazında kullanıcı yetkileri
 - 🔔 **Gerçek Zamanlı Bildirimler**: SignalR ile anlık uyarılar ve durum değişiklikleri
 
 ---
@@ -98,7 +98,7 @@ IoTendra, modern akıllı ev sistemleri için tasarlanmış, **kurumsal düzeyde
 ├────────────────────┬────────────────────────────────────────┤
 │  MongoDB           │  SQLite (EF Core)                       │
 │  - SensorReading   │  - User, Role, Permission              │
-│  - AuditLog        │  - Device, Tenant                       │
+│  - AuditLog        │  - Device, SubAccount (Oda)             │
 │  (Time-Series)     │  - AutomationRule, Scene               │
 └────────────────────┴────────────────────────────────────────┘
 ```
@@ -124,8 +124,7 @@ IoTendra, modern akıllı ev sistemleri için tasarlanmış, **kurumsal düzeyde
 | **MQTT Entegrasyonu** | Fiziksel sensörlerden veri toplama | ✅ |
 | **SignalR Hub** | Gerçek zamanlı bildirimler ve durum güncellemeleri | ✅ |
 | **Otomasyon Motoru** | Koşullu kurallar (If-Then-Else) | ✅ |
-| **Multi-Tenant** | Birden fazla ev/kuruluş desteği | ✅ |
-| **RBAC** | Rol tabanlı erişim kontrolü (SystemAdmin, TenantAdmin, Manager, Operator, Viewer, Child) | ✅ |
+| **RBAC** | Rol tabanlı erişim kontrolü (Admin, HomeOwner, Adult, Child) | ✅ |
 | **JWT Auth** | Güvenli kimlik doğrulama | ✅ |
 | **Hybrid Database** | MongoDB (sensor data) + SQLite (reference data) | ✅ |
 | **Health Checks** | `/health` endpoint ile sistem sağlığı kontrolü | ✅ |
@@ -373,6 +372,7 @@ Bu branch, IoTendra projesinin **en güncel ve kararlı** sürümünü içermekt
 - [ ] **Gelişmiş Otomasyon**: Zamanlayıcı, hava durumu API entegrasyonu
 - [ ] **WebRTC Video**: IP kamera entegrasyonu
 - [ ] **Multi-Language**: i18n desteği (TR/EN)
+- [ ] **Multi-Tenant**: Airbnb ev sahipleri ve otel yöneticileri için birden fazla ev/kuruluş desteği
 - [ ] **Cloud Deployment**: Azure/AWS hazırlıkları
 - [ ] **Redis Caching**: Performans optimizasyonu
 
@@ -493,9 +493,7 @@ IoTendra-SonRevize/
 ├── docker-compose.yml                      # 🐳 MongoDB + Mosquitto
 ├── README.md                               # 📖 Bu dosya
 ├── SETUP.md                                # 🛠️ Kurulum rehberi
-├── ROLE_SYSTEM_SUMMARY.md                  # 👥 Rol sistemi açıklaması
-├── RULE_EXAMPLES.md                        # 🤖 Otomasyon örnekleri
-└── SENSOR_HEALTH_CHECKS.md                 # 🩺 Sensör sağlık kontrolleri
+└── docs/                                   # 📚 Rol sistemi, kurallar, sensör sağlığı, rapor
 ```
 
 ---

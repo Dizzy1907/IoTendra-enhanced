@@ -48,7 +48,6 @@ namespace IoTendra.Application.Features.Auth.Commands.Login
             // 2. Retrieve user (timing-safe query)
             var user = await _context.Users
                 .Include(u => u.UserRole)
-                .Include(u => u.Tenant)
                 .FirstOrDefaultAsync(u => u.UserName == request.Username, ct);
 
             // 3. Timing-safe password verification
@@ -99,8 +98,7 @@ namespace IoTendra.Application.Features.Auth.Commands.Login
                 user.Id.ToString(),
                 user.Email,
                 user.UserName,
-                user.UserRole.Name,
-                user.TenantId.ToString()
+                user.UserRole.Name
             );
 
             // 7. Audit successful login
@@ -124,7 +122,6 @@ namespace IoTendra.Application.Features.Auth.Commands.Login
                     UserName = user.UserName,
                     Email = user.Email,
                     Role = user.UserRole.Name,
-                    TenantId = user.TenantId,
                     ProfilePictureUrl = user.ProfilePictureUrl,
                     PhoneNumber = user.PhoneNumber,
                     Preferences = user.Preferences,

@@ -81,21 +81,6 @@ namespace IoTendra.Infrastructure.Persistence
         public static async Task SeedAdminUserAsync(ApplicationDbContext context)
         {
 
-            // 1. Ensure System Tenant Exists
-            var systemTenant = await context.Tenants.FirstOrDefaultAsync(t => t.Name == "System Owner");
-            if (systemTenant == null)
-            {
-                systemTenant = new Tenant 
-                { 
-                    Name = "System Owner", 
-                    OwnerContact = "admin@iotendra.com", 
-                    MaxUsers = 100, 
-                    MaxDevices = 100 
-                };
-                context.Tenants.Add(systemTenant);
-                await context.SaveChangesAsync(); // Save to get Id
-            }
-
             // 2. Ensure System Admin Role Exists
             await SeedSystemRolesAsync(context);
             var systemAdminRole = await context.Roles.FirstAsync(r => r.Type == RoleType.Admin);
@@ -105,7 +90,7 @@ namespace IoTendra.Infrastructure.Persistence
             if (adminUser == null)
             {
                 var passwordHash = HashPassword("123456");
-                adminUser = new User("admin", "admin@iotendra.com", systemTenant.Id, systemAdminRole.Id);
+                adminUser = new User("admin", "admin@iotendra.com", systemAdminRole.Id);
                 adminUser.SetPassword(passwordHash);
                 context.Users.Add(adminUser);
             }
@@ -126,7 +111,7 @@ namespace IoTendra.Infrastructure.Persistence
                 if (managerRole != null) 
                 {
                     var passwordHash = HashPassword("123456");
-                    managerUser = new User("manager", "manager@iotendra.com", systemTenant.Id, managerRole.Id);
+                    managerUser = new User("manager", "manager@iotendra.com", managerRole.Id);
                     managerUser.SetPassword(passwordHash);
                     context.Users.Add(managerUser);
                 }
@@ -172,9 +157,6 @@ namespace IoTendra.Infrastructure.Persistence
 
         public static async Task SeedDevicesAsync(ApplicationDbContext context)
         {
-            
-            // Get System Tenant for claiming devices
-            var systemTenant = await context.Tenants.FirstOrDefaultAsync(t => t.Name == "System Owner");
             
             // Device definitions: (Name, SerialNumber, MqttTopic, Type, Room)
             var devicesToSeed = new (string Name, string Serial, string Topic, DeviceType Type, string Room)[]
@@ -261,24 +243,19 @@ namespace IoTendra.Infrastructure.Persistence
             foreach (var roomName in roomsToEnsure)
             {
                 // 1. Resolve Room (SubAccount)
-                SubAccount? room = null;
-                if (systemTenant != null)
+                var room = await context.SubAccounts
+                    .FirstOrDefaultAsync(s => s.Name == roomName);
+                
+                if (room == null)
                 {
-                    room = await context.SubAccounts
-                        .FirstOrDefaultAsync(s => s.Name == roomName && s.TenantId == systemTenant.Id);
-                    
-                    if (room == null)
-                    {
-                        room = new SubAccount 
-                        { 
-                            Name = roomName, 
-                            TenantId = systemTenant.Id,
-                            Description = "Auto-created room via Seeder" 
-                        };
-                        context.SubAccounts.Add(room);
-                        // Save immediately to ensure ID is generated if we were adding devices
-                        await context.SaveChangesAsync(); 
-                    }
+                    room = new SubAccount 
+                    { 
+                        Name = roomName, 
+                        Description = "Auto-created room via Seeder" 
+                    };
+                    context.SubAccounts.Add(room);
+                    // Save immediately to ensure ID is generated if we were adding devices
+                    await context.SaveChangesAsync(); 
                 }
             }
 
@@ -287,17 +264,16 @@ namespace IoTendra.Infrastructure.Persistence
             {
                 // 1. Resolve Room (SubAccount)
                 SubAccount? room = null;
-                if (!string.IsNullOrEmpty(roomName) && systemTenant != null)
+                if (!string.IsNullOrEmpty(roomName))
                 {
                     room = await context.SubAccounts
-                        .FirstOrDefaultAsync(s => s.Name == roomName && s.TenantId == systemTenant.Id);
+                        .FirstOrDefaultAsync(s => s.Name == roomName);
                     
                     if (room == null)
                     {
                         room = new SubAccount 
                         { 
                             Name = roomName, 
-                            TenantId = systemTenant.Id,
                             Description = "Auto-created room via Seeder" 
                         };
                         context.SubAccounts.Add(room);
@@ -312,25 +288,13 @@ namespace IoTendra.Infrastructure.Persistence
                 if (device == null)
                 {
                     device = new Device(name, serial, topic, type, roomName);
-                    if (systemTenant != null)
-                    {
-                        device.Claim(systemTenant.Id);
-                    }
                     isNew = true;
                 }
 
                 // 3. Ensure Room Assignment is correct (Self-healing)
                 if (room != null && device.SubAccountId != room.Id)
                 {
-                   // We need to use reflection or a new method because AssignToSubAccount checks for Claim but we just claimed it.
-                   // Actually AssignToSubAccount works if claimed.
-                   try 
-                   {
-                        device.AssignToSubAccount(room.Id);
-                   }
-                   catch (Exception ex)
-                   {
-                   }
+                    device.AssignToSubAccount(room.Id);
                 }
 
                 // 4. Update SensorType for sensors (Seeder logic)

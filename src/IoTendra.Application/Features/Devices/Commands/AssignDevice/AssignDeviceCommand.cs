@@ -11,13 +11,11 @@ namespace IoTendra.Application.Features.Devices.Commands.AssignDevice
     {
         public Guid DeviceId { get; set; }
         public Guid SubAccountId { get; set; }
-        public Guid TenantId { get; set; }
 
-        public AssignDeviceCommand(Guid deviceId, Guid subAccountId, Guid tenantId)
+        public AssignDeviceCommand(Guid deviceId, Guid subAccountId)
         {
             DeviceId = deviceId;
             SubAccountId = subAccountId;
-            TenantId = tenantId;
         }
     }
 
@@ -33,12 +31,12 @@ namespace IoTendra.Application.Features.Devices.Commands.AssignDevice
         public async Task<bool> Handle(AssignDeviceCommand request, CancellationToken cancellationToken)
         {
             var device = await _context.Devices
-                .FirstOrDefaultAsync(d => d.Id == request.DeviceId && d.TenantId == request.TenantId, cancellationToken);
+                .FirstOrDefaultAsync(d => d.Id == request.DeviceId, cancellationToken);
             
             if (device == null) return false;
 
             var subAccount = await _context.SubAccounts
-                .FirstOrDefaultAsync(s => s.Id == request.SubAccountId && s.TenantId == request.TenantId, cancellationToken);
+                .FirstOrDefaultAsync(s => s.Id == request.SubAccountId, cancellationToken);
             
             if (subAccount == null) return false;
 

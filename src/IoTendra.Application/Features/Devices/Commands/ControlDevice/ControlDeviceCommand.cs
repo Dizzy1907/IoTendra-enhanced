@@ -13,14 +13,12 @@ namespace IoTendra.Application.Features.Devices.Commands.ControlDevice
         public Guid DeviceId { get; set; }
         public string Command { get; set; } = string.Empty;
         public object? Value { get; set; }
-        public Guid TenantId { get; set; }
 
-        public ControlDeviceCommand(Guid deviceId, string command, object? value, Guid tenantId)
+        public ControlDeviceCommand(Guid deviceId, string command, object? value)
         {
             DeviceId = deviceId;
             Command = command;
             Value = value;
-            TenantId = tenantId;
         }
     }
 
@@ -43,7 +41,7 @@ namespace IoTendra.Application.Features.Devices.Commands.ControlDevice
         public async Task<bool> Handle(ControlDeviceCommand request, CancellationToken cancellationToken)
         {
             var device = await _context.Devices
-                .FirstOrDefaultAsync(d => d.Id == request.DeviceId && d.TenantId == request.TenantId, cancellationToken);
+                .FirstOrDefaultAsync(d => d.Id == request.DeviceId, cancellationToken);
 
             if (device == null) return false;
 
@@ -58,7 +56,7 @@ namespace IoTendra.Application.Features.Devices.Commands.ControlDevice
                     if (!string.IsNullOrEmpty(pairWindowName))
                     {
                         var pairWindow = await _context.Devices
-                            .FirstOrDefaultAsync(d => d.Name == pairWindowName && d.TenantId == request.TenantId, cancellationToken);
+                            .FirstOrDefaultAsync(d => d.Name == pairWindowName, cancellationToken);
 
                         if (pairWindow != null && pairWindow.IsActive)
                         {

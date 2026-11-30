@@ -66,7 +66,6 @@ namespace IoTendra.Application.Features.Devices.Queries.GetDeviceById
                 IsActive = device.IsActive,
                 LastSeen = device.LastSeen,
                 SerialNumber = device.SerialNumber,
-                TenantId = device.TenantId,
                 SubAccountId = device.SubAccountId,
                 Room = device.Room,
                 ReadingCount = 0, // Not needed for detail view usually, or query separately if needed

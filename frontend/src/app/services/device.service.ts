@@ -17,18 +17,12 @@ export interface Device {
     sensorType?: string;
     isActive: boolean;
     lastSeen?: string;
-    tenantId?: string;
     subAccountId?: string;
     subAccount?: {
         name: string;
     };
-    isUnclaimed?: boolean;
     room?: string;
     mqttTopic?: string;
-}
-
-export interface ClaimDeviceRequest {
-    serialNumber: string;
 }
 
 export interface AssignDeviceRequest {
@@ -59,15 +53,6 @@ export class DeviceService {
 
     getMyDevices(): Observable<Device[]> {
         return this.http.get<Device[]>(this.apiUrl);
-    }
-
-    getInventory(): Observable<Device[]> {
-        return this.http.get<Device[]>(`${this.apiUrl}/inventory`);
-    }
-
-    claimDevice(serialNumber: string): Observable<any> {
-        const payload: ClaimDeviceRequest = { serialNumber };
-        return this.http.post(`${this.apiUrl}/claim`, payload);
     }
 
     assignDevice(deviceId: string, subAccountId: string): Observable<any> {

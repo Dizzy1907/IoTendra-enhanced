@@ -14,9 +14,7 @@ namespace IoTendra.Application.Common.Interfaces
         DbSet<Device> Devices { get; }
         DbSet<AutomationRule> AutomationRules { get; }
         DbSet<User> Users { get; }
-        DbSet<Tenant> Tenants { get; }
         DbSet<SubAccount> SubAccounts { get; }
-        DbSet<RoleTemplate> RoleTemplates { get; }
         
         // New role-based authorization entities
         DbSet<Role> Roles { get; }

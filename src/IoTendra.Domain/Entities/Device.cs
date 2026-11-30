@@ -15,10 +15,7 @@ namespace IoTendra.Domain.Entities
         public string? Room { get; private set; }
         public bool IsActive { get; private set; }
         
-        // Ownership & Location
-        public Guid? TenantId { get; private set; }
-        public virtual Tenant? Tenant { get; private set; }
-
+        // Location
         public Guid? SubAccountId { get; private set; }
         public virtual SubAccount? SubAccount { get; private set; }
 
@@ -39,15 +36,8 @@ namespace IoTendra.Domain.Entities
             IsActive = true;
         }
 
-        public void Claim(Guid tenantId)
-        {
-            if (TenantId != null) throw new InvalidOperationException("Device is already claimed.");
-            TenantId = tenantId;
-        }
-
         public void AssignToSubAccount(Guid subAccountId)
         {
-            if (TenantId == null) throw new InvalidOperationException("Device must be claimed by a tenant first.");
             SubAccountId = subAccountId;
         }
 

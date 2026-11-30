@@ -43,9 +43,9 @@ namespace IoTendra.Api.Services
             return await _context.Users.ToListAsync();
         }
 
-        public async Task<string> CreateUserAsync(string username, string email, Guid tenantId, Guid roleId, string adminUsername)
+        public async Task<string> CreateUserAsync(string username, string email, Guid roleId, string adminUsername)
         {
-            var user = new User(username, email, tenantId, roleId);
+            var user = new User(username, email, roleId);
             
             // Generate Activation Token using secure generator
             var token = _tokenGenerator.GenerateActivationToken();
@@ -57,7 +57,7 @@ namespace IoTendra.Api.Services
             _context.Users.Add(user);
             await _context.SaveChangesAsync(CancellationToken.None);
             
-            await LogActivityAsync(username, "USER_CREATED", adminUsername, $"Role: {roleId}, Tenant: {tenantId}, Status: Pending");
+            await LogActivityAsync(username, "USER_CREATED", adminUsername, $"Role: {roleId}, Status: Pending");
             
             return token; // Return plaintext token to Admin
         }
@@ -118,14 +118,6 @@ namespace IoTendra.Api.Services
 
             var subAccount = await _context.SubAccounts.FindAsync(subAccountId);
             if (subAccount == null) return false;
-
-            // Security Check: Ensure User and SubAccount are in the same Tenant
-            if (user.TenantId != subAccount.TenantId) 
-            {
-               // Depending on policy, we might want to return false or throw.
-               // For now, return false to indicate failure.
-               return false;
-            }
 
             user.AssignSubAccount(subAccountId);
             await _context.SaveChangesAsync(CancellationToken.None);

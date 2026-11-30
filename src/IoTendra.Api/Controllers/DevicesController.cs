@@ -4,9 +4,7 @@ using IoTendra.Application.DTOs;
 using IoTendra.Application.Features.Devices.Queries.GetDevices;
 using IoTendra.Application.Features.Devices.Queries.GetActiveDevices;
 using IoTendra.Application.Features.Devices.Queries.GetDeviceById;
-using IoTendra.Application.Features.Devices.Queries.GetInventory;
 using IoTendra.Application.Features.Devices.Commands.RegisterDevice;
-using IoTendra.Application.Features.Devices.Commands.ClaimDevice;
 using IoTendra.Application.Features.Devices.Commands.AssignDevice;
 using IoTendra.Application.Features.Devices.Commands.UnassignDevice;
 using IoTendra.Application.Features.Devices.Commands.ControlDevice;
@@ -26,16 +24,13 @@ namespace IoTendra.Api.Controllers
     public class DevicesController : ControllerBase
     {
         private readonly IMediator _mediator;
-        private readonly ITenantService _tenantService;
         private readonly IoTendra.Application.Interfaces.ICurrentUserService _currentUser;
 
         public DevicesController(
             IMediator mediator, 
-            ITenantService tenantService,
             IoTendra.Application.Interfaces.ICurrentUserService currentUser)
         {
             _mediator = mediator;
-            _tenantService = tenantService;
             _currentUser = currentUser;
         }
 
@@ -68,32 +63,10 @@ namespace IoTendra.Api.Controllers
             return CreatedAtAction(nameof(GetById), new { id = result.Id }, result);
         }
 
-        [HttpGet("inventory")]
-        public async Task<ActionResult<IEnumerable<DeviceDto>>> GetInventory()
-        {
-            var result = await _mediator.Send(new GetInventoryQuery());
-            return Ok(result);
-        }
-
-        [HttpPost("claim")]
-        public async Task<ActionResult> Claim([FromBody] ClaimDeviceRequestDto request)
-        {
-            var tenantId = _tenantService.TenantId;
-            if (tenantId == null) return Unauthorized("Tenant ID not found");
-
-            var success = await _mediator.Send(new ClaimDeviceCommand(request.SerialNumber, tenantId.Value));
-            if (!success) return BadRequest("Could not claim device. Invalid serial number or already claimed.");
-            
-            return Ok(new { message = "Device claimed successfully" });
-        }
-
         [HttpPut("{id}/assign")]
         public async Task<ActionResult> Assign(Guid id, [FromBody] AssignDeviceRequestDto request)
         {
-            var tenantId = _tenantService.TenantId;
-            if (tenantId == null) return Unauthorized();
-
-            var success = await _mediator.Send(new AssignDeviceCommand(id, request.SubAccountId, tenantId.Value));
+            var success = await _mediator.Send(new AssignDeviceCommand(id, request.SubAccountId));
             if (!success) return BadRequest("Assignment failed.");
             
             return Ok(new { message = "Device assigned successfully" });
@@ -102,10 +75,7 @@ namespace IoTendra.Api.Controllers
         [HttpPut("{id}/unassign")]
         public async Task<ActionResult> Unassign(Guid id)
         {
-            var tenantId = _tenantService.TenantId;
-            if (tenantId == null) return Unauthorized();
-
-            var success = await _mediator.Send(new UnassignDeviceCommand(id, tenantId.Value));
+            var success = await _mediator.Send(new UnassignDeviceCommand(id));
             if (!success) return BadRequest("Unassignment failed.");
             
             return Ok(new { message = "Device unassigned successfully" });
@@ -114,10 +84,7 @@ namespace IoTendra.Api.Controllers
         [HttpPost("{id}/control")]
         public async Task<ActionResult> Control(Guid id, [FromBody] DeviceControlRequestDto request)
         {
-            var tenantId = _tenantService.TenantId;
-            if (tenantId == null) return Unauthorized();
-
-            var success = await _mediator.Send(new ControlDeviceCommand(id, request.Command, request.Value, tenantId.Value));
+            var success = await _mediator.Send(new ControlDeviceCommand(id, request.Command, request.Value));
             if (!success) return BadRequest("Control command failed.");
             
             return Ok(new { success = true, command = request.Command });
@@ -126,8 +93,7 @@ namespace IoTendra.Api.Controllers
         [HttpPut("{id}/rename")]
         public async Task<ActionResult> Rename(Guid id, [FromBody] RenameDeviceRequestDto request)
         {
-            var tenantId = _tenantService.TenantId;
-            var success = await _mediator.Send(new RenameDeviceCommand(id, request.NewName, tenantId));
+            var success = await _mediator.Send(new RenameDeviceCommand(id, request.NewName));
             if (!success) return BadRequest("Could not rename device.");
             
             return Ok(new { message = "Device renamed successfully" });
@@ -136,8 +102,7 @@ namespace IoTendra.Api.Controllers
         [HttpPut("{id}/sensor-type")]
         public async Task<ActionResult> UpdateSensorType(Guid id, [FromBody] UpdateSensorTypeRequestDto request)
         {
-            var tenantId = _tenantService.TenantId;
-            var success = await _mediator.Send(new UpdateSensorTypeCommand(id, request.SensorType, tenantId));
+            var success = await _mediator.Send(new UpdateSensorTypeCommand(id, request.SensorType));
             if (!success) return BadRequest("Could not update sensor type.");
             
             return Ok(new { message = "Sensor type updated successfully" });

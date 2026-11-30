@@ -183,7 +183,6 @@ namespace IoTendra.Infrastructure.Services
             if (user.UserRole.Type == RoleType.Admin || user.UserRole.Type == RoleType.HomeOwner)
             {
                 return await _context.SubAccounts
-                    .Where(s => s.TenantId == user.TenantId)
                     .Select(s => s.Id)
                     .ToListAsync();
             }
@@ -208,7 +207,6 @@ namespace IoTendra.Infrastructure.Services
             if (user.UserRole.Type == RoleType.Admin || user.UserRole.Type == RoleType.HomeOwner)
             {
                 return await _context.Devices
-                    .Where(d => d.TenantId == user.TenantId)
                     .Select(d => d.Id)
                     .ToListAsync();
             }
@@ -233,7 +231,7 @@ namespace IoTendra.Infrastructure.Services
                     .ToList();
 
                 var devicesInAllowedRooms = await _context.Devices
-                    .Where(d => d.TenantId == user.TenantId && d.SubAccountId != null && allowedRoomGuids.Contains(d.SubAccountId.Value))
+                    .Where(d => d.SubAccountId != null && allowedRoomGuids.Contains(d.SubAccountId.Value))
                     .Select(d => d.Id)
                     .ToListAsync();
 

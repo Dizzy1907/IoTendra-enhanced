@@ -83,7 +83,6 @@ mosquitto/data/
 example-component.ts
 
 # EF Core
-**/Migrations/*.Designer.cs
 EfCliTemp/
 
 # History
@@ -111,3 +110,12 @@ src/IoTendra.Api/wwwroot/uploads/
 # User config
 src/IoTendra.Api/.config/
 src/IoTendra.Api/appsettings.Development.json
+
+node_modules/
+build_log*.txt
+
+# Graphify output
+graphify-out/
+
+# Brainstorm mockups
+.superpowers/

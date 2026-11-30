@@ -15,14 +15,6 @@ namespace IoTendra.Application.DTOs
     }
 
     /// <summary>
-    /// Request DTO for claiming a device
-    /// </summary>
-    public class ClaimDeviceRequestDto
-    {
-        public string SerialNumber { get; set; } = string.Empty;
-    }
-
-    /// <summary>
     /// Request DTO for assigning a device to a sub-account
     /// </summary>
     public class AssignDeviceRequestDto

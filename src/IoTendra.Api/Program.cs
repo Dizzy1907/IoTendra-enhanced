@@ -103,7 +103,6 @@ builder.Services.AddScoped<IAuditLogRepository, MongoAuditLogRepository>();
 builder.Services.AddScoped<IApplicationDbContext>(provider => provider.GetRequiredService<ApplicationDbContext>());
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<IoTendra.Application.Interfaces.ICurrentUserService, IoTendra.Infrastructure.Services.CurrentUserService>();
-builder.Services.AddScoped<ITenantService, TenantService>();
 builder.Services.AddScoped<ISubAccountService, SubAccountService>();
 
 // Role-based authorization services
@@ -149,7 +148,6 @@ builder.Services.AddValidatorsFromAssemblyContaining<IoTendra.Application.Featur
 
 
 // --- 2. JWT Authentication ---
-builder.Services.AddScoped<TenantManagementService>();
 builder.Services.AddScoped<ISecurityService, SecurityService>();
 builder.Services.AddScoped<JwtService>();
 
@@ -272,7 +270,7 @@ using (var scope = app.Services.CreateScope())
             logger.LogWarning(ex, "Failed to initialize system roles");
         }
 
-        // Seed system tenant and admin user
+        // Seed admin user
         try {
             await DatabaseSeeder.SeedAdminUserAsync(context);
         } catch (Exception ex) {

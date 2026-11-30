@@ -11,7 +11,6 @@ namespace IoTendra.Application.DTOs
         public bool IsActive { get; set; }
         public DateTime? LastSeen { get; set; }
         public string? SerialNumber { get; set; }
-        public Guid? TenantId { get; set; }
         public Guid? SubAccountId { get; set; }
         public string? Room { get; set; }
         public string? SensorType { get; set; } // For sensor devices

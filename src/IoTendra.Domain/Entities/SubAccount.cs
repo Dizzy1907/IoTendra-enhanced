@@ -6,9 +6,6 @@ namespace IoTendra.Domain.Entities
     public class SubAccount
     {
         public Guid Id { get; set; } = Guid.NewGuid();
-        
-        public Guid TenantId { get; set; }
-        public virtual Tenant Tenant { get; set; } = null!;
 
         public string Name { get; set; } = string.Empty; // e.g. "Main House", "Summer House"
         public string? Description { get; set; }
