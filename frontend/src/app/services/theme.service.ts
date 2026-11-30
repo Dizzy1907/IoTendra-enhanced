@@ -31,6 +31,9 @@ export class ThemeService {
       put: body => firstValueFrom(this.http.put(this.prefsUrl, body)),
     },
     () => this.state(),
+    console.warn,
+    // One queue for every writer of the preferences blob; the cache follows what was written.
+    { serialize: job => this.auth.enqueuePrefs(job), onSaved: merged => this.auth.cachePreferences(merged) },
   );
 
   constructor() {
@@ -58,7 +61,7 @@ export class ThemeService {
   set(partial: Partial<ThemeState>): void {
     this.sync.noteLocalChange();
     this.applyState({ ...this.state(), ...partial });
-    if (this.auth.isLoggedIn) void this.sync.save().then(ok => { if (ok) void this.auth.refreshPreferences(); });
+    if (this.auth.isLoggedIn) void this.sync.save();
   }
 
   private applyState(next: ThemeState): void {

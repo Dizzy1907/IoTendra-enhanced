@@ -48,7 +48,7 @@ const ACCENT_NAMES: Record<Accent, string> = { amber: 'Amber', sage: 'Sage', sky
 
         <form class="form" (ngSubmit)="saveAccount()">
           <ui-field label="Username" [error]="nameError()">
-            <input name="userName" autocomplete="username" [(ngModel)]="userName" />
+            <input name="userName" autocomplete="username" [(ngModel)]="userName" [disabled]="!canRename()" />
           </ui-field>
           @if (!isChild()) {
             <ui-field label="Email" hint="Your email is used to sign in and cannot be changed here.">
@@ -107,7 +107,7 @@ const ACCENT_NAMES: Record<Accent, string> = { amber: 'Amber', sage: 'Sage', sky
                   <label class="accent" [class.is-picked]="theme.state().accent === a">
                     <input type="radio" name="accent" class="visually-hidden" [value]="a" [checked]="theme.state().accent === a" (change)="theme.set({ accent: a })" />
                     <span class="swatch" [attr.data-accent]="a" aria-hidden="true">
-                      @if (theme.state().accent === a) { <ui-icon name="check" [size]="14" /> }
+                      @if (theme.state().accent === a) { <span class="tick"><ui-icon name="check" [size]="12" /></span> }
                     </span>
                     <span class="accent-name">{{ names[a] }}</span>
                   </label>
@@ -167,6 +167,8 @@ const ACCENT_NAMES: Record<Accent, string> = { amber: 'Amber', sage: 'Sage', sky
     .accent.is-picked { border: 2px solid var(--focus); padding: 3px 11px 3px 5px; font-weight: var(--weight-semibold); }
     .accent:has(input:focus-visible) { outline: var(--focus-w) solid var(--focus); outline-offset: 2px; }
     .swatch { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--accent-strong); color: var(--accent-ink); border: var(--border-w) solid var(--line); }
+    /* The check sits on a surface chip so it reads against every accent (ink on surface passes AA). */
+    .tick { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--surface); color: var(--ink); }
     .accent-name { font-size: var(--text-sm); }
 
     .preview { position: sticky; top: calc(var(--sheet-top, 64px) + 12px); }
@@ -201,6 +203,7 @@ export class ProfileComponent {
 
   protected user = toSignal(this.auth.currentUser$, { initialValue: this.auth.currentUser });
   protected isChild = computed(() => this.user()?.role === 'Child');
+  protected canRename = computed(() => this.user()?.role === 'Admin' || this.isChild());
   protected initial = computed(() => (this.user()?.userName ?? '?').charAt(0).toUpperCase());
 
   protected userName = this.auth.currentUser?.userName ?? '';
@@ -212,10 +215,15 @@ export class ProfileComponent {
   protected notify = signal<NotificationPrefs>(parseNotificationPrefs(this.auth.currentUser?.preferences));
   protected notifyError = signal('');
   protected lampOn = signal(true);
+  /** Set once a notification was changed here, so the initial refresh cannot overwrite it. */
+  private touched = false;
+  private photoBefore: string | undefined;
 
   constructor() {
     // Take the server's copy so changes from another device show up; the cache is updated too.
-    void this.auth.refreshPreferences().then(raw => raw !== null && this.notify.set(parseNotificationPrefs(raw)));
+    void this.auth.refreshPreferences().then(raw => {
+      if (raw !== null && !this.touched) this.notify.set(parseNotificationPrefs(raw));
+    });
   }
 
   protected setMode(value: string): void {
@@ -254,6 +262,7 @@ export class ProfileComponent {
     if (!file) return;
     this.uploading.set(true);
     try {
+      this.photoBefore = this.user()?.profilePictureUrl;
       const { url } = await firstValueFrom(this.auth.uploadPhoto(file));
       // The upload only stores the file; saving the profile attaches it to the account.
       await firstValueFrom(
@@ -261,6 +270,7 @@ export class ProfileComponent {
       );
       this.toast.show('Photo updated', 'info');
     } catch {
+      this.auth.restoreCachedPhoto(this.photoBefore);
       this.toast.show('The photo was not uploaded. Choose a smaller JPG or PNG and try again.', 'error');
     } finally {
       this.uploading.set(false);
@@ -268,13 +278,15 @@ export class ProfileComponent {
   }
 
   protected async saveNotify(patch: Partial<NotificationPrefs>): Promise<void> {
-    const before = this.notify();
-    this.notify.set({ ...before, ...patch });
+    this.touched = true;
+    const current = this.notify();
+    const before = Object.fromEntries(Object.keys(patch).map(k => [k, current[k as keyof NotificationPrefs]]));
+    this.notify.set({ ...current, ...patch });
     this.notifyError.set('');
     try {
       await this.auth.savePreferences({ ...patch });
     } catch {
-      this.notify.set(before);
+      this.notify.update(n => ({ ...n, ...before })); // only this save's keys
       this.notifyError.set('That change was not saved. Check your connection and try again.');
     }
   }

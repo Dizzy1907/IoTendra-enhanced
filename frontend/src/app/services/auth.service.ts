@@ -3,6 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { BehaviorSubject, Observable, firstValueFrom, tap, map } from 'rxjs';
 import { mergePrefs } from '../profile/notification-prefs';
+import { createSerializer } from '../theme/theme-prefs';
 
 export const API_BASE_URL = new InjectionToken<string>('API_BASE_URL');
 
@@ -175,33 +176,53 @@ export class AuthService {
     return new BehaviorSubject({});
   }
 
-  /** Reads the server's preferences and refreshes the cached user, so cache and server agree after theme or notification saves. */
-  async refreshPreferences(): Promise<string | null> {
-    try {
-      const raw = await firstValueFrom(this.http.get(this.prefsUrl, { responseType: 'text' }));
-      this.cachePreferences(raw);
-      return raw;
-    } catch {
-      return null;
-    }
+  private prefsQueue = createSerializer();
+
+  /** Every read-merge-write of the preferences blob (theme and notifications) must run through here, one at a time. */
+  enqueuePrefs<T>(job: () => Promise<T>): Promise<T> {
+    return this.prefsQueue(job);
+  }
+
+  /** Reads the server's preferences (queued, so it never lands between another save's read and write) and refreshes the cache. */
+  refreshPreferences(): Promise<string | null> {
+    return this.enqueuePrefs(async () => {
+      try {
+        const raw = await firstValueFrom(this.http.get(this.prefsUrl, { responseType: 'text' }));
+        this.cachePreferences(raw);
+        return raw;
+      } catch {
+        return null;
+      }
+    });
   }
 
   /** Read-merge-write: fetches the stored blob, changes only `patch`'s keys, writes the full object back. Throws on failure. */
-  async savePreferences(patch: Record<string, unknown>): Promise<void> {
-    const raw = await firstValueFrom(this.http.get(this.prefsUrl, { responseType: 'text' }));
-    const merged = mergePrefs(raw, patch);
-    await firstValueFrom(this.http.put(this.prefsUrl, JSON.parse(merged)));
-    this.cachePreferences(merged);
+  savePreferences(patch: Record<string, unknown>): Promise<void> {
+    return this.enqueuePrefs(async () => {
+      const raw = await firstValueFrom(this.http.get(this.prefsUrl, { responseType: 'text' }));
+      const merged = mergePrefs(raw, patch);
+      await firstValueFrom(this.http.put(this.prefsUrl, JSON.parse(merged)));
+      this.cachePreferences(merged);
+    });
   }
 
   private get prefsUrl(): string {
     return this.authRoot.replace('/auth', '/Profile/preferences');
   }
 
-  private cachePreferences(raw: string): void {
+  cachePreferences(raw: string): void {
     const user = this.currentUserSubject.value;
     if (!user) return;
     const updated = { ...user, preferences: raw };
+    localStorage.setItem(this.STORAGE_USER, JSON.stringify(updated));
+    this.currentUserSubject.next(updated);
+  }
+
+  /** Puts the cached photo URL back (used when saving a newly uploaded photo to the profile fails). */
+  restoreCachedPhoto(url: string | undefined): void {
+    const user = this.currentUserSubject.value;
+    if (!user) return;
+    const updated = { ...user, profilePictureUrl: url };
     localStorage.setItem(this.STORAGE_USER, JSON.stringify(updated));
     this.currentUserSubject.next(updated);
   }

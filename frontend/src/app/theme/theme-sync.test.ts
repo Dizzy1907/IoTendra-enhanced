@@ -109,3 +109,32 @@ test('login load GET failure: warning, null', async () => {
   assert.equal(await t.sync.loadForLogin(), null);
   assert.equal(t.warnings.length, 1);
 });
+
+import { createSerializer } from './theme-prefs.ts';
+import { mergePrefs } from '../profile/notification-prefs.ts';
+
+test('one queue: interleaved theme and notification saves keep both keys', async () => {
+  let stored = '{"emailOnAlert":true}';
+  const delay = (ms: number) => new Promise(r => setTimeout(r, ms));
+  const api: PrefsApi = {
+    get: async () => { await delay(10); return stored; },
+    put: async body => { await delay(5); stored = JSON.stringify(body); },
+  };
+  const serialize = createSerializer();
+  const state: ThemeState = { mode: 'dark', accent: 'sage', colorblind: true };
+  const sync = new ThemeSync(api, () => state, () => {}, { serialize });
+  const notify = (patch: Record<string, unknown>) =>
+    serialize(async () => { const raw = await api.get(); await api.put(JSON.parse(mergePrefs(raw, patch))); });
+  await Promise.all([sync.save(), notify({ notifyBySms: true }), notify({ tempUnit: 'F' }), sync.save()]);
+  assert.deepEqual(JSON.parse(stored), { emailOnAlert: true, themeMode: 'dark', accent: 'sage', colorblind: true, notifyBySms: true, tempUnit: 'F' });
+});
+
+test('a failed job does not block the queue', async () => {
+  const serialize = createSerializer();
+  const order: string[] = [];
+  const a = serialize(async () => { order.push('a'); throw new Error('x'); });
+  const b = serialize(async () => { order.push('b'); return 1; });
+  await assert.rejects(a);
+  assert.equal(await b, 1);
+  assert.deepEqual(order, ['a', 'b']);
+});

@@ -52,6 +52,18 @@ export function hasThemePrefs(raw: string | null | undefined): boolean {
   return THEME_KEYS.some(k => k in p);
 }
 
+/** Runs jobs one at a time, in call order; a failed job does not stop the ones after it. */
+export type Serializer = <T>(job: () => Promise<T>) => Promise<T>;
+
+export function createSerializer(): Serializer {
+  let tail: Promise<unknown> = Promise.resolve();
+  return job => {
+    const run = tail.then(job, job);
+    tail = run.catch(() => undefined);
+    return run;
+  };
+}
+
 /** The two profile endpoints: GET returns the raw preferences JSON, PUT replaces the whole blob. */
 export interface PrefsApi {
   get(): Promise<string>;
@@ -71,12 +83,21 @@ export class ThemeSync {
   private readonly latest: () => ThemeState;
   private readonly warn: (message: string, error?: unknown) => void;
   private generation = 0;
-  private queue: Promise<unknown> = Promise.resolve();
+  private readonly serialize: Serializer;
+  private readonly onSaved?: (merged: string) => void;
 
-  constructor(api: PrefsApi, latest: () => ThemeState, warn: (message: string, error?: unknown) => void = console.warn) {
+  /** `serialize` lets other writers of the same blob share one queue; `onSaved` gets the blob that was just written. */
+  constructor(
+    api: PrefsApi,
+    latest: () => ThemeState,
+    warn: (message: string, error?: unknown) => void = console.warn,
+    opts: { serialize?: Serializer; onSaved?: (merged: string) => void } = {},
+  ) {
     this.api = api;
     this.latest = latest;
     this.warn = warn;
+    this.serialize = opts.serialize ?? createSerializer();
+    this.onSaved = opts.onSaved;
   }
 
   /** Call on every local theme change so an in-flight login load does not overwrite it. */
@@ -85,9 +106,7 @@ export class ThemeSync {
   }
 
   save(): Promise<boolean> {
-    const run = this.queue.then(() => this.saveNow());
-    this.queue = run;
-    return run;
+    return this.serialize(() => this.saveNow());
   }
 
   private async saveNow(): Promise<boolean> {
@@ -99,7 +118,9 @@ export class ThemeSync {
       return false;
     }
     try {
-      await this.api.put(JSON.parse(mergeThemePrefs(raw, this.latest())));
+      const merged = mergeThemePrefs(raw, this.latest());
+      await this.api.put(JSON.parse(merged));
+      this.onSaved?.(merged);
       return true;
     } catch (error) {
       this.warn('Theme not saved: could not write profile preferences', error);
