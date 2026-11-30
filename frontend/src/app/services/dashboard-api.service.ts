@@ -74,28 +74,6 @@ export interface NotificationDto {
   type: 'info' | 'warning' | 'alert';
 }
 
-export interface EnergyStatsDto {
-  label: string;
-  value: number; // kWh
-  color: string;
-}
-
-export interface RoomStatusDto {
-  id: string;
-  name: string;
-  temp: number;
-  img: string;
-  color: string;
-}
-
-export interface RecommendationDto {
-  id: string;
-  icon: string;
-  title: string;
-  description: string;
-  isActive: boolean;
-}
-
 @Injectable({ providedIn: 'root' })
 export class DashboardApiService {
   /**
@@ -195,26 +173,8 @@ export class DashboardApiService {
     }
   }
 
-  getEnergyStats(): Observable<EnergyStatsDto[]> {
-    return of([
-      { label: 'HVAC', value: 45, color: '#e76f51' },
-      { label: 'Lighting', value: 20, color: '#e9c46a' },
-      { label: 'Appliances', value: 25, color: '#2a9d8f' },
-      { label: 'EV Charging', value: 10, color: '#264653' }
-    ]).pipe(delay(500));
-  }
-
   activateScene(sceneId: string, config?: any): Observable<boolean> {
     return of(true).pipe(delay(600));
-  }
-
-  getRoomStatuses(): Observable<RoomStatusDto[]> {
-    const rooms: RoomStatusDto[] = [
-      { id: '5', name: 'Kids Room', temp: 24, color: '#f43f5e', img: 'https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?w=400&q=80' },
-      { id: '6', name: 'Kitchen', temp: 26, color: '#64748b', img: 'https://images.unsplash.com/photo-1556911220-e15b29be8c8f?w=400&q=80' },
-      { id: '4', name: 'Parent Bedroom', temp: 22, color: '#a855f7', img: 'https://images.unsplash.com/photo-1617325247661-675ab4b64ae2?w=400&q=80' }
-    ];
-    return of(rooms).pipe(delay(300));
   }
 
   dismissNotification(id: string): Observable<void> {
@@ -242,14 +202,5 @@ export class DashboardApiService {
   // Clear buzzer alert on physical devices (Arduino/ESP32)
   clearBuzzer(): Observable<any> {
     return this.http.post(`${this.apiRoot}/Dashboard/clear-buzzer`, {});
-  }
-
-  // --- SMART RECOMMENDATIONS API ---
-  getRecommendations(): Observable<RecommendationDto[]> {
-    return this.http.get<RecommendationDto[]>(`${this.apiRoot}/Dashboard/recommendations`);
-  }
-
-  toggleRecommendation(id: string, state: boolean): Observable<any> {
-    return this.http.post(`${this.apiRoot}/Dashboard/recommendations/${id}/toggle`, { state });
   }
 }

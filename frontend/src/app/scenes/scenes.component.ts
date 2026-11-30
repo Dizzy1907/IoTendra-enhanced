@@ -1,7 +1,7 @@
 import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { DashboardApiService, NotificationDto, EnergyStatsDto } from '../services/dashboard-api.service';
+import { DashboardApiService, NotificationDto } from '../services/dashboard-api.service';
 import { AuthService } from '../services/auth.service';
 import { SmartSceneService } from '../core/services/smart-scene.service';
 import { SmartScene, SceneTemplate, SceneTemplateType, CreateSmartSceneRequest, SmartSceneConfig, SceneTrigger, SceneAction } from '../core/models/smart-scene.model';

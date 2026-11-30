@@ -8,7 +8,11 @@ export interface SubAccount {
     name: string;
     description?: string;
     createdAt: string;
-    // users?: User[]; // Ideally populated if API supports include
+    /** Floor-plan position in grid units (12 x 8); null = not placed. */
+    planX?: number | null;
+    planY?: number | null;
+    planW?: number | null;
+    planH?: number | null;
 }
 
 export interface CreateSubAccountRequest {
