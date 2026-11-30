@@ -97,6 +97,7 @@
 }
 
 /* Accents (amber is the default above) */
+.swatch[data-accent="sage"],
 :root[data-accent="sage"] {
   --accent-fill: #E3EEE6;
   --accent-ink: #2F5A40;
@@ -104,6 +105,7 @@
   --focus: #5A9271;
 }
 
+:root[data-mode="dark"] .swatch[data-accent="sage"],
 :root[data-mode="dark"][data-accent="sage"] {
   --accent-fill: #1F2B24;
   --accent-ink: #9CCBAE;
@@ -111,6 +113,7 @@
   --focus: #6FA886;
 }
 
+.swatch[data-accent="sky"],
 :root[data-accent="sky"] {
   --accent-fill: #E2ECF7;
   --accent-ink: #2B5687;
@@ -118,6 +121,7 @@
   --focus: #4F86BD;
 }
 
+:root[data-mode="dark"] .swatch[data-accent="sky"],
 :root[data-mode="dark"][data-accent="sky"] {
   --accent-fill: #1E2733;
   --accent-ink: #9DC0EA;
@@ -125,6 +129,7 @@
   --focus: #6C98CC;
 }
 
+.swatch[data-accent="rose"],
 :root[data-accent="rose"] {
   --accent-fill: #F7E4E7;
   --accent-ink: #8A3A4A;
@@ -132,11 +137,25 @@
   --focus: #B9687A;
 }
 
+:root[data-mode="dark"] .swatch[data-accent="rose"],
 :root[data-mode="dark"][data-accent="rose"] {
   --accent-fill: #321F24;
   --accent-ink: #E7A9B5;
   --accent-strong: #C97D8C;
   --focus: #C97D8C;
+}
+
+/* Accent picker swatches (Profile) show each accent whatever is active; amber repeats the defaults above. */
+.swatch[data-accent="amber"] {
+  --accent-fill: #FBEFD0;
+  --accent-ink: #6B4F12;
+  --accent-strong: #EBC15E;
+}
+
+:root[data-mode="dark"] .swatch[data-accent="amber"] {
+  --accent-fill: #3A3121;
+  --accent-ink: #EAC66F;
+  --accent-strong: #E2B653;
 }
 
 /* Colorblind: Okabe-Ito status colours, heavier borders and focus rings */

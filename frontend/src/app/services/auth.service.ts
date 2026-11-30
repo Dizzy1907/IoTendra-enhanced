@@ -1,7 +1,8 @@
 import { Injectable, InjectionToken, Optional, Inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Router } from '@angular/router';
-import { BehaviorSubject, Observable, tap, map } from 'rxjs';
+import { BehaviorSubject, Observable, firstValueFrom, tap, map } from 'rxjs';
+import { mergePrefs } from '../profile/notification-prefs';
 
 export const API_BASE_URL = new InjectionToken<string>('API_BASE_URL');
 
@@ -36,7 +37,8 @@ export interface UpdateProfileRequest {
   userName: string;
   profilePictureUrl?: string;
   phoneNumber?: string;
-  preferences: string;
+  /** Leave out to keep the stored preferences; the server replaces the whole blob when it is sent. */
+  preferences?: string;
 }
 
 export interface InitiateActivationRequest {
@@ -171,6 +173,37 @@ export class AuthService {
     // Fallback: If we needed to fetch fresh, we would call an endpoint. 
     // For now, we rely on the user object being up to date.
     return new BehaviorSubject({});
+  }
+
+  /** Reads the server's preferences and refreshes the cached user, so cache and server agree after theme or notification saves. */
+  async refreshPreferences(): Promise<string | null> {
+    try {
+      const raw = await firstValueFrom(this.http.get(this.prefsUrl, { responseType: 'text' }));
+      this.cachePreferences(raw);
+      return raw;
+    } catch {
+      return null;
+    }
+  }
+
+  /** Read-merge-write: fetches the stored blob, changes only `patch`'s keys, writes the full object back. Throws on failure. */
+  async savePreferences(patch: Record<string, unknown>): Promise<void> {
+    const raw = await firstValueFrom(this.http.get(this.prefsUrl, { responseType: 'text' }));
+    const merged = mergePrefs(raw, patch);
+    await firstValueFrom(this.http.put(this.prefsUrl, JSON.parse(merged)));
+    this.cachePreferences(merged);
+  }
+
+  private get prefsUrl(): string {
+    return this.authRoot.replace('/auth', '/Profile/preferences');
+  }
+
+  private cachePreferences(raw: string): void {
+    const user = this.currentUserSubject.value;
+    if (!user) return;
+    const updated = { ...user, preferences: raw };
+    localStorage.setItem(this.STORAGE_USER, JSON.stringify(updated));
+    this.currentUserSubject.next(updated);
   }
 
   updatePreferences(settings: any): Observable<any> {

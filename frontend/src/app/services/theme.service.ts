@@ -58,7 +58,7 @@ export class ThemeService {
   set(partial: Partial<ThemeState>): void {
     this.sync.noteLocalChange();
     this.applyState({ ...this.state(), ...partial });
-    if (this.auth.isLoggedIn) void this.sync.save();
+    if (this.auth.isLoggedIn) void this.sync.save().then(ok => { if (ok) void this.auth.refreshPreferences(); });
   }
 
   private applyState(next: ThemeState): void {

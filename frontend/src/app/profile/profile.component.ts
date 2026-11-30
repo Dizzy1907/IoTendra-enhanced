@@ -1,425 +1,281 @@
-﻿import { Component } from '@angular/core';
-import { AuthService, User } from '../services/auth.service';
-import { CommonModule } from '@angular/common';
-import { RouterLink } from '@angular/router';
+﻿import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
+import { firstValueFrom } from 'rxjs';
+import { AuthService } from '../services/auth.service';
 import { ThemeService } from '../services/theme.service';
+import { ACCENTS, Accent, ThemeMode } from '../theme/theme-prefs';
+import { UI, ToastService } from '../ui';
+import { NotificationPrefs, parseNotificationPrefs } from './notification-prefs';
 
+const MODES = [
+  { value: 'light', label: 'Light' },
+  { value: 'dark', label: 'Dark' },
+  { value: 'system', label: 'System' },
+];
+const UNITS = [
+  { value: 'C', label: 'Celsius' },
+  { value: 'F', label: 'Fahrenheit' },
+];
+const ACCENT_NAMES: Record<Accent, string> = { amber: 'Amber', sage: 'Sage', sky: 'Sky', rose: 'Rose' };
 
+/** Profile: account details and photo, notification preferences, and Appearance (theme, via ThemeService only). */
 @Component({
   selector: 'app-profile',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [UI, FormsModule],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="cyber-shell" [attr.data-theme]="themeService.theme$ | async" [class.child-theme]="isChildUser">
-      <div class="page-content center-l">
-        <div class="profile-card-layout">
-          
-          <!-- LEFT: USER PROFILE -->
-          <div class="profile-card">
-             <div class="avatar-container">
-               <div *ngIf="isChildUser" class="fun-avatar-badge">🎈</div> 
-               <img [src]="resolveUrl(user?.profilePictureUrl) || defaultAvatar" class="avatar-lg" [class.editing]="isEditing">
-               <div *ngIf="isEditing" class="avatar-overlay" (click)="fileInput.click()">
-                  <span>📷 Upload</span>
-               </div>
-               <input #fileInput type="file" style="display:none" (change)="onFileSelected($event)" accept="image/*">
-             </div>
+    <div class="frame">
+      <h1>Profile</h1>
 
-             <ng-container *ngIf="!isEditing; else editForm">
-               <h2>{{ user?.userName }}</h2>
-               <p>{{ user?.role }}</p>
-               <p class="email" *ngIf="!isChildUser">{{ user?.email }}</p>
-               <div class="btn-group">
-                  <button class="btn" (click)="enableEdit()">{{ isChildUser ? 'Update My Info' : 'Edit Profile' }}</button>
-                  <button class="btn logout" (click)="logout()">Logout</button>
-               </div>
-             </ng-container>
-
-             <ng-template #editForm>
-                <div class="edit-inputs">
-                   <div class="form-group">
-                      <label>Name</label>
-                      <input [(ngModel)]="editData.userName" placeholder="Username" [disabled]="user?.role !== 'Admin' && !isChildUser">
-                   </div>
-                   <!-- Hide Email/Phone/Address for Child to simplify -->
-                   <div class="form-group" *ngIf="!isChildUser">
-                      <label>Email</label>
-                      <input [(ngModel)]="editData.email" placeholder="Email" disabled> 
-                   </div>
-
-                   <div class="form-group" *ngIf="!isChildUser">
-                      <label>Phone Number</label>
-                      <input [(ngModel)]="editData.phone">
-                   </div>
-
-                </div>
-                <div class="btn-group">
-                   <button class="btn save" (click)="saveProfile()" [disabled]="isUploading">
-                     {{ isUploading ? 'Uploading...' : 'Save' }}
-                   </button>
-                   <button class="btn cancel" (click)="cancelEdit()">Cancel</button>
-                </div>
-             </ng-template>
+      <section aria-labelledby="h-account">
+        <h2 id="h-account">Account</h2>
+        <div class="photo">
+          @if (user()?.profilePictureUrl) {
+            <img class="avatar" [src]="user()?.profilePictureUrl" alt="Your profile photo" />
+          } @else {
+            <span class="avatar initial" aria-hidden="true">{{ initial() }}</span>
+          }
+          <div>
+            <input #file class="visually-hidden" type="file" accept="image/*" tabindex="-1" aria-hidden="true" (change)="onPhoto($event)" />
+            <button ui-button variant="secondary" type="button" [disabled]="uploading()" (click)="file.click()">
+              {{ uploading() ? 'Uploading photo' : 'Change photo' }}
+            </button>
+            <p class="hint">JPG or PNG.</p>
           </div>
-
-          <!-- RIGHT: USER PREFERENCES -->
-          <div class="settings-card">
-              <h3>{{ isChildUser ? 'My Fun Settings' : 'User Preferences' }}</h3>
-              
-              <div class="setting-row">
-                 <span>{{ isChildUser ? 'Dark/Light Theme' : 'Dark Mode' }}</span>
-                 <div class="toggle" [class.on]="settings.darkMode" (click)="toggle('darkMode')"></div>
-              </div>
-              <div class="setting-row">
-                 <span>{{ isChildUser ? 'Pop-up Alerts' : 'Notifications' }}</span>
-                 <div class="toggle" [class.on]="settings.notifications" (click)="toggle('notifications')"></div>
-              </div>
-              
-              <!-- Notification Methods -->
-              <div class="setting-row" *ngIf="!isChildUser">
-                 <span>Notification Methods</span>
-                 <div class="notification-methods">
-                   <label class="checkbox-label">
-                     <input type="checkbox" [(ngModel)]="settings.notifyByEmail" (change)="saveSettings()">
-                     <span>Email</span>
-                   </label>
-                   <label class="checkbox-label">
-                     <input type="checkbox" [(ngModel)]="settings.notifyBySms" (change)="saveSettings()">
-                     <span>SMS</span>
-                   </label>
-                   <label class="checkbox-label">
-                     <input type="checkbox" [(ngModel)]="settings.notifyByWeb" (change)="saveSettings()">
-                     <span>Web Push</span>
-                   </label>
-                 </div>
-              </div>
-              
-              <div class="setting-row" *ngIf="!isChildUser" style="border-bottom:none">
-                 <span>Temperature Unit</span>
-                 <div class="value-toggle" (click)="toggleUnit()">{{ settings.tempUnit === 'C' ? 'Celsius (°C)' : 'Fahrenheit (°F)' }}</div>
-              </div>
-          </div>
-
         </div>
-      </div>
+
+        <form class="form" (ngSubmit)="saveAccount()">
+          <ui-field label="Username" [error]="nameError()">
+            <input name="userName" autocomplete="username" [(ngModel)]="userName" />
+          </ui-field>
+          @if (!isChild()) {
+            <ui-field label="Email" hint="Your email is used to sign in and cannot be changed here.">
+              <input name="email" type="email" [value]="user()?.email ?? ''" disabled />
+            </ui-field>
+            <ui-field label="Phone number">
+              <input name="phone" type="tel" autocomplete="tel" [(ngModel)]="phone" />
+            </ui-field>
+          }
+          <div class="actions">
+            <button ui-button variant="primary" type="submit" [disabled]="saving()">{{ saving() ? 'Saving' : 'Save changes' }}</button>
+          </div>
+        </form>
+      </section>
+
+      <section aria-labelledby="h-notify">
+        <h2 id="h-notify">Notifications</h2>
+        <div class="rows">
+          <div class="row">
+            <ui-switch [checked]="notify().notifications" (checkedChange)="saveNotify({ notifications: $event })">Send me alerts</ui-switch>
+          </div>
+          @if (!isChild()) {
+            <div class="row">
+              <ui-switch [checked]="notify().notifyByEmail" (checkedChange)="saveNotify({ notifyByEmail: $event })">By email</ui-switch>
+            </div>
+            <div class="row">
+              <ui-switch [checked]="notify().notifyBySms" (checkedChange)="saveNotify({ notifyBySms: $event })">By text message</ui-switch>
+            </div>
+            <div class="row">
+              <ui-switch [checked]="notify().notifyByWeb" (checkedChange)="saveNotify({ notifyByWeb: $event })">In the browser</ui-switch>
+            </div>
+            <div class="row">
+              <span class="row-label">Temperature unit</span>
+              <ui-segmented label="Temperature unit" [options]="units" [value]="notify().tempUnit" (valueChange)="saveNotify({ tempUnit: $any($event) })" />
+            </div>
+          }
+        </div>
+        @if (notifyError()) {
+          <ui-status kind="alert">{{ notifyError() }}</ui-status>
+        }
+      </section>
+
+      <section aria-labelledby="h-appearance">
+        <h2 id="h-appearance">Appearance</h2>
+        <div class="appearance">
+          <div class="controls">
+            <div class="group">
+              <span class="group-label">Mode</span>
+              <ui-segmented label="Mode" [options]="modes" [value]="theme.state().mode" (valueChange)="setMode($event)" />
+            </div>
+
+            <fieldset class="group">
+              <legend class="group-label">Accent</legend>
+              <div class="swatches">
+                @for (a of accents; track a) {
+                  <label class="accent" [class.is-picked]="theme.state().accent === a">
+                    <input type="radio" name="accent" class="visually-hidden" [value]="a" [checked]="theme.state().accent === a" (change)="theme.set({ accent: a })" />
+                    <span class="swatch" [attr.data-accent]="a" aria-hidden="true">
+                      @if (theme.state().accent === a) { <ui-icon name="check" [size]="14" /> }
+                    </span>
+                    <span class="accent-name">{{ names[a] }}</span>
+                  </label>
+                }
+              </div>
+            </fieldset>
+
+            <div class="group">
+              <ui-switch [checked]="theme.state().colorblind" (checkedChange)="theme.set({ colorblind: $event })">Colorblind mode</ui-switch>
+              <p class="hint">Adds shapes and words to every status and uses colours that are easier to tell apart.</p>
+            </div>
+          </div>
+
+          <ui-tile class="preview" label="Preview">
+            <div class="mini" [class.is-lit]="lampOn()">
+              <span class="mini-name">Living room</span>
+              <span class="mini-meta">{{ lampOn() ? '1 light' : 'Lights off' }}</span>
+              @if (lampOn()) {
+                <span class="lamp" aria-hidden="true"></span>
+                <span class="cb-lit" aria-hidden="true">Lights on</span>
+              }
+            </div>
+            <ui-switch variant="lamp" [checked]="lampOn()" (checkedChange)="lampOn.set($event)">Ceiling light</ui-switch>
+            <ui-status kind="ok">Front door locked</ui-status>
+          </ui-tile>
+        </div>
+      </section>
     </div>
   `,
-  styles: [`
-    /* MATCHING HOME THEME */
-    :host { display: block; font-family: 'Outfit', sans-serif; height: 100vh; overflow: hidden; }
-    .cyber-shell { height: 100%; color: var(--txt); display: flex; flex-direction: column; overflow: hidden; }
-    
-    /* CHILD OVERRIDES */
-    .child-theme .profile-card, .child-theme .settings-card {
-        border-radius: 25px;
-        border: 4px solid #fff;
-        background: #fdf2f8; /* Pinkish-white */
-        color: #333;
-        box-shadow: 0 10px 0 #fbcfe8;
+  styles: `
+    :host { display: block; }
+    .frame { max-width: 720px; margin: 0 auto; padding: 28px 16px 48px; }
+    h1 { font-size: var(--text-xl); font-weight: var(--weight-semibold); margin-bottom: 8px; }
+    section { padding: 24px 0; border-top: var(--border-w) solid var(--line); }
+    h2 { font-size: var(--text-lg); font-weight: var(--weight-semibold); margin-bottom: 16px; }
+    .hint { margin: 6px 0 0; color: var(--muted); font-size: var(--text-xs); }
+    .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+    .photo { display: flex; align-items: center; gap: 16px; margin-bottom: 20px; }
+    .avatar { width: 72px; height: 72px; border-radius: 50%; object-fit: cover; border: var(--border-w) solid var(--line); flex: none; }
+    .avatar.initial { display: grid; place-items: center; background: var(--accent-fill); color: var(--accent-ink); font-size: var(--text-xl); font-weight: var(--weight-semibold); }
+    .form { display: flex; flex-direction: column; gap: 16px; max-width: 420px; }
+    .actions { display: flex; gap: 8px; }
+
+    .rows { display: flex; flex-direction: column; }
+    .row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 10px 0; border-bottom: var(--border-w) solid var(--line); }
+    .rows .row:last-child { border-bottom: 0; }
+
+    .appearance { display: grid; grid-template-columns: minmax(0, 1fr) 240px; gap: 24px; align-items: start; }
+    .controls { display: flex; flex-direction: column; gap: 22px; }
+    .group { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; border: 0; padding: 0; margin: 0; min-width: 0; }
+    .group-label { padding: 0; color: var(--ink); font-size: var(--text-sm); font-weight: var(--weight-medium); }
+
+    .swatches { display: flex; flex-wrap: wrap; gap: 8px; }
+    .accent { position: relative; display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 4px 12px 4px 6px; border: var(--control-w, 1px) solid var(--control-line); border-radius: var(--radius-chip); background: var(--surface); cursor: pointer; }
+    .accent:hover { background: var(--surface-2); }
+    .accent.is-picked { border: 2px solid var(--focus); padding: 3px 11px 3px 5px; font-weight: var(--weight-semibold); }
+    .accent:has(input:focus-visible) { outline: var(--focus-w) solid var(--focus); outline-offset: 2px; }
+    .swatch { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--accent-strong); color: var(--accent-ink); border: var(--border-w) solid var(--line); }
+    .accent-name { font-size: var(--text-sm); }
+
+    .preview { position: sticky; top: calc(var(--sheet-top, 64px) + 12px); }
+    .mini { position: relative; align-self: stretch; display: flex; flex-direction: column; gap: 2px; min-height: 84px; padding: 12px; border: var(--border-w) solid var(--wall); border-radius: var(--radius-wall); background: var(--surface-2); }
+    .mini.is-lit { background: var(--lit); }
+    .mini-name { font-weight: var(--weight-semibold); }
+    .mini-meta { color: var(--muted); font-size: var(--text-sm); }
+    .lamp { position: absolute; top: 12px; right: 12px; width: 10px; height: 10px; border-radius: 50%; background: var(--lamp); box-shadow: 0 0 0 4px color-mix(in srgb, var(--lamp) 22%, transparent); }
+    .cb-lit { display: none; }
+    :host-context([data-cb='on']) .mini.is-lit {
+      background-image: repeating-linear-gradient(135deg, transparent 0 7px, color-mix(in srgb, var(--lamp) 40%, transparent) 7px 8.5px);
     }
-    /* Child Theme Dark Mode Overrides */
-    .child-theme[data-theme='dark'] .profile-card, 
-    .child-theme[data-theme='dark'] .settings-card {
-        background: #1e293b; /* Dark Slate */
-        border-color: #831843; /* Dark Pink Border */
-        color: #e2e8f0;
-        box-shadow: 0 10px 0 #500724;
+    :host-context([data-cb='on']) .mini.is-lit .mini-meta { color: var(--ink); }
+    :host-context([data-cb='on']) .cb-lit { display: inline; align-self: flex-start; margin-top: 4px; padding: 1px 8px; border: 1px solid var(--lamp); border-radius: var(--radius-chip); background: var(--surface); font-size: var(--text-xs); font-weight: var(--weight-medium); }
+
+    @media (max-width: 640px) {
+      .appearance { grid-template-columns: minmax(0, 1fr); }
+      .preview { position: static; }
+      .photo { flex-direction: column; align-items: flex-start; }
     }
-
-    .child-theme h2, .child-theme h3 { color: #db2777; font-family: 'Fredoka', sans-serif; }
-    .child-theme[data-theme='dark'] h2, .child-theme[data-theme='dark'] h3 { color: #f472b6; }
-
-    .child-theme .btn { border-radius: 99px; box-shadow: 0 4px 0 rgba(0,0,0,0.2); text-transform:uppercase; letter-spacing:1px; }
-    .child-theme .btn:active { transform: translateY(4px); box-shadow:none; }
-    .child-theme .btn.cancel { background: #e2e8f0; color: #64748b; border: 2px solid #cbd5e1; } /* Visible cancel for child */
-    .child-theme[data-theme='dark'] .btn.cancel { background: #334155; color: #94a3b8; border-color: #475569; }
-
-    .child-theme .nav-links-row { background: #fff; border: 2px solid #fbcfe8; }
-    .child-theme[data-theme='dark'] .nav-links-row { background: #1e293b; border-color: #831843; }
-
-    .child-theme .nav-link { color: #db2777; }
-    .child-theme[data-theme='dark'] .nav-link { color: #f472b6; }
-
-    .child-theme .nav-link.active::after { background: #db2777; height: 4px; border-radius: 99px; }
-    
-    .fun-avatar-badge { position: absolute; top: -10px; right: -10px; font-size: 2rem; animation: bounce 2s infinite; }
-    @keyframes bounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
-    
-    /* NAV */
-    .cyber-nav { display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px; padding: 20px 40px; }
-    .nav-left { display: flex; align-items: center; gap: 20px; }
-    .nav-links-row { display: flex; align-items: center; gap: 20px; background: rgba(0,0,0,0.2); padding: 10px 20px; border-radius: 99px; border: 1px solid var(--bord); }
-    
-    .nav-icon-btn { background: none; border: none; color: var(--pri); cursor: pointer; display:grid; place-items:center; }
-    .nav-icon-btn svg { width: 24px; height: 24px; stroke: currentColor; fill:none; stroke-width: 2; }
-    
-    .nav-link { color: var(--mut); text-decoration: none; font-weight: 500; cursor: pointer; transition: .2s; position: relative; }
-    .nav-link:hover, .nav-link.active { color: #fff; }
-    .nav-link.active::after { content:''; position: absolute; bottom: -6px; left: 0; right: 0; height: 2px; background: var(--pri); box-shadow: 0 0 10px var(--pri); }
-
-    .nav-right { display: flex; align-items: center; gap: 20px; }
-    .user-avatars { display: flex; }
-    .avatar { width: 36px; height: 36px; border-radius: 50%; border: 2px solid var(--bg); }
-
-    .page-content { padding: 40px; flex: 1; overflow: hidden; }
-    .center-l { display: flex; justify-content: center; align-items: flex-start; }
-    
-    /* TWO COLUMN LAYOUT */
-    .profile-card-layout {
-      display: flex; gap: 30px; width: 100%; max-width: 900px; flex-wrap: wrap; justify-content: center;
-    }
-
-    /* SHARED CARD STYLES */
-    .profile-card, .settings-card { 
-        background: var(--bg-card); backdrop-filter: blur(20px); 
-        padding: 40px; border-radius: 20px; 
-        border: 1px solid var(--bord); 
-        box-shadow: 0 20px 50px rgba(0,0,0,0.3); 
-    }
-
-    /* PROFILE CARD SPECIFIC */
-    .profile-card { flex: 1; min-width: 300px; text-align: center; }
-    
-    .avatar-container { position: relative; width: 120px; height: 120px; margin: 0 auto 20px; }
-    .avatar-lg { width: 100%; height: 100%; border-radius: 50%; border: 3px solid var(--pri); object-fit: cover; }
-    .avatar-lg.editing { border-style: dashed; opacity: 0.7; }
-    .avatar-overlay { position: absolute; top:0; left:0; width:100%; height:100%; background: rgba(0,0,0,0.6); border-radius: 50%; display: flex; align-items: center; justify-content: center; cursor: pointer; animation: fadein 0.2s; color: #fff; font-weight: bold; }
-    
-    .email { color: var(--mut); font-size: 0.9rem; margin-bottom: 20px; }
-    .btn-group { display: flex; justify-content: center; gap: 10px; margin-top: 10px; }
-    .btn { background: var(--pri); border: none; padding: 10px 20px; border-radius: 6px; font-weight: bold; cursor: pointer; transition: .2s; color: #000; }
-    .btn:hover { transform: translateY(-2px); box-shadow: 0 5px 15px rgba(255, 213, 79, 0.3); }
-    .btn.logout { background: var(--warn); color: #fff; }
-    .btn.save { background: var(--pri); color: #000; }
-    .btn.cancel { background: #64748b; color: #fff; } /* More visible gray */
-    .btn.cancel:hover { background: #475569; }
-    
-    .edit-inputs { text-align: left; }
-    .form-group { margin-bottom: 15px; }
-    .form-group label { display: block; font-size: 0.85rem; color: var(--mut); margin-bottom: 5px; }
-    .form-group input { width: 100%; padding: 10px; background: rgba(0,0,0,0.3); border: 1px solid var(--bord); border-radius: 6px; color: var(--txt); }
-    .form-group input:disabled, .form-group input.disabled { opacity: 0.5; cursor: not-allowed; background: rgba(255,255,255,0.05); }
-
-    /* SETTINGS CARD SPECIFIC */
-    .settings-card { flex: 1.2; min-width: 350px; display: flex; flex-direction: column; }
-    .settings-card h3 { margin-top: 0; margin-bottom: 20px; color: var(--pri); font-weight: 500; font-size: 1.2rem; border-bottom: 1px solid var(--bord); padding-bottom: 15px; }
-
-    .setting-row { display: flex; justify-content: space-between; align-items: center; padding: 15px 0; border-bottom: 1px solid var(--bord); }
-    .setting-row span { font-weight: 400; color: var(--txt); }
-    
-    /* TOGGLE SWITCH */
-    .toggle { width: 44px; height: 24px; background: #334155; border-radius: 20px; position: relative; cursor: pointer; transition: 0.3s; }
-    .toggle.on { background: var(--pri); box-shadow: 0 0 8px var(--pri); }
-    .toggle:hover { opacity: 0.9; }
-    .toggle::after { content: ''; position: absolute; left: 2px; top: 2px; width: 20px; height: 20px; background: #fff; border-radius: 50%; transition: .3s; }
-    .toggle.on::after { left: 22px; }
-    
-    .value-toggle { cursor: pointer; padding: 6px 12px; background: rgba(255, 213, 79, 0.1); color: var(--pri); border-radius: 8px; transition: 0.3s; border: 1px solid transparent; font-size: 0.9rem; }
-    .value-toggle:hover { background: rgba(255, 213, 79, 0.2); border-color: var(--pri); }
-    .val { color: var(--mut); font-family: monospace; }
-    
-    /* NOTIFICATION METHODS CHECKBOXES */
-    .notification-methods { display: flex; gap: 15px; flex-wrap: wrap; }
-    .checkbox-label { display: flex; align-items: center; gap: 6px; cursor: pointer; font-size: 0.9rem; }
-    .checkbox-label input[type="checkbox"] { 
-      width: 18px; height: 18px; cursor: pointer; 
-      accent-color: var(--pri); 
-      border: 1px solid var(--bord);
-      border-radius: 3px;
-    }
-    .checkbox-label span { color: var(--txt); }
-    .checkbox-label:hover span { color: var(--pri); }
-    
-    @keyframes fadein { from { opacity: 0; } to { opacity: 1; } }
-  `]
+  `,
 })
 export class ProfileComponent {
-  user: User | null = null;
-  isEditing = false;
-  defaultAvatar = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0iI2RiZTdlNyI+PHBhdGggZD0iTTEyIDJDNi40OCAyIDIgNi40OCAyIDEyczQuNDggMTAgMTAgMTAgMTAtNC40OCAxMC0xMFMxNy41MiAyIDEyIDJ6bTAgM2MzLjMxIDAgNiAyLjY5IDYgNnMtMi42OSA2LTYgNi02LTIuNjktNi02IDIuNjktNiA2LTZ6bTAgMTQuMmMtMi41IDAtNC43MS0xLjI4LTYtMy4yMi4wMy0xLjk5IDQtMy4wOCA2LTMuMDhzNS45NyAxLjA5IDYgMy4wOGMtMS4yOSAxLjk0LTMuNSAzLjIyLTYgMy4yMnoiLz48L3N2Zz4=';
+  private auth = inject(AuthService);
+  private toast = inject(ToastService);
+  protected theme = inject(ThemeService);
 
-  get isChildUser(): boolean {
-    return this.user?.role === 'Child';
+  protected modes = MODES;
+  protected units = UNITS;
+  protected accents = ACCENTS;
+  protected names = ACCENT_NAMES;
+
+  protected user = toSignal(this.auth.currentUser$, { initialValue: this.auth.currentUser });
+  protected isChild = computed(() => this.user()?.role === 'Child');
+  protected initial = computed(() => (this.user()?.userName ?? '?').charAt(0).toUpperCase());
+
+  protected userName = this.auth.currentUser?.userName ?? '';
+  protected phone = this.auth.currentUser?.phoneNumber ?? '';
+  protected nameError = signal('');
+  protected saving = signal(false);
+  protected uploading = signal(false);
+
+  protected notify = signal<NotificationPrefs>(parseNotificationPrefs(this.auth.currentUser?.preferences));
+  protected notifyError = signal('');
+  protected lampOn = signal(true);
+
+  constructor() {
+    // Take the server's copy so changes from another device show up; the cache is updated too.
+    void this.auth.refreshPreferences().then(raw => raw !== null && this.notify.set(parseNotificationPrefs(raw)));
   }
 
-  // Settings State
-  settings = {
-    darkMode: true,
-    notifications: true,
-    notifyByEmail: true,
-    notifyBySms: false,
-    notifyByWeb: true,
-    tempUnit: 'C',
-    gender: 'male'
-  };
-
-  // Extended Edit Data
-  editData: {
-    userName: string;
-    email: string;
-    profilePictureUrl?: string;
-    phone?: string;
-
-    birthDate?: string;
-    address?: string;
-    gender?: string;
-  } = { userName: '', email: '' };
-
-  constructor(
-    private authService: AuthService,
-    public themeService: ThemeService
-  ) {
-    this.authService.currentUser$.subscribe(u => {
-      this.user = u;
-      if (u) {
-        // Parse preferences to load extended data
-        let prefs: any = {};
-        try {
-          if (u.preferences) prefs = JSON.parse(u.preferences);
-        } catch (e) {
-          console.error('Failed to parse preferences', e);
-        }
-
-        // Sync settings from current user prefs if available
-        if (prefs) {
-          this.settings = { ...this.settings, ...prefs };
-        }
-
-        this.editData = {
-          userName: u.userName,
-          email: u.email,
-          profilePictureUrl: u.profilePictureUrl,
-          phone: u.phoneNumber || '',
-          gender: prefs.gender || 'male'
-        };
-      }
-    });
-
-    // Load initial settings
-    this.loadSettings();
+  protected setMode(value: string): void {
+    this.theme.set({ mode: value as ThemeMode });
   }
 
-  /* --- PROFILE EDIT LOGIC --- */
-  enableEdit() {
-    this.isEditing = true;
-    // Refresh edit data from current user state
-    if (this.user) {
-      let prefs: any = {};
-      try { if (this.user.preferences) prefs = JSON.parse(this.user.preferences); } catch { }
-
-      this.editData = {
-        userName: this.user.userName,
-        email: this.user.email,
-        profilePictureUrl: this.user.profilePictureUrl,
-        phone: this.user.phoneNumber || '',
-        gender: prefs.gender || 'male'
-      };
+  protected async saveAccount(): Promise<void> {
+    const name = this.userName.trim();
+    if (!name) {
+      this.nameError.set('Enter a username.');
+      return;
+    }
+    this.nameError.set('');
+    this.saving.set(true);
+    try {
+      // No `preferences` here: the server would replace the whole blob with a stale copy.
+      await firstValueFrom(
+        this.auth.updateProfile({
+          userName: name,
+          profilePictureUrl: this.user()?.profilePictureUrl,
+          phoneNumber: this.isChild() ? this.user()?.phoneNumber : this.phone.trim(),
+        }),
+      );
+      this.toast.show('Profile saved', 'info');
+    } catch {
+      this.toast.show('Your changes were not saved. Check your connection and try again.', 'error');
+    } finally {
+      this.saving.set(false);
     }
   }
 
-  cancelEdit() {
-    this.isEditing = false;
-    if (this.user) {
-      this.editData = { userName: this.user.userName, email: this.user.email, profilePictureUrl: this.user.profilePictureUrl };
+  protected async onPhoto(e: Event): Promise<void> {
+    const input = e.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    this.uploading.set(true);
+    try {
+      const { url } = await firstValueFrom(this.auth.uploadPhoto(file));
+      // The upload only stores the file; saving the profile attaches it to the account.
+      await firstValueFrom(
+        this.auth.updateProfile({ userName: this.user()?.userName ?? this.userName, profilePictureUrl: url, phoneNumber: this.user()?.phoneNumber }),
+      );
+      this.toast.show('Photo updated', 'info');
+    } catch {
+      this.toast.show('The photo was not uploaded. Choose a smaller JPG or PNG and try again.', 'error');
+    } finally {
+      this.uploading.set(false);
     }
   }
 
-  logout() {
-    this.authService.logout();
-  }
-
-  onFileSelected(event: any) {
-    const file = event.target.files[0];
-    if (file) {
-      this.isUploading = true;
-      this.authService.uploadPhoto(file).subscribe({
-        next: (res) => {
-          this.editData.profilePictureUrl = res.url;
-          this.cacheBuster = Date.now(); // Force refresh for this new image
-          // Auto-update of this.user handled by AuthService observation
-          this.isUploading = false;
-        },
-        error: () => {
-          alert('Upload failed');
-          this.isUploading = false;
-        }
-      });
+  protected async saveNotify(patch: Partial<NotificationPrefs>): Promise<void> {
+    const before = this.notify();
+    this.notify.set({ ...before, ...patch });
+    this.notifyError.set('');
+    try {
+      await this.auth.savePreferences({ ...patch });
+    } catch {
+      this.notify.set(before);
+      this.notifyError.set('That change was not saved. Check your connection and try again.');
     }
-  }
-
-  saveProfile() {
-    if (this.isUploading) return;
-
-    // 1. Update settings locally
-    this.settings.gender = this.editData.gender || 'male';
-
-    // 2. Prepare preferences JSON for backend
-    const prefsToSave = {
-      ...this.settings, // Include all existing settings
-      phone: this.editData.phone,
-
-      birthDate: this.editData.birthDate,
-      address: this.editData.address,
-      gender: this.editData.gender // Ensure gender is saved
-    };
-
-    // 3. Send update
-    this.authService.updateProfile({
-      userName: this.editData.userName,
-      profilePictureUrl: this.editData.profilePictureUrl,
-      phoneNumber: this.editData.phone,
-      preferences: JSON.stringify(prefsToSave)
-    }).subscribe({
-      next: () => {
-        this.cacheBuster = Date.now(); // Ensure we see the latest
-        this.isEditing = false;
-        // User update triggers subscription to refresh UI
-      },
-      error: (err) => alert('Update failed: ' + err.message)
-    });
-  }
-
-  /* --- SETTINGS LOGIC --- */
-  loadSettings() {
-    this.authService.getPreferences().subscribe({
-      next: (prefs) => {
-        if (prefs && Object.keys(prefs).length > 0) {
-          this.settings = { ...this.settings, ...prefs };
-          this.themeService.setTheme(this.settings.darkMode ? 'dark' : 'light');
-        }
-      }
-    });
-  }
-
-  /* --- UTILS --- */
-  cacheBuster = Date.now();
-  isUploading = false;
-
-  toggle(key: keyof typeof this.settings) {
-    if (typeof this.settings[key] === 'boolean') {
-      (this.settings as any)[key] = !this.settings[key];
-    }
-    // Side effects
-    if (key === 'darkMode') {
-      this.themeService.setTheme(this.settings.darkMode ? 'dark' : 'light');
-    }
-    this.saveSettings();
-  }
-
-  toggleUnit() {
-    this.settings.tempUnit = this.settings.tempUnit === 'C' ? 'F' : 'C';
-    this.saveSettings();
-  }
-
-  saveSettings() {
-    this.authService.updatePreferences(this.settings).subscribe();
-  }
-
-  resolveUrl(url?: string): string | undefined {
-    if (!url) return undefined;
-    if (url.startsWith('http')) return url;
-    // Use stable cache buster to prevent flickering
-    return `http://localhost:5083${url}?v=${this.cacheBuster}`;
   }
 }
