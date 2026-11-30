@@ -56,6 +56,15 @@ test('focus ring has 3:1 against bg, surface and surface-2 (8 combos, any colorb
       }
 });
 
+test('control line has 3:1 against bg, surface and surface-2 (both modes)', () => {
+  // Form control outlines (WCAG 1.4.11). Not accent-dependent.
+  for (const m of modes)
+    for (const bg of ['--bg', '--surface', '--surface-2'] as const) {
+      const r = contrastRatio(base[m]['--control-line'], base[m][bg]);
+      assert.ok(r >= 3, `${m} control-line on ${bg} = ${r.toFixed(2)} (< 3)`);
+    }
+});
+
 test('status ink passes AA on its tint and on surfaces (normal and colorblind)', () => {
   for (const [palette, s] of Object.entries(status))
     for (const m of modes)

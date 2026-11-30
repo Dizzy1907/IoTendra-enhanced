@@ -51,8 +51,10 @@ let nextId = 0;
           @if (narrow()) {
             <span class="grip" aria-hidden="true"></span>
           }
-          <h2 class="title" [id]="headingId">{{ heading() }}</h2>
-          <button ui-button variant="ghost" icon-only type="button" aria-label="Close" (click)="close.emit()">
+          @if (heading()) {
+            <h2 class="title" [id]="headingId">{{ heading() }}</h2>
+          }
+          <button ui-button class="close" variant="ghost" icon-only type="button" aria-label="Close" (click)="close.emit()">
             <ui-icon name="close" />
           </button>
         </header>
@@ -98,6 +100,9 @@ let nextId = 0;
       flex: 1;
       min-width: 0;
       font-size: var(--text-lg);
+    }
+    .close {
+      margin-left: auto;
     }
     .content {
       flex: 1;

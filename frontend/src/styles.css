@@ -16,6 +16,7 @@
   --muted: #66686D;
   --line: #ECECEA;
   --wall: #D9DAD7;
+  --control-line: #898A8E; /* form control outlines, >= 3:1 on bg/surface/surface-2 */
   --lit: #FDF5E2;
   --lamp: #E9B949;
 
@@ -73,6 +74,7 @@
   --muted: #989A9F;
   --line: #2A2C30;
   --wall: #36383D;
+  --control-line: #717378;
   --lit: #2C2720;
   --lamp: #D9AC45;
 

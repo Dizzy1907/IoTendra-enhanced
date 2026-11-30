@@ -42,13 +42,17 @@ let nextId = 0;
       width: 100%;
       min-height: 36px;
       padding: 7px 12px;
-      border: var(--border-w) solid var(--wall);
+      /* 1px --control-line: >= 3:1 boundary that still reads as a light line (2px in colorblind mode). */
+      border: var(--control-w, 1px) solid var(--control-line);
       border-radius: var(--radius-control);
       background: var(--surface-2);
       color: var(--ink);
       font: inherit;
       font-size: var(--text-sm);
       transition: border-color var(--dur-fast) var(--ease), background-color var(--dur-fast) var(--ease);
+    }
+    :root[data-cb='on'] ui-field {
+      --control-w: 2px;
     }
     ui-field textarea {
       min-height: 88px;
@@ -112,7 +116,10 @@ export class FieldComponent {
       else control.id = this.controlId;
       const label = this.host.nativeElement.querySelector('.ui-field-label');
       label?.setAttribute('for', control.id);
-      if (hasMsg) control.setAttribute('aria-describedby', this.msgId);
+      // Merge with any ids the page set itself; only add/remove our own message id.
+      const ids = (control.getAttribute('aria-describedby') ?? '').split(/\s+/).filter(id => id && id !== this.msgId);
+      if (hasMsg) ids.push(this.msgId);
+      if (ids.length) control.setAttribute('aria-describedby', ids.join(' '));
       else control.removeAttribute('aria-describedby');
       if (hasError) control.setAttribute('aria-invalid', 'true');
       else control.removeAttribute('aria-invalid');

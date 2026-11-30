@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, Injectable, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Injectable, computed, effect, inject, signal } from '@angular/core';
 import { ButtonComponent } from './button.component';
 import { IconComponent } from './icon.component';
 
@@ -10,21 +10,50 @@ export interface Toast {
   kind: ToastKind;
 }
 
-/** Short confirmations ("Kitchen ceiling 1 turned off") and failures. Render once with <ui-toast-host>. */
+const INFO_MS = 4000;
+
+/**
+ * Short confirmations ("Kitchen ceiling 1 turned off") and failures. Render once with <ui-toast-host>.
+ * Info toasts leave after 4 s of being visible; error toasts stay until dismissed.
+ * While a modal ui-dialog is open (everything outside it is inert, so nothing could be read or dismissed)
+ * toasts are held and appear when it closes.
+ */
 @Injectable({ providedIn: 'root' })
 export class ToastService {
   readonly toasts = signal<Toast[]>([]);
+  /** Number of open modal dialogs; ui-dialog keeps it up to date. */
+  readonly modalCount = signal(0);
+  /** What the host shows: nothing while a modal is open. */
+  readonly visible = computed(() => (this.modalCount() > 0 ? [] : this.toasts()));
+
   private nextId = 0;
+  private timers = new Map<number, ReturnType<typeof setTimeout>>();
+
+  constructor() {
+    // Start an info toast's timer only once it is on screen.
+    effect(() => {
+      for (const t of this.visible())
+        if (t.kind === 'info' && !this.timers.has(t.id)) this.timers.set(t.id, setTimeout(() => this.dismiss(t.id), INFO_MS));
+    });
+  }
 
   show(message: string, kind: ToastKind = 'info'): void {
     const id = this.nextId++;
-    // Newest last; keep at most three on screen.
-    this.toasts.update(list => [...list, { id, message, kind }].slice(-3));
-    setTimeout(() => this.dismiss(id), kind === 'error' ? 7000 : 4000);
+    // Newest last; keep at most three.
+    const next = [...this.toasts(), { id, message, kind }];
+    for (const old of next.slice(0, -3)) this.clearTimer(old.id);
+    this.toasts.set(next.slice(-3));
   }
 
   dismiss(id: number): void {
+    this.clearTimer(id);
     this.toasts.update(list => list.filter(t => t.id !== id));
+  }
+
+  private clearTimer(id: number): void {
+    const t = this.timers.get(id);
+    if (t !== undefined) clearTimeout(t);
+    this.timers.delete(id);
   }
 }
 
@@ -38,7 +67,7 @@ export class ToastService {
     <div class="stack" role="status" aria-live="polite">
       @for (t of infos(); track t.id) {
         <div class="toast">
-          <ui-icon name="check" [size]="18" />
+          <ui-icon name="info" [size]="18" />
           <span class="msg">{{ t.message }}</span>
           <button ui-button variant="ghost" icon-only type="button" aria-label="Dismiss" (click)="toast.dismiss(t.id)">
             <ui-icon name="close" [size]="16" />
@@ -91,7 +120,7 @@ export class ToastService {
       animation: rise var(--dur-med) var(--ease);
     }
     .toast > ui-icon:first-child {
-      color: var(--ok-ink);
+      color: var(--muted);
     }
     .toast.is-error {
       border-color: var(--alert);
@@ -115,6 +144,6 @@ export class ToastService {
 })
 export class ToastHostComponent {
   protected readonly toast = inject(ToastService);
-  protected readonly infos = () => this.toast.toasts().filter(t => t.kind === 'info');
-  protected readonly errors = () => this.toast.toasts().filter(t => t.kind === 'error');
+  protected readonly infos = computed(() => this.toast.visible().filter(t => t.kind === 'info'));
+  protected readonly errors = computed(() => this.toast.visible().filter(t => t.kind === 'error'));
 }

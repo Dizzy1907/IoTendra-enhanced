@@ -6,6 +6,8 @@
 export type Mode = 'light' | 'dark';
 type AccentName = 'amber' | 'sage' | 'sky' | 'rose';
 
+// `--control-line` outlines form controls (inputs, selects, segmented groups): >= 3:1 against bg, surface and
+// surface-2 (WCAG 1.4.11) where the soft `--line` / `--wall` are not. Same for every accent; drawn at 1px.
 export const base = {
   light: {
     '--bg': '#FAFAF9',
@@ -15,6 +17,7 @@ export const base = {
     '--muted': '#66686D',
     '--line': '#ECECEA',
     '--wall': '#D9DAD7',
+    '--control-line': '#898A8E',
     '--lit': '#FDF5E2',
     '--lamp': '#E9B949',
   },
@@ -26,6 +29,7 @@ export const base = {
     '--muted': '#989A9F',
     '--line': '#2A2C30',
     '--wall': '#36383D',
+    '--control-line': '#717378',
     '--lit': '#2C2720',
     '--lamp': '#D9AC45',
   },

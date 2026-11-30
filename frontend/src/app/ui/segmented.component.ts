@@ -43,7 +43,8 @@ export interface SegmentOption {
       max-width: 100%;
       gap: 2px;
       padding: 3px;
-      border: var(--border-w) solid var(--line);
+      /* 1px --control-line marks the group (>= 3:1); 2px in colorblind mode. */
+      border: var(--control-w, 1px) solid var(--control-line);
       border-radius: var(--radius-control);
       background: var(--surface-2);
     }
@@ -68,12 +69,17 @@ export interface SegmentOption {
     }
     .seg[aria-checked='true'] {
       background: var(--surface);
-      border-color: var(--wall);
+      /* Selected = --focus outline (>= 3:1, the accent marks selection) + fill + heavier text. */
+      border-color: var(--focus);
       color: var(--ink);
       font-weight: var(--weight-semibold);
     }
+    :host-context([data-cb='on']) {
+      --control-w: 2px;
+    }
     .seg:focus-visible {
-      outline-offset: 0;
+      /* Ring sits outside the selected outline so focus and selection stay distinct. */
+      outline-offset: 2px;
     }
     :host(.is-disabled) {
       opacity: 0.5;

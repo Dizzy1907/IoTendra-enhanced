@@ -179,7 +179,7 @@ import { IconName, SegmentOption, ToastService, UI } from '../ui';
       [open]="runOpen()"
       title="Run Good night?"
       confirmLabel="Run scene"
-      (confirm)="runOpen.set(false); toast.show('Good night ran')"
+      (confirm)="toast.show('Good night ran'); runOpen.set(false)"
       (cancel)="runOpen.set(false)"
     >
       Turns off 6 lights and locks the front door.

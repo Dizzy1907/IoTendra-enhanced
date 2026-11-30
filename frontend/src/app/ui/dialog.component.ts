@@ -1,6 +1,7 @@
-import { ChangeDetectionStrategy, Component, ElementRef, effect, input, output, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, effect, inject, input, output, untracked, viewChild } from '@angular/core';
 import { ButtonComponent } from './button.component';
 import { restoreFocus, trapTab } from './focus';
+import { ToastService } from './toast.service';
 
 let nextId = 0;
 
@@ -9,6 +10,7 @@ let nextId = 0;
  * `<ui-dialog [open]="asking" title="Delete Kitchen?" confirmLabel="Delete room" danger
  *    (confirm)="delete()" (cancel)="asking = false">Its 4 devices become unassigned.</ui-dialog>`
  * Focus starts on Cancel and returns to the opener when it closes.
+ * Toasts raised while it is open are held by ToastService and shown when it closes.
  */
 @Component({
   selector: 'ui-dialog',
@@ -93,6 +95,7 @@ export class DialogComponent {
   protected readonly bodyId = `ui-dialog-body-${nextId++}`;
   private readonly dlg = viewChild.required<ElementRef<HTMLDialogElement>>('dlg');
   private opener: Element | null = null;
+  private readonly toasts = inject(ToastService);
 
   constructor() {
     effect(() => {
@@ -100,11 +103,17 @@ export class DialogComponent {
       if (this.open() && !el.open) {
         this.opener = document.activeElement;
         el.showModal();
+        // The page is inert behind a modal, so toasts wait until it closes.
+        untracked(() => this.toasts.modalCount.update(n => n + 1));
       } else if (!this.open() && el.open) {
         el.close();
+        untracked(() => this.toasts.modalCount.update(n => n - 1));
         restoreFocus(this.opener);
         this.opener = null;
       }
+    });
+    inject(DestroyRef).onDestroy(() => {
+      if (this.dlg().nativeElement.open) this.toasts.modalCount.update(n => n - 1);
     });
   }
 
