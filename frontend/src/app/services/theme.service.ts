@@ -1,6 +1,5 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { toObservable } from '@angular/core/rxjs-interop';
 import { distinctUntilChanged, firstValueFrom, map } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { AuthService } from './auth.service';
@@ -81,26 +80,6 @@ export class ThemeService {
     root.setAttribute('data-accent', accent);
     if (colorblind) root.setAttribute('data-cb', 'on');
     else root.removeAttribute('data-cb');
-  }
-
-  // --- Compatibility for pages not yet rebuilt (home, profile, navbar, layouts...). Delete once they are. ---
-
-  /** @deprecated use `effectiveMode()` */
-  readonly theme$ = toObservable(this.effectiveMode);
-
-  /** @deprecated use `effectiveMode()` */
-  get currentTheme(): 'light' | 'dark' {
-    return this.effectiveMode();
-  }
-
-  /** @deprecated use `set({ mode })` */
-  toggleTheme(): void {
-    this.set({ mode: this.effectiveMode() === 'dark' ? 'light' : 'dark' });
-  }
-
-  /** @deprecated use `set({ mode })` */
-  setTheme(theme: 'light' | 'dark'): void {
-    this.set({ mode: theme });
   }
 }
 

@@ -78,10 +78,6 @@ export class RoleService {
         return this.http.delete(`${this.apiUrl}/${id}`);
     }
 
-    createRole(role: any): Observable<any> {
-        return this.http.post(this.apiUrl, role);
-    }
-
     getAvailableRooms(): Observable<Room[]> {
         return this.http.get<Room[]>(`${this.apiUrl}/rooms`);
     }

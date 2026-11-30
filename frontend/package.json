@@ -19,7 +19,6 @@
     "@microsoft/signalr": "^8.0.17",
     "chart.js": "^4.5.1",
     "rxjs": "~7.8.0",
-    "three": "^0.182.0",
     "tslib": "^2.3.0",
     "zone.js": "~0.15.0"
   },
@@ -27,7 +26,6 @@
     "@angular-devkit/build-angular": "^19.2.16",
     "@angular/cli": "^19.2.16",
     "@angular/compiler-cli": "^19.2.16",
-    "@types/three": "^0.182.0",
     "typescript": "~5.6.0"
   }
 }

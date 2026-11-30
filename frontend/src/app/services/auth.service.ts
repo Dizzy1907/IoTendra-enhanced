@@ -227,37 +227,6 @@ export class AuthService {
     this.currentUserSubject.next(updated);
   }
 
-  updatePreferences(settings: any): Observable<any> {
-    const userId = this.currentUserSubject.value?.id;
-    if (!userId) return new Observable(obs => obs.error('No user logged in'));
-
-    // Update local state immediately
-    const user = this.currentUserSubject.value;
-    if (user) {
-      user.preferences = JSON.stringify(settings);
-      localStorage.setItem(this.STORAGE_USER, JSON.stringify(user));
-      this.currentUserSubject.next(user);
-    }
-
-    return this.http.put(`${this.authRoot.replace('/auth', '/Security')}/user/${userId}/preferences`, {
-      preferences: JSON.stringify(settings)
-    });
-  }
-
-  updateUserPreferences(userId: string, prefs: any): Observable<any> {
-    return this.http.put(`${this.authRoot.replace('/auth', '/Security')}/user/${userId}/preferences`, {
-      preferences: JSON.stringify(prefs)
-    }).pipe(tap(() => {
-      // If updating self, sync local state
-      if (this.currentUserSubject.value?.id === userId) {
-        const user = this.currentUserSubject.value;
-        user.preferences = JSON.stringify(prefs);
-        localStorage.setItem(this.STORAGE_USER, JSON.stringify(user));
-        this.currentUserSubject.next(user);
-      }
-    }));
-  }
-
   // ===== Permission Checking Methods =====
 
   /**

@@ -1,5 +1,4 @@
 import { Component } from '@angular/core';
-import { CommonModule } from '@angular/common';
 import { RouterOutlet } from '@angular/router';
 import { ThemeService } from './services/theme.service';
 import { ToastHostComponent } from './ui';
@@ -7,10 +6,9 @@ import { ToastHostComponent } from './ui';
 @Component({
   selector: 'app-root',
   standalone: true,
-  imports: [CommonModule, RouterOutlet, ToastHostComponent],
+  imports: [RouterOutlet, ToastHostComponent],
   template: `
-    <!-- data-theme only serves old pages that still style via :host-context([data-theme]); removed in Task 17. -->
-    <div class="app-container" [attr.data-theme]="themeService.theme$ | async">
+    <div class="app-container">
       <router-outlet></router-outlet>
     </div>
     <ui-toast-host />
@@ -21,5 +19,5 @@ import { ToastHostComponent } from './ui';
   `]
 })
 export class AppComponent {
-  constructor(public themeService: ThemeService) { }
+  constructor(_theme: ThemeService) { } // instantiating it applies the saved theme to <html>
 }

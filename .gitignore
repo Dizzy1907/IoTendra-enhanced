@@ -119,3 +119,6 @@ graphify-out/
 
 # Brainstorm mockups
 .superpowers/
+
+# Playwright MCP
+.playwright-mcp/

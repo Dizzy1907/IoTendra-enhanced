@@ -1,7 +1,6 @@
 import { Injectable, InjectionToken, Optional, Inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable, of, BehaviorSubject } from 'rxjs';
-import { delay, tap } from 'rxjs/operators';
 
 /**
  * İstersen app.config.ts / app.module.ts tarafında override edebil:
@@ -35,34 +34,10 @@ export interface LatestReadingDto {
   deviceName: string;
 }
 
-export interface DeviceStatusDto {
-  name: string;
-  isActive: boolean;
-  lastSeen?: string | null; // ISO
-  lastReading?: { value: number; unit: string; timestamp: string } | null;
-  status: 'Online' | 'Offline';
-}
-
 export interface ReadingDto {
   value: number;
   unit: string;
   timestamp: string; // ISO
-}
-
-export interface AlarmHistoryDto {
-  id: string;
-  message: string;
-  triggeredValue: number;
-  occurredAt: string; // ISO
-}
-
-// New DTOs
-export interface SceneDto {
-  id: string;
-  name: string;
-  icon: string;
-  active: boolean;
-  color: string;
 }
 
 export interface NotificationDto {
@@ -115,41 +90,9 @@ export class DashboardApiService {
     return this.http.get<LatestReadingDto[]>(`${this.apiRoot}/Readings/latest`);
   }
 
-  getDeviceStatus(): Observable<DeviceStatusDto[]> {
-    return this.http.get<DeviceStatusDto[]>(`${this.apiRoot}/Dashboard/device-status`);
-  }
-
   getReadingsByDevice(deviceId: string, hours = 24): Observable<ReadingDto[]> {
     const params = new HttpParams().set('hours', String(hours));
     return this.http.get<ReadingDto[]>(`${this.apiRoot}/Readings/device/${encodeURIComponent(deviceId)}`, { params });
-  }
-
-  getAlarmHistory(deviceId: string): Observable<AlarmHistoryDto[]> {
-    return this.http.get<AlarmHistoryDto[]>(
-      `${this.apiRoot}/AlarmRules/history/${encodeURIComponent(deviceId)}`
-    );
-  }
-
-  getReadingsByTime(minutes: number): Observable<any[]> {
-    return this.http.get<any[]>(`${this.apiRoot}/Readings?minutes=${minutes}`);
-  }
-
-
-  getScenes(): Observable<SceneDto[]> {
-
-    return of([
-      { id: '1', name: 'Good Morning', icon: '☀️', active: false, color: '#f6ad55' },
-      { id: '2', name: 'Cinema Mode', icon: '🎬', active: true, color: '#9f7aea' },
-      { id: '3', name: 'Away', icon: '🛡️', active: false, color: '#fc8181' },
-      { id: '4', name: 'Relax', icon: '🍵', active: false, color: '#68d391' }
-    ]).pipe(delay(300));
-  }
-
-  /**
-   * Returns the BehaviorSubject observable so all components stay in sync
-   */
-  getNotifications(): Observable<NotificationDto[]> {
-    return this.notifications$;
   }
 
   /**
@@ -162,18 +105,6 @@ export class DashboardApiService {
       // Prepend new
       this._notifications.next([n, ...current]);
     }
-  }
-
-  removeClientNotification(id: string) {
-    const current = this._notifications.value;
-    // Only remove if it exists
-    if (current.find(x => x.id === id)) {
-      this._notifications.next(current.filter(x => x.id !== id));
-    }
-  }
-
-  activateScene(sceneId: string, config?: any): Observable<boolean> {
-    return of(true).pipe(delay(600));
   }
 
   dismissNotification(id: string): Observable<void> {

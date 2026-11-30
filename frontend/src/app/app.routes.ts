@@ -15,7 +15,6 @@ import { SettingsRoomsComponent } from './settings/rooms.component';
 import { RulesComponent } from './rules/rules.component';
 import { SupportComponent } from './support/support.component';
 import { ActivityComponent } from './activity/activity.component';
-import { UiPreviewComponent } from './ui-preview/ui-preview.component';
 
 // Pages not rebuilt yet keep their old components inside the new shell.
 export const routes: Routes = [
@@ -48,7 +47,6 @@ export const routes: Routes = [
       },
       { path: 'profile', component: ProfileComponent },
       { path: 'support', component: SupportComponent },
-      { path: 'ui-preview', component: UiPreviewComponent, canActivate: [adminGuard] }, // temporary, removed in Task 17
     ],
   },
 
