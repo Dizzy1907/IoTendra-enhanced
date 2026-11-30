@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Authorization;
 using IoTendra.Application.Common.Interfaces;
+using IoTendra.Application.Common.PlanLayout;
 using IoTendra.Api.Services;
 using IoTendra.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -37,6 +38,10 @@ namespace IoTendra.Api.Controllers
                     s.Name,
                     s.Description,
                     s.CreatedAt,
+                    s.PlanX,
+                    s.PlanY,
+                    s.PlanW,
+                    s.PlanH,
                     DeviceCount = _context.Devices.Count(d => d.SubAccountId == s.Id)
                 })
                 .ToListAsync();
@@ -71,9 +76,40 @@ namespace IoTendra.Api.Controllers
 
             subAccount.Name = request.Name;
             subAccount.Description = request.Description;
+            subAccount.PlanX = request.PlanX;
+            subAccount.PlanY = request.PlanY;
+            subAccount.PlanW = request.PlanW;
+            subAccount.PlanH = request.PlanH;
 
             await _context.SaveChangesAsync(CancellationToken.None);
             return Ok(subAccount);
+        }
+
+        [HttpPut("layout")]
+        [Authorize(Roles = "Admin")]
+        public async Task<IActionResult> SaveLayout([FromBody] List<RoomPlacementRequest> placements)
+        {
+            var rooms = placements.Select(p => new RoomPlacement(p.Id, p.X, p.Y, p.W, p.H)).ToList();
+
+            var error = PlanLayoutValidator.Validate(rooms);
+            if (error != null) return BadRequest(new { message = error });
+
+            var ids = rooms.Select(r => r.Id).ToList();
+            var subAccounts = await _context.SubAccounts.Where(s => ids.Contains(s.Id)).ToListAsync();
+            var unknown = ids.Except(subAccounts.Select(s => s.Id)).FirstOrDefault();
+            if (unknown != Guid.Empty) return NotFound(new { message = $"Room {unknown} not found." });
+
+            foreach (var room in rooms)
+            {
+                var s = subAccounts.First(x => x.Id == room.Id);
+                s.PlanX = room.X;
+                s.PlanY = room.Y;
+                s.PlanW = room.W;
+                s.PlanH = room.H;
+            }
+
+            await _context.SaveChangesAsync(CancellationToken.None);
+            return NoContent();
         }
 
         [HttpDelete("{id}")]
@@ -101,5 +137,11 @@ namespace IoTendra.Api.Controllers
     {
         public string Name { get; set; } = string.Empty;
         public string? Description { get; set; }
+        public int? PlanX { get; set; }
+        public int? PlanY { get; set; }
+        public int? PlanW { get; set; }
+        public int? PlanH { get; set; }
     }
+
+    public record RoomPlacementRequest(Guid Id, int X, int Y, int W, int H);
 }

@@ -13,6 +13,12 @@ namespace IoTendra.Domain.Entities
         
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
+        // Floor-plan position on a 12x8 grid (null = not placed yet)
+        public int? PlanX { get; set; }
+        public int? PlanY { get; set; }
+        public int? PlanW { get; set; }
+        public int? PlanH { get; set; }
+
         // Navigation properties
         public virtual ICollection<User> Users { get; set; } = new List<User>();
         // Devices collection to be added later

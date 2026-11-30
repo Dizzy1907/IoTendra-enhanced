@@ -412,6 +412,18 @@ namespace IoTendra.Infrastructure.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<int?>("PlanH")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("PlanW")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("PlanX")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("PlanY")
+                        .HasColumnType("INTEGER");
+
                     b.HasKey("Id");
 
                     b.ToTable("SubAccounts");
