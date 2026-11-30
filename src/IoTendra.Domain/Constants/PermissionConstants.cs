@@ -50,16 +50,6 @@ namespace IoTendra.Domain.Constants
                     ReportView
                 },
                 
-                Entities.RoleType.HomeOwner => new[]
-                {
-                    // Home Owner: Full user/role/device/room management, rules, scenes
-                    UserView, UserCreate, UserEdit, UserDelete, UserManage,
-                    RoleView, RoleManage,
-                    DeviceView, DeviceControl, DeviceManage,
-                    RoomManage,
-                    ReportView
-                },
-                
                 Entities.RoleType.Adult => new[]
                 {
                     // Adult: Device, rules, scenes management - no user/role management

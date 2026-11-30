@@ -168,7 +168,6 @@ namespace IoTendra.Api.Controllers
             return type switch
             {
                 RoleType.Admin => "👑",
-                RoleType.HomeOwner => "🏠",
                 RoleType.Adult => "👤",
                 RoleType.Child => "👶",
                 _ => "👤"

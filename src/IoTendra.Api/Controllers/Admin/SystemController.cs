@@ -49,7 +49,7 @@ namespace IoTendra.Api.Controllers.Admin
 
         /// <summary>
         /// Update role permissions - ADMIN ONLY
-        /// SECURITY: System roles (Admin, HomeOwner, Adult, Child) cannot be modified
+        /// SECURITY: System roles (Admin, Adult, Child) cannot be modified
         /// </summary>
         [HttpPut("roles/{id}")]
         public async Task<IActionResult> UpdateRolePermissions(Guid id, [FromBody] object request)

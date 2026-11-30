@@ -91,8 +91,6 @@ namespace IoTendra.Infrastructure.Services
             // System Admin can manage everyone
             if (manager.Type == RoleType.Admin) return true;
 
-            // HomeOwner can manage everyone except System Admins
-            if (manager.Type == RoleType.HomeOwner && target.Type != RoleType.Admin) return true;
 
             return false;
         }
@@ -124,8 +122,8 @@ namespace IoTendra.Infrastructure.Services
 
             if (user == null) return new List<Guid>();
 
-            // System Admin and HomeOwner can access all sub-accounts
-            if (user.UserRole.Type == RoleType.Admin || user.UserRole.Type == RoleType.HomeOwner)
+            // System Admin can access all sub-accounts
+            if (user.UserRole.Type == RoleType.Admin)
             {
                 return await _context.SubAccounts
                     .Select(sa => sa.Id)

@@ -66,7 +66,6 @@ namespace IoTendra.Api.Controllers
             var updates = new Dictionary<string, string>
             {
                 { "System Admin", "Admin" },
-                { "Tenant Admin", "HomeOwner" },
                 { "Manager", "Adult" },
                 { "Operator", "Adult" },
                 { "Viewer", "Adult" }

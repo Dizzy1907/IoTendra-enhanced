@@ -14,7 +14,6 @@ namespace IoTendra.Infrastructure.Persistence
             var systemRoles = new List<Role>
             {
                 new Role("Admin", RoleType.Admin, "admin", "Full system access", true),
-                new Role("HomeOwner", RoleType.HomeOwner, "homeowner", "Home owner with full management", true),
                 new Role("Adult", RoleType.Adult, "adult", "Full control over devices and rooms", true),
                 new Role("Child", RoleType.Child, "child", "Limited access to devices", true)
             };

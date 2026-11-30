@@ -116,8 +116,8 @@ namespace IoTendra.Infrastructure.Services
 
             if (user?.UserRole == null) return false;
 
-            // Admin and HomeOwner have access to all rooms
-            if (user.UserRole.Type == RoleType.Admin || user.UserRole.Type == RoleType.HomeOwner)
+            // Admin has access to all rooms
+            if (user.UserRole.Type == RoleType.Admin)
                 return true;
 
             // Check if room is in the allowed list
@@ -135,8 +135,8 @@ namespace IoTendra.Infrastructure.Services
 
             if (user?.UserRole == null) return false;
 
-            // Admin and HomeOwner have access to all devices
-            if (user.UserRole.Type == RoleType.Admin || user.UserRole.Type == RoleType.HomeOwner)
+            // Admin has access to all devices
+            if (user.UserRole.Type == RoleType.Admin)
                 return true;
 
             // Check if device is in the allowed device list
@@ -179,8 +179,8 @@ namespace IoTendra.Infrastructure.Services
 
             if (user?.UserRole == null) return new List<Guid>();
 
-            // Admin and HomeOwner have access to all rooms
-            if (user.UserRole.Type == RoleType.Admin || user.UserRole.Type == RoleType.HomeOwner)
+            // Admin has access to all rooms
+            if (user.UserRole.Type == RoleType.Admin)
             {
                 return await _context.SubAccounts
                     .Select(s => s.Id)
@@ -203,8 +203,8 @@ namespace IoTendra.Infrastructure.Services
 
             if (user?.UserRole == null) return new List<Guid>();
 
-            // Admin and HomeOwner have access to all devices
-            if (user.UserRole.Type == RoleType.Admin || user.UserRole.Type == RoleType.HomeOwner)
+            // Admin has access to all devices
+            if (user.UserRole.Type == RoleType.Admin)
             {
                 return await _context.Devices
                     .Select(d => d.Id)

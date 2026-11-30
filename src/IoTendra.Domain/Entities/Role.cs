@@ -5,10 +5,9 @@ namespace IoTendra.Domain.Entities
 {
     public enum RoleType
     {
-        Admin,          // Full system access
-        HomeOwner,      // Full home management
-        Adult,          // Limited management (no security/devices)
-        Child           // Basic access only
+        Admin = 0,      // Full system access (the home owner)
+        Adult = 2,      // Limited management (no security/devices)
+        Child = 3       // Basic access only
     }
 
     public class Role : BaseEntity
