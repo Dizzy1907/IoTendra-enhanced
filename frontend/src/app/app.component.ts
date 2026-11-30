@@ -3,11 +3,12 @@ import { CommonModule } from '@angular/common';
 import { RouterOutlet } from '@angular/router';
 import { AuthService } from './services/auth.service';
 import { ThemeService } from './services/theme.service';
+import { ToastHostComponent } from './ui';
 
 @Component({
   selector: 'app-root',
   standalone: true,
-  imports: [CommonModule, RouterOutlet],
+  imports: [CommonModule, RouterOutlet, ToastHostComponent],
   template: `
     <div class="app-container" [attr.data-theme]="themeService.theme$ | async">
 
@@ -16,6 +17,7 @@ import { ThemeService } from './services/theme.service';
         <router-outlet></router-outlet>
       </main>
     </div>
+    <ui-toast-host />
   `,
   styles: [`
     :host { display:block; }

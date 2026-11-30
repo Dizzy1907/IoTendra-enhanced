@@ -16,6 +16,7 @@ import { RoleLayoutComponent } from './layouts/role-layout/role-layout.component
 import { RulesComponent } from './smart-home/rules/rules.component';
 import { SupportComponent } from './support/support.component';
 import { ActivityLogsComponent } from './activity-logs/activity-logs.component';
+import { UiPreviewComponent } from './ui-preview/ui-preview.component';
 
 export const routes: Routes = [
   { path: '', component: LandingComponent },
@@ -40,6 +41,7 @@ export const routes: Routes = [
       { path: 'rules', component: RulesComponent, canActivate: [adminGuard] }, // Added Rules Route
       { path: 'logs', component: ActivityLogsComponent, canActivate: [adminGuard] }, // Added Logs Route
       { path: 'support', component: SupportComponent },
+      { path: 'ui-preview', component: UiPreviewComponent, canActivate: [adminGuard] }, // temporary, removed in Task 17
     ]
   },
 

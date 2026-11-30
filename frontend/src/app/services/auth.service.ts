@@ -411,12 +411,13 @@ export class AuthService {
       allowedRoomIds
     };
 
-    localStorage.setItem(this.STORAGE_USER, JSON.stringify(user));
-    this.currentUserSubject.next(user);
-
-    // 4. Token handling
+    // 4. Token handling. Store it before announcing the user: subscribers (ThemeService) call the API
+    // synchronously, and a request without the token gets a 401, which logs the user straight out.
     const t = res.token || res.accessToken || (res as any).Token || (res as any).AccessToken;
     if (t) localStorage.setItem(this.STORAGE_TOKEN, t);
+
+    localStorage.setItem(this.STORAGE_USER, JSON.stringify(user));
+    this.currentUserSubject.next(user);
   }
 
   private readUserFromStorage(): User | null {
