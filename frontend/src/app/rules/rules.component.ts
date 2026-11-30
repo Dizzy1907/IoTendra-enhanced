@@ -7,7 +7,10 @@ import {
   RuleDraft,
   RuleKind,
   RuleMethod,
+  buildStored,
+  conditionTouched,
   draftErrors,
+  isCustomCondition,
   draftFromRule,
   emptyDraft,
   isDetectionSensor,
@@ -42,6 +45,8 @@ export class RulesComponent implements OnInit {
   protected readonly loadFailed = signal(false);
   private readonly rules = signal<AutomationRule[]>([]);
   private readonly devices = signal<RuleDevice[]>([]);
+  protected readonly devicesFailed = signal(false);
+  protected readonly pending = signal<string[]>([]);
 
   protected readonly rows = computed<RuleRow[]>(() =>
     this.rules().map(rule => {
@@ -103,12 +108,18 @@ export class RulesComponent implements OnInit {
   });
   protected readonly preview = computed(() => ruleSentence(this.toPayload(this.draft())));
 
+  /** A stored condition the form cannot rebuild (compound or unusual). Kept unless the trigger fields change. */
+  protected readonly customCondition = computed(() => {
+    const o = this.editing();
+    return !!o && isCustomCondition(o.condition) && !conditionTouched(this.draft(), o);
+  });
+
   // Delete dialog
   protected readonly deleting = signal<AutomationRule | null>(null);
   protected readonly ruleText = (r: AutomationRule) => ruleSentence(r) + '.';
 
   ngOnInit(): void {
-    this.api.getDevices().subscribe({ next: d => this.devices.set(d), error: () => {} });
+    this.api.getDevices().subscribe({ next: d => this.devices.set(d), error: () => this.devicesFailed.set(true) });
     this.refresh();
   }
 
@@ -128,11 +139,20 @@ export class RulesComponent implements OnInit {
 
   // Switch
   protected toggle(rule: AutomationRule, on: boolean): void {
-    this.patch(rule.id!, on);
-    this.api.updateRule(rule.id!, { ...rule, isActive: on }).subscribe({
-      next: () => this.toast.show(`Rule turned ${on ? 'on' : 'off'}.`, 'info'),
+    const id = rule.id!;
+    if (this.pending().includes(id)) return;
+    const previous = !!rule.isActive;
+    this.pending.update(p => [...p, id]);
+    this.patch(id, on);
+    const settle = () => this.pending.update(p => p.filter(x => x !== id));
+    this.api.updateRule(id, { ...rule, isActive: on }).subscribe({
+      next: () => {
+        settle();
+        this.toast.show(`Rule turned ${on ? 'on' : 'off'}.`, 'info');
+      },
       error: () => {
-        this.patch(rule.id!, !on);
+        settle();
+        this.patch(id, previous);
         this.toast.show(`Could not turn the rule ${on ? 'on' : 'off'}. Try again.`, 'error');
       },
     });
@@ -195,28 +215,21 @@ export class RulesComponent implements OnInit {
     this.draft.update(d => ({ ...d, methods: on ? [...d.methods, m] : d.methods.filter(x => x !== m) }));
   }
 
-  /** The shape the server stores. Detection rules save "Value > 0". */
+  /** The shape the server stores. Fields the person did not touch keep their stored value. */
   private toPayload(d: RuleDraft): AutomationRule {
-    const detect = isDetectionSensor(d.triggerDevice) && d.kind === 'threshold';
-    const operator = detect ? '>' : d.operator;
-    const threshold = detect ? 0 : (d.threshold ?? 0);
-    const condition = this.api.buildCondition(d.kind, operator, threshold);
-    const notify = d.action === 'notify';
     const original = this.editing();
-    // Editing a notify rule keeps its stored action (health checks use "sensor_offline").
-    const keep = notify && original ? original : null;
+    const notify = d.action === 'notify';
+    const detect = isDetectionSensor(d.triggerDevice) && d.kind === 'threshold';
+    const parts = buildStored(d, original, isDetectionSensor(d.triggerDevice));
     return {
       name: d.name.trim(),
       triggerDevice: d.triggerDevice,
-      condition,
-      actionDevice: keep ? keep.actionDevice : notify ? 'System' : d.actionDevice,
-      action: keep ? keep.action : notify ? 'SystemAlert' : d.action === 'turn_on' ? 'TurnOn' : 'TurnOff',
-      actionParameters: JSON.stringify({ notificationMethods: notify ? d.methods : [] }),
+      ...parts,
       cooldownSeconds: original?.cooldownSeconds ?? 0,
       isActive: d.isActive,
       ruleType: d.kind,
-      operator,
-      threshold,
+      operator: detect ? '>' : d.operator,
+      threshold: detect ? 0 : (d.threshold ?? 0),
       notificationMethods: notify ? d.methods : [],
     };
   }

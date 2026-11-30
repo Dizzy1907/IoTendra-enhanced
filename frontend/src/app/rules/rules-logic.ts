@@ -83,7 +83,27 @@ export const operatorOptions: { value: RuleOperator; label: string }[] = [
 
 /** Sensors that only report on/off or detected/clear. They get no number in the form. */
 export function isDetectionSensor(name: string | null | undefined): boolean {
-  return /motion|pir|smoke|fire|water|leak|flood|door|contact/i.test(name ?? '');
+  const n = name ?? '';
+  // Numeric sensors win, so "Water Temperature" still takes a number.
+  if (/temp|humid|lux|light|co2|pressure|energy|power/i.test(n)) return false;
+  return /motion|pir|smoke|fire|water|leak|flood|door|contact/i.test(n);
+}
+
+/** Same format as RulesService.buildCondition. */
+export function serializeCondition(kind: RuleKind, operator: RuleOperator, value: number): string {
+  if (kind === 'no_data') return `NoData > ${value}`;
+  if (kind === 'spike') return `SpikePercent > ${value}`;
+  return `Value ${operator} ${value}`;
+}
+
+const squash = (s: string) => s.replace(/\s+/g, ' ').trim();
+
+/** True when the stored condition cannot be rebuilt from the form's fields (compound, other syntax). */
+export function isCustomCondition(condition: string | null | undefined): boolean {
+  const c = squash(condition ?? '');
+  if (!c) return false;
+  const p = parseCondition(c);
+  return squash(serializeCondition(p.kind, p.operator, p.value)) !== c;
 }
 
 function clean(name: string | null | undefined): string {
@@ -97,7 +117,9 @@ export function ruleSentence(rule: RuleLike): string {
   const c = parseCondition(rule.condition);
 
   let when: string;
-  if (c.kind === 'no_data') {
+  if (isCustomCondition(rule.condition)) {
+    when = `${device} meets "${squash(rule.condition ?? '')}"`;
+  } else if (c.kind === 'no_data') {
     when = `${device} sends no data for ${c.value} ${c.value === 1 ? 'minute' : 'minutes'}`;
   } else if (c.kind === 'spike') {
     when = `${device} changes by more than ${c.value}% at once`;
@@ -175,4 +197,90 @@ export function draftErrors(d: RuleDraft, detection: boolean): DraftErrors {
 /** The server needs a name; use the sentence when the person leaves it empty. */
 export function ruleName(d: RuleDraft, sentence: string): string {
   return d.name.trim() || sentence;
+}
+
+/** The stored fields an edit may rewrite. */
+export interface StoredRule {
+  triggerDevice?: string | null;
+  condition?: string | null;
+  action?: string | null;
+  actionDevice?: string | null;
+  actionParameters?: string | null;
+}
+
+export interface StoredParts {
+  condition: string;
+  action: string;
+  actionDevice: string;
+  actionParameters: string;
+}
+
+/** Did the person change anything that goes into the condition? */
+export function conditionTouched(d: RuleDraft, original: StoredRule & { name?: string }): boolean {
+  const o = draftFromRule(original);
+  return d.triggerDevice !== o.triggerDevice || d.kind !== o.kind || d.operator !== o.operator || d.threshold !== o.threshold;
+}
+
+export function actionTouched(d: RuleDraft, original: StoredRule & { name?: string }): boolean {
+  const o = draftFromRule(original);
+  return d.action !== o.action || (d.action !== 'notify' && d.actionDevice !== o.actionDevice);
+}
+
+function parseObject(json: string | null | undefined): Record<string, unknown> {
+  try {
+    const v = JSON.parse(json || '{}');
+    return v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
+  } catch {
+    return {};
+  }
+}
+
+/**
+ * The condition, action and parameters to save. Anything the person did not touch is
+ * sent back exactly as stored, so editing a name never rewrites the rule.
+ */
+export function buildStored(d: RuleDraft, original: StoredRule | null, detection: boolean): StoredParts {
+  const notify = d.action === 'notify';
+
+  const detect = detection && d.kind === 'threshold';
+  const rebuilt = serializeCondition(d.kind, detect ? '>' : d.operator, detect ? 0 : (d.threshold ?? 0));
+  const condition = original && !conditionTouched(d, original) ? (original.condition ?? rebuilt) : rebuilt;
+
+  let action: string;
+  let actionDevice: string;
+  const actionChanged = !original || actionTouched(d, original);
+  if (original && !actionChanged) {
+    action = original.action ?? '';
+    actionDevice = original.actionDevice ?? '';
+  } else if (notify) {
+    // Keep a notify rule's own spelling (health checks use "sensor_offline"); a switched rule gets the standard one.
+    const wasNotify = !!original && actionOf(original.action) === 'notify';
+    action = wasNotify ? (original!.action ?? 'SystemAlert') : 'SystemAlert';
+    actionDevice = wasNotify ? (original!.actionDevice ?? 'System') : 'System';
+  } else {
+    action = d.action === 'turn_on' ? 'TurnOn' : 'TurnOff';
+    actionDevice = d.actionDevice;
+  }
+
+  let actionParameters: string;
+  if (!original) {
+    actionParameters = JSON.stringify({ notificationMethods: notify ? d.methods : [] });
+  } else {
+    const obj = parseObject(original.actionParameters);
+    const before = methodsOf(original.actionParameters);
+    let changed = false;
+    if (notify) {
+      const same = before.length === d.methods.length && d.methods.every(m => before.includes(m));
+      if (!same && !(before.length === 0 && d.methods.length === 1 && d.methods[0] === 'web')) {
+        obj['notificationMethods'] = d.methods;
+        changed = true;
+      }
+    } else if (actionChanged && 'notificationMethods' in obj) {
+      obj['notificationMethods'] = [];
+      changed = true;
+    }
+    actionParameters = changed ? JSON.stringify(obj) : (original.actionParameters ?? '{}');
+  }
+
+  return { condition, action, actionDevice, actionParameters };
 }

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseCondition, ruleSentence, methodsText, methodsOf, draftFromRule, draftErrors, isDetectionSensor, actionOf, emptyDraft, ruleName } from './rules-logic.ts';
+import { parseCondition, ruleSentence, methodsText, methodsOf, draftFromRule, draftErrors, isDetectionSensor, actionOf, emptyDraft, ruleName, buildStored, isCustomCondition, serializeCondition, conditionTouched } from './rules-logic.ts';
 
 const params = (m: string[]) => JSON.stringify({ notificationMethods: m });
 
@@ -77,4 +77,68 @@ test('draftFromRule, draftErrors and ruleName', () => {
   assert.equal(isDetectionSensor('Temperature Sensor'), false);
   assert.equal(ruleName({ ...d, name: '  ' }, 'If x'), 'If x');
   assert.equal(ruleName({ ...d, name: ' Mine ' }, 'If x'), 'Mine');
+});
+
+const stored = (o: Record<string, string>) => ({ triggerDevice: 'Temperature Sensor', condition: 'Value > 30', action: 'SystemAlert', actionDevice: 'System', actionParameters: '{"notificationMethods":["email"]}', ...o });
+
+test('an unchanged draft saves exactly what was stored', () => {
+  for (const o of [
+    stored({}),
+    stored({ condition: 'Value > 30 && Value < 50' }),
+    stored({ condition: 'temp > 25 AND humidity > 60' }),
+    stored({ condition: 'Value >= 1', triggerDevice: 'Hall Motion' }),
+    stored({ triggerDevice: 'Water Temperature', condition: 'Value < 12' }),
+    stored({ action: 'sensor_offline', actionDevice: 'SystemAlert', condition: 'NoData > 5', actionParameters: '{"deviceName": "X", "maxInactiveMinutes": 5}' }),
+    stored({ action: 'turn_on', actionDevice: 'Fan', actionParameters: '{}' }),
+    stored({ action: 'ON', actionDevice: 'Fan', actionParameters: '' }),
+  ]) {
+    const d = draftFromRule({ ...o, name: 'n' });
+    const out = buildStored(d, o, isDetectionSensor(d.triggerDevice));
+    assert.equal(out.condition, o.condition);
+    assert.equal(out.action, o.action);
+    assert.equal(out.actionDevice, o.actionDevice);
+    assert.equal(out.actionParameters, o.actionParameters);
+  }
+});
+
+test('custom conditions are detected and survive until the trigger fields change', () => {
+  assert.equal(isCustomCondition('Value > 30'), false);
+  assert.equal(isCustomCondition('Value  >  30'), false);
+  assert.equal(isCustomCondition('NoData > 5'), false);
+  assert.equal(isCustomCondition('Value > 30 && Value < 50'), true);
+  assert.match(ruleSentence({ triggerDevice: 'T', condition: 'Value > 30 && Value < 50', action: 'SystemAlert' }), /meets "Value > 30 && Value < 50"/);
+  const o = stored({ condition: 'Value > 30 && Value < 50' });
+  const d = draftFromRule(o);
+  assert.equal(conditionTouched(d, o), false);
+  const edited = { ...d, threshold: 40 };
+  assert.equal(conditionTouched(edited, o), true);
+  assert.equal(buildStored(edited, o, false).condition, serializeCondition('threshold', '>', 40));
+});
+
+test('switching to notify drops the old device action', () => {
+  const o = stored({ action: 'TurnOn', actionDevice: 'Fan', actionParameters: '{}' });
+  const d = { ...draftFromRule(o), action: 'notify' as const, actionDevice: '', methods: ['email' as const] };
+  const out = buildStored(d, o, false);
+  assert.equal(out.action, 'SystemAlert');
+  assert.equal(out.actionDevice, 'System');
+  assert.deepEqual(JSON.parse(out.actionParameters), { notificationMethods: ['email'] });
+});
+
+test('parameters merge keeps other keys and only touches notificationMethods', () => {
+  const o = stored({ actionParameters: '{"deviceName":"X","notificationMethods":["email"],"extra":1}' });
+  const d = { ...draftFromRule(o), methods: ['email' as const, 'sms' as const] };
+  const out = buildStored(d, o, false);
+  assert.deepEqual(JSON.parse(out.actionParameters), { deviceName: 'X', notificationMethods: ['email', 'sms'], extra: 1 });
+  assert.equal(out.action, 'SystemAlert');
+  // switching notify to turn off clears the methods but keeps the rest
+  const off = buildStored({ ...draftFromRule(o), action: 'turn_off', actionDevice: 'Fan' }, o, false);
+  assert.equal(off.action, 'TurnOff');
+  assert.deepEqual(JSON.parse(off.actionParameters), { deviceName: 'X', notificationMethods: [], extra: 1 });
+});
+
+test('numeric sensors with detection words in the name still take a number', () => {
+  assert.equal(isDetectionSensor('Water Temperature'), false);
+  assert.equal(isDetectionSensor('Garage Door'), true);
+  const create = buildStored({ ...emptyDraft(), triggerDevice: 'Hall Motion', threshold: null }, null, true);
+  assert.equal(create.condition, 'Value > 0');
 });

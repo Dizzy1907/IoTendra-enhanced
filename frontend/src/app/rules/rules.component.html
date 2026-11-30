@@ -25,7 +25,7 @@
             }
           </div>
           <div class="controls">
-            <ui-switch [checked]="!!r.rule.isActive" (checkedChange)="toggle(r.rule, $event)" [label]="'Turn on rule: ' + r.sentence" />
+            <ui-switch [checked]="!!r.rule.isActive" [disabled]="pending().includes(r.rule.id!)" (checkedChange)="toggle(r.rule, $event)" [label]="'Turn on rule: ' + r.sentence" />
             <button ui-button variant="ghost" icon-only type="button" [attr.aria-label]="'Edit rule: ' + r.sentence" (click)="openEdit(r.rule)">
               <ui-icon name="edit" />
             </button>
@@ -41,7 +41,13 @@
 
 <ui-sheet [open]="sheetOpen()" [heading]="editing() ? 'Edit rule' : 'New rule'" (close)="closeSheet()">
   <form class="form" (submit)="$event.preventDefault(); save()" novalidate>
+    @if (devicesFailed()) {
+      <ui-status kind="alert">Devices could not be loaded, so the pickers are empty. Close this panel and refresh the page.</ui-status>
+    }
     <p class="preview" aria-live="polite">{{ preview() }}</p>
+    @if (customCondition()) {
+      <ui-status kind="info">This rule uses a custom condition. Changing the sensor or what it watches for will replace it.</ui-status>
+    }
 
     <ui-field label="Sensor" [error]="errors().trigger ?? ''">
       <select name="trigger" [ngModel]="draft().triggerDevice" (ngModelChange)="setTrigger($event)">
