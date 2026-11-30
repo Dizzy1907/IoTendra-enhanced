@@ -127,7 +127,14 @@ export class HomeComponent {
 
   constructor() {
     this.subAccounts.getAll().subscribe({
-      next: rooms => this.roomList.set(rooms),
+      next: rooms => {
+        this.roomList.set(rooms);
+        // "Edit on plan" in Settings > Rooms links here with ?edit=1.
+        if (this.route.snapshot.queryParamMap.has('edit')) {
+          if (this.auth.isAdmin()) this.startEdit();
+          void this.router.navigate([], { relativeTo: this.route, queryParams: { edit: null }, queryParamsHandling: 'merge', replaceUrl: true });
+        }
+      },
       error: () => {
         this.roomList.set([]);
         this.toast.show("Couldn't load the rooms. Reload the page to try again.", 'error');

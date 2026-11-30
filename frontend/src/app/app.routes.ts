@@ -9,8 +9,9 @@ import { HomeComponent } from './home/home.component';
 import { SecurityComponent } from './security/security.component';
 import { ScenesComponent } from './scenes/scenes.component';
 import { ProfileComponent } from './profile/profile.component';
-import { SubAccountManagementComponent } from './sub-account-management/sub-account-management.component';
-import { DeviceManagementComponent } from './device-management/device-management.component';
+import { SettingsComponent } from './settings/settings.component';
+import { SettingsDevicesComponent } from './settings/devices.component';
+import { SettingsRoomsComponent } from './settings/rooms.component';
 import { RulesComponent } from './rules/rules.component';
 import { SupportComponent } from './support/support.component';
 import { ActivityComponent } from './activity/activity.component';
@@ -36,11 +37,12 @@ export const routes: Routes = [
       { path: 'logs', redirectTo: 'activity', pathMatch: 'full' },
       {
         path: 'settings',
+        component: SettingsComponent,
         canActivate: [adminGuard],
         children: [
           { path: '', redirectTo: 'devices', pathMatch: 'full' },
-          { path: 'devices', component: DeviceManagementComponent },
-          { path: 'rooms', component: SubAccountManagementComponent },
+          { path: 'devices', component: SettingsDevicesComponent },
+          { path: 'rooms', component: SettingsRoomsComponent },
           { path: 'users', component: SecurityComponent },
           { path: 'contacts', component: SecurityComponent },
         ],
