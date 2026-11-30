@@ -39,14 +39,15 @@ $env:DOTNET_ROLL_FORWARD = 'Major'   # only needed if the ASP.NET Core 8 runtime
 dotnet ef database update --project src/IoTendra.Infrastructure --startup-project src/IoTendra.Api --connection "Data Source=$PWD\src\IoTendra.Api\IoTendra_Local.db"
 ```
 Pass the full path: a relative `Data Source` resolves from where you run the command, which can silently create a new empty DB.
-This applies all pending migrations. For an old DB that includes dropping `Tenants`/`RoleTemplates` and the `TenantId` columns, and later ones add new columns (e.g. room plan layout). Users, devices and rooms are kept. It is one-way.
+This applies all pending migrations. For an old DB that includes dropping `Tenants`/`RoleTemplates` and the `TenantId` columns, and later ones move any HomeOwner user to Admin (`RemoveHomeOwnerRole`) and add the room plan layout columns (`AddRoomPlanLayout`). Users, devices and rooms are kept. It is one-way.
 
 ### 4. Run Frontend
 ```bash
 cd frontend
 npm install
-npm start
+npm start          # ng serve on http://localhost:4200
 ```
+Tests and build: `npm test` (plan and theme logic, `node --test`) and `npx ng build`.
 
 ## What Happens on First Run?
 
@@ -59,7 +60,7 @@ npm start
 ## Verify Setup
 
 - Backend: http://localhost:5083/swagger
-- Frontend: http://localhost:4201
+- Frontend: http://localhost:4200
 - Health: http://localhost:5083/health
 
 ## Test MQTT

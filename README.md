@@ -1,6 +1,6 @@
 # 🏠 IoTendra - Akıllı Ev IoT Platformu
 
-**IoTendra**, MQTT tabanlı gerçek zamanlı sensör takip sistemi, otomasyon motoru ve 3D görselleştirme özelliklerine sahip modern bir **Akıllı Ev Yönetim Platformu**'dur.
+**IoTendra**, MQTT tabanlı gerçek zamanlı sensör takip sistemi, otomasyon motoru ve kat planı üzerinden oda kontrolü sunan modern bir **Akıllı Ev Yönetim Platformu**'dur.
 
 > **Proje Durumu**: ✅ Aktif Geliştirme | 🎓 Bitirme Projesi | 📱 Multi-Platform (Web + Mobile)
 
@@ -24,16 +24,18 @@
 
 ## 🎯 Genel Bakış
 
-IoTendra, modern akıllı ev sistemleri için tasarlanmış, **kurumsal düzeyde** bir IoT platformudur. Fiziksel sensörlerden veri toplar, gerçek zamanlı analiz yapar, otomasyon kuralları çalıştırır ve kullanıcılara **3D görselleştirme** ile sezgisel bir kontrol deneyimi sunar.
+IoTendra, modern akıllı ev sistemleri için tasarlanmış, **kurumsal düzeyde** bir IoT platformudur. Fiziksel sensörlerden veri toplar, gerçek zamanlı analiz yapar, otomasyon kuralları çalıştırır ve kullanıcılara evin **kat planı** üzerinden sade bir kontrol deneyimi sunar.
 
 ### ✨ Ne Yapabilirsiniz?
 
 - 🌡️ **Gerçek Zamanlı Sensör Takibi**: Sıcaklık, nem, hareket, kapı, ışık, CO2, su kaçağı ve perde durumu
 - 🤖 **Otomasyon Kuralları**: "Eğer sıcaklık 25°C'nin üzerindeyse, klimayı aç" gibi karmaşık kurallar
-- 🏠 **3D Ev Görselleştirmesi**: Three.js ile gerçekçi 3D ev modeli, WASD kontrolleri, kapı/pencere etkileşimi
+- 🏠 **Kat Planı Ana Sayfası**: Odalar plan üzerinde; odaya tıklayınca ışık, pencere (Sol/Sağ), perde, kapı ve sensörler yan panelde açılır. Admin planı "Düzeni düzenle" ile taşıyıp boyutlandırabilir (klavye ile de)
+- 🎨 **Temalar**: Açık / Koyu / Sistem modu, Amber, Sage, Sky ve Rose vurgu renkleri; kullanıcı başına kaydedilir
+- 👁️ **Renk Körlüğü Modu**: Durumlar renge ek olarak ikon, desen ve kelimeyle gösterilir
 - 🎙️ **Sesli Komutlar**: "Mutfak", "Salon", "Ayarlar" gibi sesli navigasyon
 - 📱 **Çoklu Platform**: Angular Web App + Flutter Mobile App (iOS & Android)
-- 👥 **Rol Tabanlı Erişim (RBAC)**: Oda ve cihaz bazında kullanıcı yetkileri
+- 👥 **Rol Tabanlı Erişim (RBAC)**: Admin, Adult ve Child rolleri; Child yalnızca izin verilen odaları görür
 - 🔔 **Gerçek Zamanlı Bildirimler**: SignalR ile anlık uyarılar ve durum değişiklikleri
 
 ---
@@ -44,8 +46,8 @@ IoTendra, modern akıllı ev sistemleri için tasarlanmış, **kurumsal düzeyde
 ┌─────────────────────────────────────────────────────────────┐
 │                     FRONTEND KATMANI                         │
 ├────────────────────┬────────────────────────────────────────┤
-│  Angular 18 Web    │  Flutter Mobile (iOS/Android)          │
-│  - 3D Viewer       │  - Real-time Sensor Charts             │
+│  Angular 19 Web    │  Flutter Mobile (iOS/Android)          │
+│  - Floor plan      │  - Real-time Sensor Charts             │
 │  - Dashboard       │  - MQTT Subscriptions                  │
 │  - Voice Control   │  - Push Notifications                  │
 └────────────────────┴────────────────────────────────────────┘
@@ -124,7 +126,7 @@ IoTendra, modern akıllı ev sistemleri için tasarlanmış, **kurumsal düzeyde
 | **MQTT Entegrasyonu** | Fiziksel sensörlerden veri toplama | ✅ |
 | **SignalR Hub** | Gerçek zamanlı bildirimler ve durum güncellemeleri | ✅ |
 | **Otomasyon Motoru** | Koşullu kurallar (If-Then-Else) | ✅ |
-| **RBAC** | Rol tabanlı erişim kontrolü (Admin, HomeOwner, Adult, Child) | ✅ |
+| **RBAC** | Rol tabanlı erişim kontrolü (Admin, Adult, Child) | ✅ |
 | **JWT Auth** | Güvenli kimlik doğrulama | ✅ |
 | **Hybrid Database** | MongoDB (sensor data) + SQLite (reference data) | ✅ |
 | **Health Checks** | `/health` endpoint ile sistem sağlığı kontrolü | ✅ |
@@ -137,16 +139,15 @@ IoTendra, modern akıllı ev sistemleri için tasarlanmış, **kurumsal düzeyde
 
 | Özellik | Açıklama | Durum |
 |---------|----------|-------|
-| **3D Görselleştirme** | Three.js ile interaktif ev modeli | ✅ |
-| **WASD Navigasyon** | 3D'de serbest dolaşım | ✅ |
-| **Obje Etkileşimi** | Kapı/pencere açma, perde kontrolü | ✅ |
-| **Otomasyon** | 3D'de perde-ışık senkronizasyonu | ✅ |
+| **Kat Planı** | Odalar plan üzerinde, oda paneli (yan panel / telefonda alt sayfa) | ✅ |
+| **Plan Düzenleme** | Admin: sürükle, boyutlandır, ızgaraya hizala, çakışma engeli; ok tuşları / Shift+ok | ✅ |
+| **Temalar** | Açık / Koyu / Sistem, Amber, Sage, Sky, Rose vurgu | ✅ |
+| **Renk Körlüğü Modu** | Durumlar ikon, desen ve kelimeyle de gösterilir | ✅ |
 | **Sesli Komutlar** | Web Speech API ile navigasyon | ✅ |
-| **Dashboard** | Cihaz durumu, sensör grafikleri, enerji istatistikleri | ✅ |
-| **Dark/Light Theme** | Modern glassmorphism tasarım | ✅ |
-| **Responsive Design** | Mobil/tablet uyumlu | ✅ |
-| **Smart Recommendations** | Akıllı öneriler (enerji tasarrufu, güvenlik) | ✅ |
-| **Scene Management** | Ön tanımlı durumlar (Movie Mode, Away Mode, vb.) | ✅ |
+| **Sahneler** | Sahne listesi, oluşturma ve düzenleme | ✅ |
+| **Kurallar ve Etkinlik** | Otomasyon kuralları ve işlem kaydı (Admin) | ✅ |
+| **Ayarlar** | Cihazlar, odalar, kullanıcılar ve roller (Admin) | ✅ |
+| **Responsive ve Erişilebilir** | 375 px'e kadar, klavye ile kullanılabilir, WCAG AA kontrast | ✅ |
 
 ### 📱 Mobile App Özellikleri (Flutter)
 
@@ -249,7 +250,7 @@ npm install
 npm start
 ```
 
-Frontend: http://localhost:4201
+Frontend: http://localhost:4200
 
 ### 6️⃣ (Opsiyonel) Mobile App
 
@@ -267,7 +268,7 @@ flutter run
 
 | Kullanıcı | Şifre | Rol |
 |-----------|-------|-----|
-| `admin` | `123456` | SystemAdmin |
+| `admin` | `123456` | Admin |
 
 ### 🧪 Test Senaryoları
 
@@ -347,11 +348,11 @@ Bu branch, IoTendra projesinin **en güncel ve kararlı** sürümünü içermekt
 
 | Değişiklik | Detay | Dosya |
 |------------|-------|-------|
-| **3D Viewer İyileştirmeleri** | WASD kontrolü, kapı/pencere/perde etkileşimi | `home.component.ts` |
-| **Glassmorphism Tasarım** | Modern light/dark theme | `home.component.css` |
-| **Smart Recommendations** | Dinamik öneriler (backend'den) | `home.component.ts` |
-| **Sesli Komutlar** | Web Speech API entegrasyonu | `home.component.ts` |
-| **Dashboard Widgets** | Enerji, güvenlik, otomasyon kartları | `home.component.html` |
+| **Yeniden Tasarım (30.11.2026)** | Tüm sayfalar tek, sade tasarım sistemine taşındı; eski görünüm ve kullanılmayan bileşenler kaldırıldı | `frontend/src/app/` |
+| **Kat Planı Ana Sayfası** | Plan + oda paneli, Admin için düzen düzenleme | `home/` |
+| **Tema Sistemi** | Mod, vurgu rengi ve renk körlüğü modu, profilde kaydedilir | `theme/`, `profile/` |
+| **UI Kiti** | Ortak bileşenler (tile, switch, sheet, dialog, field…) | `ui/` |
+| **Roller** | Üç rol: Admin, Adult, Child | `RemoveHomeOwnerRole` migration |
 
 #### 🐛 Hata Düzeltmeleri
 
@@ -377,7 +378,6 @@ Bu branch, IoTendra projesinin **en güncel ve kararlı** sürümünü içermekt
 - [ ] **Redis Caching**: Performans optimizasyonu
 
 #### Frontend
-- [ ] **3D Model Customization**: Kullanıcı kendi ev modelini yükleyebilir
 - [ ] **AR Mode**: Augmented Reality ile sensör overlay
 - [ ] **Advanced Charts**: Predictive analytics grafikleri
 - [ ] **Theme Builder**: Kullanıcı özel temalar oluşturabilir
@@ -414,15 +414,14 @@ Bu branch, IoTendra projesinin **en güncel ve kararlı** sürümünü içermekt
 | Swashbuckle | 6.8.1 | Swagger UI |
 | xUnit | 2.9.2 | Unit Testing |
 
-### Frontend (Angular 18)
+### Frontend (Angular 19)
 
 | Teknoloji | Versiyon | Kullanım Amacı |
 |-----------|----------|----------------|
-| Angular | 18.2.13 | SPA Framework |
-| Three.js | 0.170.0 | 3D Visualization |
-| Chart.js | 4.4.7 | Charts |
+| Angular | 19.2 | SPA Framework |
+| Chart.js | 4.5 | Charts |
 | RxJS | 7.8.0 | Reactive Programming |
-| TypeScript | 5.5.2 | Type Safety |
+| TypeScript | 5.6 | Type Safety |
 
 ### Mobile (Flutter)
 
@@ -480,7 +479,8 @@ IoTendra-SonRevize/
 │           └── EmailService.cs
 ├── frontend/                               # 🖥️ Angular Frontend
 │   ├── src/app/
-│   │   ├── home/                          # Dashboard + 3D Viewer
+│   │   ├── home/                          # Kat planı + oda paneli
+│   │   ├── ui/ theme/ shell/              # UI kiti, tema, üst bar/sekme çubuğu
 │   │   ├── guards/                        # Route guards (role-based)
 │   │   ├── services/                      # HTTP, SignalR, Auth
 │   │   └── models/                        # DTOs
@@ -554,7 +554,6 @@ Bu proje **MIT License** altında lisanslanmıştır. Detaylar için [LICENSE](L
 
 - **MongoDB** - Time-Series Database için
 - **Eclipse Mosquitto** - MQTT Broker için
-- **Three.js** - 3D Visualization için
 - **Angular Team** - Awesome framework için
 - **Flutter Team** - Cross-platform mobile framework için
 
