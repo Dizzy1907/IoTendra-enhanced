@@ -5,12 +5,13 @@ import { AuthService } from '../services/auth.service';
 import { DashboardApiService } from '../services/dashboard-api.service';
 import { Device, DeviceService } from '../services/device.service';
 import { SubAccount, SubAccountService } from '../services/sub-account.service';
-import { ButtonComponent, EmptyComponent, SheetComponent, ToastService } from '../ui';
+import { HttpErrorResponse } from '@angular/common/http';
+import { ButtonComponent, EmptyComponent, IconComponent, SheetComponent, ToastService } from '../ui';
 import { AlertStripComponent, HomeAlert } from './alert-strip/alert-strip.component';
 import { isFreshAlarm } from './alerts';
 import { applyPending, revert } from './control-state';
 import { PlanComponent } from './plan/plan.component';
-import { resolveLayout } from './plan/plan-layout';
+import { PlanRoom, Rect, layoutBody, resolveLayout, withRect } from './plan/plan-layout';
 import { RoomPanelComponent } from './room-panel/room-panel.component';
 import { deviceKind, houseSentence, roomSummary, shortName } from './room-devices';
 import { StatusLineComponent } from './status-line/status-line.component';
@@ -27,7 +28,7 @@ const SETTLE_MS = 3000;
 @Component({
   selector: 'app-home',
   standalone: true,
-  imports: [AlertStripComponent, ButtonComponent, EmptyComponent, PlanComponent, RoomPanelComponent, SheetComponent, StatusLineComponent],
+  imports: [AlertStripComponent, ButtonComponent, EmptyComponent, IconComponent, PlanComponent, RoomPanelComponent, SheetComponent, StatusLineComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './home.component.html',
   styleUrl: './home.component.css',
@@ -37,6 +38,7 @@ export class HomeComponent {
   private readonly api = inject(DashboardApiService);
   private readonly auth = inject(AuthService);
   private readonly toast = inject(ToastService);
+  private readonly subAccounts = inject(SubAccountService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
 
@@ -67,6 +69,13 @@ export class HomeComponent {
     return allowed?.length ? list.filter(r => allowed.includes(r.id)) : list;
   });
   protected readonly layout = computed(() => resolveLayout(this.rooms()));
+
+  /** Layout being edited (Admin); null when not editing. Cancel just drops it. */
+  private readonly draft = signal<PlanRoom[] | null>(null);
+  protected readonly editing = computed(() => this.draft() !== null);
+  protected readonly saving = signal(false);
+  protected readonly planRooms = computed(() => this.draft()?.filter(r => r.rect) ?? this.layout().placed);
+  protected readonly draftUnplaced = computed(() => this.draft()?.filter(r => !r.rect) ?? []);
 
   private readonly devices = computed(() => applyPending(this.serverDevices(), this.pending()));
 
@@ -117,7 +126,7 @@ export class HomeComponent {
   protected readonly selectedDevices = computed(() => (this.selectedId() ? this.byRoom()[this.selectedId()!] ?? [] : []));
 
   constructor() {
-    inject(SubAccountService).getAll().subscribe({
+    this.subAccounts.getAll().subscribe({
       next: rooms => this.roomList.set(rooms),
       error: () => {
         this.roomList.set([]);
@@ -154,6 +163,52 @@ export class HomeComponent {
 
   protected select(id: string | null): void {
     this.selectedId.set(id);
+  }
+
+  protected startEdit(): void {
+    this.selectedId.set(null);
+    const { placed, unplaced } = this.layout();
+    this.draft.set([...placed, ...unplaced]);
+  }
+
+  protected cancelEdit(): void {
+    this.draft.set(null);
+  }
+
+  protected placeRoom(e: { id: string; rect: Rect }): void {
+    this.draft.update(d => d && withRect(d, e.id, e.rect));
+  }
+
+  /** Saves every placed room (so default positions get stored too); stays in edit mode on failure. */
+  protected saveLayout(): void {
+    const draft = this.draft();
+    if (!draft || this.saving()) return;
+    const body = layoutBody(draft);
+    this.saving.set(true);
+    this.subAccounts.saveLayout(body).subscribe({
+      next: () => {
+        const byId = new Map(body.map(b => [b.id, b]));
+        this.roomList.update(list => list?.map(r => {
+          const b = byId.get(r.id);
+          return b ? { ...r, planX: b.x, planY: b.y, planW: b.w, planH: b.h } : r;
+        }) ?? list);
+        this.saving.set(false);
+        this.draft.set(null);
+        this.toast.show('Layout saved');
+      },
+      error: (err: HttpErrorResponse) => {
+        this.saving.set(false);
+        this.toast.show(`Couldn't save layout: ${this.layoutError(err)}`, 'error');
+      },
+    });
+  }
+
+  private layoutError(err: HttpErrorResponse): string {
+    const msg: unknown = err.error?.message;
+    if (typeof msg === 'string' && msg.trim()) return /[.!?]$/.test(msg.trim()) ? msg.trim() : `${msg.trim()}.`;
+    if (err.status === 401 || err.status === 403) return 'only an admin can change the layout.';
+    if (err.status === 0) return "the server didn't respond. Check the connection and try again.";
+    return `the server answered ${err.status}. Try again.`;
   }
 
   protected selectByName(name: string): void {

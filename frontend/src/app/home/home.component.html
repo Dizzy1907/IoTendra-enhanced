@@ -12,16 +12,40 @@
 
   @if (loaded()) {
     @if (rooms().length) {
+      @if (isAdmin) {
+        <div class="plan-bar" [class.is-editing]="editing()">
+          @if (editing()) {
+            <h2 class="plan-bar-title">Editing layout</h2>
+            <button ui-button variant="ghost" type="button" [disabled]="saving()" (click)="cancelEdit()">
+              <ui-icon name="close" [size]="16" />
+              Cancel
+            </button>
+            <button ui-button variant="primary" type="button" [disabled]="saving()" (click)="saveLayout()">
+              <ui-icon name="check" [size]="16" />
+              {{ saving() ? 'Saving layout' : 'Save layout' }}
+            </button>
+          } @else {
+            <button ui-button variant="ghost" type="button" (click)="startEdit()">
+              <ui-icon name="edit" [size]="16" />
+              Edit layout
+            </button>
+          }
+        </div>
+      }
+
       <app-plan
         class="plan"
-        [rooms]="layout().placed"
+        [rooms]="planRooms()"
         [summaries]="summaries()"
         [lit]="lit()"
         [selectedId]="selectedId()"
+        [editing]="editing()"
+        [unplaced]="draftUnplaced()"
         (select)="select($event)"
+        (place)="placeRoom($event)"
       />
 
-      @if (layout().unplaced.length) {
+      @if (!editing() && layout().unplaced.length) {
         <section class="unplaced" aria-labelledby="unplaced-title">
           <h2 id="unplaced-title">Not on the plan yet</h2>
           <div class="unplaced-list">

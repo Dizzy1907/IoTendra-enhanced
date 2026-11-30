@@ -17,6 +17,25 @@
   min-width: min(100%, 560px);
 }
 
+/* Edit mode adds the tray (220px + 24px gap) beside the plan. */
+.plan.is-editing {
+  width: min(100%, calc((100dvh - var(--bar-h, 64px) - 260px) * 1.5 + 244px));
+}
+
+.plan-bar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  min-height: 36px;
+  margin-bottom: -8px;
+}
+.plan-bar-title {
+  margin-right: auto;
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+}
+
 .unplaced {
   display: flex;
   flex-direction: column;
@@ -56,8 +75,15 @@
     gap: 16px;
     padding: 20px 16px 32px;
   }
-  .plan {
+  .plan,
+  .plan.is-editing {
     width: 100%;
     min-width: 0;
+  }
+  .plan-bar {
+    margin-bottom: -4px;
+  }
+  .plan-bar-title {
+    font-size: var(--text-sm);
   }
 }

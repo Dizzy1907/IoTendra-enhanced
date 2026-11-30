@@ -99,3 +99,74 @@ export function resizeRect(r: Rect, dw: number, dh: number): Rect {
   const h = Math.min(Math.max(r.h + dh, 1), PLAN_ROWS - r.y);
   return { ...r, w, h };
 }
+
+// ---- Layout editing -------------------------------------------------------
+
+export type EditMode = 'move' | 'resize';
+
+/** Pointer offset in pixels -> whole cells, rounded (snaps once past half a cell). */
+export function cellDelta(dxPx: number, dyPx: number, cellW: number, cellH: number): [number, number] {
+  const c = cellW > 0 ? Math.round(dxPx / cellW) : 0;
+  const r = cellH > 0 ? Math.round(dyPx / cellH) : 0;
+  return [c + 0, r + 0]; // + 0 turns -0 into 0
+}
+
+/** The grid cell under a point, or null when the point is outside the grid box. */
+export function cellAt(px: number, py: number, box: { left: number; top: number; width: number; height: number }): { col: number; row: number } | null {
+  const fx = (px - box.left) / box.width;
+  const fy = (py - box.top) / box.height;
+  if (!(fx >= 0 && fx < 1 && fy >= 0 && fy < 1)) return null;
+  return { col: Math.floor(fx * PLAN_COLS), row: Math.floor(fy * PLAN_ROWS) };
+}
+
+/** The rect a drag from `start` proposes: moved, or resized from the bottom-right corner; always on the grid. */
+export function dragRect(start: Rect, mode: EditMode, dCols: number, dRows: number): Rect {
+  return mode === 'move' ? moveRect(start, dCols, dRows) : resizeRect(start, dCols, dRows);
+}
+
+/** Arrow keys move the focused room one cell; with Shift they resize it. */
+export function editKey(key: string, shift: boolean): { mode: EditMode; dx: number; dy: number } | null {
+  const d: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+  const v = d[key];
+  return v ? { mode: shift ? 'resize' : 'move', dx: v[0], dy: v[1] } : null;
+}
+
+export interface Placement { ok: boolean; outside: boolean; blockers: string[] }
+
+/** Can room `id` take `rect`? Names the other placed rooms in the way. */
+export function checkPlacement(rect: Rect, id: string, rooms: PlanRoom[]): Placement {
+  const outside = !inBounds(rect);
+  const blockers = rooms.filter(r => r.id !== id && r.rect && overlaps(rect, r.rect)).map(r => r.name);
+  return { ok: !outside && !blockers.length, outside, blockers };
+}
+
+/** Why a placement is blocked, in words ("Overlaps Hall and Kitchen"); '' when it is fine. */
+export function blockedNote(p: Placement): string {
+  if (p.ok) return '';
+  if (p.outside) return 'Outside the plan';
+  const n = p.blockers;
+  return 'Overlaps ' + (n.length > 1 ? `${n.slice(0, -1).join(', ')} and ${n[n.length - 1]}` : n[0]);
+}
+
+export function withRect(rooms: PlanRoom[], id: string, rect: Rect | null): PlanRoom[] {
+  return rooms.map(r => (r.id === id ? { ...r, rect } : r));
+}
+
+/** Where an unplaced room dropped on `cell` goes: 2 x 2 there (kept on the grid), else 1 x 1; the 2 x 2 if both are blocked. */
+export function dropRect(cell: { col: number; row: number }, id: string, rooms: PlanRoom[]): Rect {
+  const big = moveRect({ x: cell.col, y: cell.row, w: 2, h: 2 }, 0, 0);
+  if (checkPlacement(big, id, rooms).ok) return big;
+  const small = { x: cell.col, y: cell.row, w: 1, h: 1 };
+  return checkPlacement(small, id, rooms).ok ? small : big;
+}
+
+/** First free spot for a room added without dragging: 2 x 2, else 1 x 1; null when the plan is full. */
+export function freeSpotFor(rooms: PlanRoom[]): Rect | null {
+  const taken = rooms.flatMap(r => (r.rect ? [r.rect] : []));
+  return findFreeSpot(2, 2, taken) ?? findFreeSpot(1, 1, taken);
+}
+
+/** Body for PUT /SubAccount/layout: every placed room. Unplaced rooms are left out (the API cannot clear a position). */
+export function layoutBody(rooms: PlanRoom[]): { id: string; x: number; y: number; w: number; h: number }[] {
+  return rooms.flatMap(r => (r.rect ? [{ id: r.id, ...r.rect }] : []));
+}

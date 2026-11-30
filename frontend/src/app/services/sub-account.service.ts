@@ -48,6 +48,11 @@ export class SubAccountService {
         return this.http.put(`${this.apiUrl}/${id}`, request);
     }
 
+    /** Saves plan positions for the given rooms in one request (Admin only). */
+    saveLayout(rooms: { id: string; x: number; y: number; w: number; h: number }[]): Observable<void> {
+        return this.http.put<void>(`${this.apiUrl}/layout`, rooms);
+    }
+
     delete(id: string): Observable<any> {
         return this.http.delete(`${this.apiUrl}/${id}`);
     }
