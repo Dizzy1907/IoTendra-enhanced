@@ -1,206 +1,150 @@
-<div class="cyber-shell">
-  <div class="bg-layer"></div>
-  <div class="glass-overlay"></div>
+<section class="scenes">
+  <header class="head">
+    <h1>Scenes</h1>
+    @if (canManage && rows().length > 0) {
+      <button ui-button variant="primary" type="button" (click)="openCreate()">
+        <ui-icon name="plus" /> New scene
+      </button>
+    }
+  </header>
 
-  <!-- TOAST NOTIFICATION -->
-  <div class="toast-overlay" *ngIf="toastMsg" [class.error]="toastType === 'error'">
-    {{ toastMsg }}
-  </div>
-
-  <div class="dashboard-grid">
-
-    <!-- MAIN CONTENT (Left) -->
-    <div class="main-content">
-
-      <header class="page-header">
-        <div class="titles">
-          <h1>Smart Scenes</h1>
-          <span class="subtitle">Automate your environment with intelligent templates</span>
-        </div>
-      </header>
-
-      <!-- SPLIT LAYOUT CONTAINER -->
-      <div class="scenes-layout-split">
-
-        <!-- LEFT PANEL: TEMPLATES (3x3 Grid) -->
-        <div class="sl-left">
-          <section class="section-block">
-            <h3>Start with a Template</h3>
-            <div class="scenes-row">
-              <div class="scene-card" *ngFor="let t of templates" (click)="selectTemplate(t)"
-                [style.background-image]="'url(' + getTemplateImage(t.type) + ')'">
-                <span class="s-icon">{{ getTemplateIcon(t.type) }}</span>
-                <div class="s-info">
-                  <span class="s-name">{{ getTemplateName(t.type) }}</span>
-                  <span class="s-desc">{{t.description}}</span>
-                </div>
-              </div>
-            </div>
-          </section>
-        </div>
-
-        <!-- RIGHT PANEL: ACTIVE SCENES (Vertical List) -->
-        <div class="sl-right">
-          <section class="section-block">
-            <h3>Your Active Scenes</h3>
-            <div class="scenes-grid">
-              <div class="automation-card" *ngFor="let s of smartScenes">
-                <div class="ac-img"
-                  [style.backgroundImage]="'url(' + (s.imageUrl || getTemplateImage(s.templateType)) + ')'">
-                  <button class="ac-edit" (click)="editScene(s); $event.stopPropagation()"
-                    title="Edit Scene">✏️</button>
-                  <button class="ac-del" (click)="deleteScene(s.id)" title="Delete Scene">✕</button>
-                  <span class="ac-badge" [class.active]="s.isEnabled" (click)="toggleScene(s); $event.stopPropagation()"
-                    title="Click to Toggle">
-                    {{ s.isEnabled ? 'ACTIVE' : 'PASSIVE' }}
-                  </span>
-                </div>
-                <div class="ac-content">
-                  <div class="ac-head">
-                    <span class="ac-name">{{s.name}}</span>
-                    <span class="ac-room">{{s.roomName}}</span>
-                  </div>
-                  <div class="ac-meta">
-                    <span class="ac-template">{{ getTemplateName(s.templateType) }} Template</span>
-                    <span class="ac-sched" *ngIf="s.cronExpression">⏰ {{getReadableTime(s.cronExpression)}}</span>
-                  </div>
-                </div>
-              </div>
-
-              <div class="empty-state" *ngIf="smartScenes.length === 0">
-                <span class="empty-icon">⚡</span>
-                <span>No active scenes yet. Click a template on the left to create!</span>
-              </div>
-            </div>
-          </section>
-        </div>
-
-      </div>
-
-      <!-- WIZARD MODAL OVERLAY -->
-      <div class="config-modal-overlay" *ngIf="activeTemplate">
-        <div class="config-panel">
-          <div class="cp-loading" *ngIf="isLoading">
-            <div class="spinner"></div>
+  @if (!loaded()) {
+    <p class="note" role="status">Loading scenes...</p>
+  } @else if (loadFailed()) {
+    <ui-status kind="alert">Scenes could not be loaded. Refresh the page to try again.</ui-status>
+  } @else if (rows().length === 0) {
+    @if (canManage) {
+      <ui-empty icon="scenes" message="No scenes yet. A scene changes several lights, curtains or windows at once." actionLabel="Create a scene" (action)="openCreate()" />
+    } @else {
+      <ui-empty icon="scenes" message="No scenes are available for you yet. Ask an adult to share one." />
+    }
+  } @else {
+    <ul class="list">
+      @for (r of rows(); track r.scene.id) {
+        <li class="row">
+          <div class="text">
+            <h2 class="name">{{ r.scene.name }}</h2>
+            <p class="summary">{{ r.summary }}</p>
+            <p class="meta">{{ r.meta }}</p>
           </div>
-
-          <div class="cp-left">
-            <!-- Image Preview in Modal -->
-            <div class="cp-preview-img"
-              [style.backgroundImage]="'url(' + (tempImage || getTemplateImage(activeTemplate.type)) + ')'">
-              <div class="cp-preview-overlay">
-                <h3>{{ customName }}</h3>
-                <div class="steps-nav">
-                  <div class="step-dot" [class.active]="wizardStep >= 1">1. Rooms</div>
-                  <div class="step-dot" [class.active]="wizardStep >= 2">2. Actions</div>
-                  <div class="step-dot" [class.active]="wizardStep >= 3">3. Roles</div>
-                  <div class="step-dot" [class.active]="wizardStep >= 4">4. Schedule</div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div class="cp-right">
-            <div class="cp-header">
-              <div>
-                <h4>{{ editingSceneId ? 'Edit Scene' : 'Configure Scene' }}</h4>
-                <span class="scene-hint-text">Step {{wizardStep}} of 4</span>
-              </div>
-              <button class="cp-close" (click)="resetWizard()">×</button>
-            </div>
-
-            <div class="cp-body">
-
-              <!-- STEP 1: ROOM SELECTION -->
-              <div *ngIf="wizardStep === 1" class="wizard-step">
-                <label class="step-label">Select Target Rooms</label>
-                <div class="room-grid">
-                  <div class="room-tile" *ngFor="let r of rooms" (click)="selectRoom(r)"
-                    [class.selected]="isSelected(r)">
-                    <img [src]="r.imageUrl" alt="" onerror="this.src='assets/foto/garage-new.jpg'">
-                    <div class="rt-overlay"><span>{{r.name}}</span></div>
-                    <div class="rt-check" *ngIf="isSelected(r)">✓</div>
-                  </div>
-                </div>
-              </div>
-
-              <!--STEP 2: EDIT ACTIONS -->
-              <div *ngIf="wizardStep === 2" class="wizard-step">
-                <label class="step-label">Select Devices & Actions</label>
-                <div class="scroll-area">
-                  <div *ngFor="let room of selectedRooms" class="room-group">
-                    <h5 class="room-header">{{room.name}}</h5>
-                    <div class="device-list">
-                      <div *ngFor="let device of getDevicesForRoom(room.name)" class="device-row">
-                        <input type="checkbox" [checked]="isDeviceSelected(device.id)" (change)="toggleDevice(device)"
-                          class="device-checkbox">
-                        <span class="device-icon">{{getDeviceIcon(device.name)}}</span>
-                        <span class="device-name">{{device.name}}</span>
-                        <select *ngIf="isDeviceSelected(device.id)" [(ngModel)]="getDeviceAction(device.id).targetState"
-                          class="device-select">
-                          <option value="ON">Turn ON</option>
-                          <option value="OFF">Turn OFF</option>
-                        </select>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <!-- STEP 3: ROLE SELECTION -->
-              <div *ngIf="wizardStep === 3" class="wizard-step">
-                <label class="step-label">Select Roles That Can See This Scene</label>
-                <div class="role-grid">
-                  <div class="role-card" *ngFor="let role of availableRoles" (click)="toggleRole(role.id)"
-                    [class.selected]="isRoleSelected(role.id)" [class.disabled]="isRoleDisabled(role.id)">
-                    <div class="role-icon">👤</div>
-                    <div class="role-info">
-                      <span class="role-name">{{role.name}}</span>
-                      <span class="role-desc">{{role.description}}</span>
-                      <span class="role-required" *ngIf="isRoleDisabled(role.id)">Always Required</span>
-                    </div>
-                    <div class="role-check" *ngIf="isRoleSelected(role.id)">✓</div>
-                  </div>
-                </div>
-              </div>
-
-              <!-- STEP 4: SCHEDULE & NAME -->
-              <div *ngIf="wizardStep === 4" class="wizard-step">
-                <div class="form-group">
-                  <label>Scene Name</label>
-                  <input type="text" [(ngModel)]="customName">
-                </div>
-                <div class="form-group">
-                  <label>Schedule (Run Daily At)</label>
-                  <div class="time-picker">
-                    <select [(ngModel)]="scheduleHour" class="time-select">
-                      <option value="">--</option>
-                      <option *ngFor="let h of hours" [value]="h">{{h < 10 ? '0' + h : h}}</option>
-                    </select>
-                    <span class="time-separator">:</span>
-                    <select [(ngModel)]="scheduleMinute" class="time-select">
-                      <option value="">--</option>
-                      <option *ngFor="let m of minutes" [value]="m">{{m < 10 ? '0' + m : m}}</option>
-                    </select>
-                  </div>
-                  <span class="sched-hint">Leave empty for manual activation only</span>
-                </div>
-              </div>
-
-            </div>
-
-            <div class="cp-footer">
-              <button class="cp-btn outline" *ngIf="wizardStep > 1" (click)="prevStep()">Back</button>
-              <button class="cp-btn primary" *ngIf="wizardStep < 4" (click)="nextStep()">Next</button>
-              <button class="cp-btn primary" *ngIf="wizardStep >= 4" (click)="saveSmartScene()">
-                {{ editingSceneId ? 'Update Scene' : 'Create Scene' }}
+          <div class="controls">
+            <ui-switch
+              [checked]="r.scene.isEnabled"
+              (checkedChange)="toggle(r.scene, $event)"
+              [label]="'Enable ' + r.scene.name"
+            />
+            <span class="state">{{ r.scene.isEnabled ? 'On' : 'Off' }}</span>
+            @if (canManage) {
+              <button ui-button variant="ghost" icon-only type="button" [attr.aria-label]="'Edit ' + r.scene.name" (click)="openEdit(r.scene)">
+                <ui-icon name="edit" />
               </button>
-            </div>
+              <button ui-button variant="ghost" icon-only type="button" [attr.aria-label]="'Delete ' + r.scene.name" (click)="deleting.set(r.scene)">
+                <ui-icon name="trash" />
+              </button>
+            }
           </div>
-        </div>
+        </li>
+      }
+    </ul>
+  }
+</section>
+
+<ui-sheet [open]="sheetOpen()" [heading]="editing() ? 'Edit scene' : 'New scene'" (close)="closeSheet()">
+  <form class="form" (submit)="$event.preventDefault(); save()" novalidate>
+    @if (!editing()) {
+      <ui-field label="Start from" hint="Sets the rooms and devices below. You can change them.">
+        <select [ngModel]="templateType()" (ngModelChange)="onTemplate($event)" name="template">
+          @for (t of templates(); track t.type) {
+            <option [ngValue]="t.type">{{ templateName(t.type) }}</option>
+          }
+        </select>
+      </ui-field>
+    }
+
+    <ui-field label="Name" [error]="nameError()">
+      <input type="text" name="name" autocomplete="off" [ngModel]="name()" (ngModelChange)="name.set($event)" />
+    </ui-field>
+
+    <fieldset class="group">
+      <legend>Rooms</legend>
+      <div class="checks">
+        @for (room of roomNames(); track room) {
+          <label class="check">
+            <input type="checkbox" [checked]="roomOn(room)" (change)="toggleRoom(room, $any($event.target).checked)" />
+            <span>{{ room }}</span>
+          </label>
+        }
       </div>
+      @if (roomsError()) {
+        <p class="error"><ui-icon name="warning" /> {{ roomsError() }}</p>
+      }
+    </fieldset>
 
+    @if (deviceGroups().length > 0) {
+      <fieldset class="group">
+        <legend>What it does</legend>
+        @for (g of deviceGroups(); track g.room) {
+          <div class="room-devices">
+            <h3>{{ g.room }}</h3>
+            @for (d of g.devices; track d.id) {
+              <div class="device">
+                <label class="check">
+                  <input type="checkbox" [checked]="!!actionFor(d.id)" (change)="toggleDevice(d, g.room, $any($event.target).checked)" />
+                  <span>{{ d.name }}</span>
+                </label>
+                @if (actionFor(d.id); as a) {
+                  <select class="state-select" [attr.aria-label]="'Action for ' + d.name" [ngModel]="a.targetState" (ngModelChange)="setState(d.id, $event)" [name]="'state-' + d.id">
+                    <option value="ON">{{ stateLabel(d.name, 'ON') }}</option>
+                    <option value="OFF">{{ stateLabel(d.name, 'OFF') }}</option>
+                  </select>
+                }
+              </div>
+            }
+          </div>
+        }
+        @if (actionsError()) {
+          <p class="error"><ui-icon name="warning" /> {{ actionsError() }}</p>
+        }
+      </fieldset>
+    } @else if (selectedRooms().length > 0) {
+      <p class="note">These rooms have no lights, curtains, windows or doors a scene can control.</p>
+    }
+
+    <ui-field label="Run daily at" hint="Leave empty to switch the scene on only when you choose.">
+      <input type="time" name="time" [ngModel]="time()" (ngModelChange)="time.set($event)" />
+    </ui-field>
+
+    @if (isAdmin && roles().length > 0) {
+      <fieldset class="group">
+        <legend>Who can see this scene</legend>
+        <div class="checks">
+          @for (r of roles(); track r.id) {
+            <label class="check">
+              <input type="checkbox" [checked]="roleOn(r.id) || isAdminRole(r)" [disabled]="isAdminRole(r)" (change)="toggleRole(r, $any($event.target).checked)" />
+              <span>{{ r.name }}@if (isAdminRole(r)) { (always)}</span>
+            </label>
+          }
+        </div>
+        @if (rolesError()) {
+          <p class="error"><ui-icon name="warning" /> {{ rolesError() }}</p>
+        }
+      </fieldset>
+    }
+
+    <div class="actions">
+      <button ui-button variant="ghost" type="button" (click)="closeSheet()">Cancel</button>
+      <button ui-button variant="primary" type="submit" [disabled]="saving()">{{ saving() ? 'Saving...' : editing() ? 'Save changes' : 'Create scene' }}</button>
     </div>
+  </form>
+</ui-sheet>
 
-  </div>
-</div>
+<ui-dialog
+  [open]="!!deleting()"
+  [title]="'Delete ' + (deleting()?.name ?? '') + '?'"
+  confirmLabel="Delete scene"
+  [danger]="true"
+  (confirm)="confirmDelete()"
+  (cancel)="deleting.set(null)"
+>
+  It stops running and cannot be brought back.
+</ui-dialog>

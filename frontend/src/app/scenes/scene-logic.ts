@@ -1,0 +1,188 @@
+// Pure scene logic: describe actions in one line, read stored configs, schedule <-> cron,
+// and build default actions per template. No runtime imports (type imports are erased).
+import type { SceneAction, SmartSceneConfig } from '../core/models/smart-scene.model';
+
+export type ActionKind = 'light' | 'curtain' | 'window' | 'door' | 'temperature' | 'alert' | 'other';
+
+export function actionKind(a: Pick<SceneAction, 'actionType' | 'deviceName'>): ActionKind {
+    if (a.actionType === 'SET_TEMPERATURE') return 'temperature';
+    if (a.actionType === 'NOTIFY') return 'alert';
+    const n = (a.deviceName ?? '').toLowerCase();
+    if (n.includes('light') || n.includes('chandelier')) return 'light';
+    if (n.includes('curtain')) return 'curtain';
+    if (n.includes('window')) return 'window';
+    if (n.includes('door')) return 'door';
+    return 'other';
+}
+
+const NOUN: Record<'light' | 'curtain' | 'window' | 'door', [string, string]> = {
+    light: ['light', 'lights'],
+    curtain: ['curtain', 'curtains'],
+    window: ['window', 'windows'],
+    door: ['door', 'doors'],
+};
+
+function verb(kind: ActionKind, on: boolean): string {
+    if (kind === 'light') return on ? 'turns on' : 'turns off';
+    return on ? 'opens' : 'closes';
+}
+
+function joinList(parts: string[]): string {
+    if (parts.length <= 1) return parts[0] ?? '';
+    return `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
+}
+
+/** "Turns off 6 lights, closes 1 window and opens 1 curtain." Empty string when there are no actions. */
+export function describeActions(actions: SceneAction[]): string {
+    const groups = new Map<string, { kind: ActionKind; on: boolean; n: number }>();
+    const extra: string[] = [];
+    for (const a of actions) {
+        const kind = actionKind(a);
+        if (kind === 'temperature') {
+            extra.push(`sets the temperature to ${a.targetTemperature ?? 22}°${a.tempUnit ?? 'C'}`);
+        } else if (kind === 'alert') {
+            if (!extra.includes('sends an alert')) extra.push('sends an alert');
+        } else if (kind !== 'other') {
+            const on = a.targetState !== 'OFF';
+            const key = `${kind}:${on}`;
+            const g = groups.get(key) ?? { kind, on, n: 0 };
+            g.n++;
+            groups.set(key, g);
+        }
+    }
+    // Same verb in a row reads better merged: "closes 2 windows and 1 door".
+    const merged: { v: string; items: string[] }[] = [];
+    for (const g of groups.values()) {
+        const v = verb(g.kind, g.on);
+        const [one, many] = NOUN[g.kind as 'light'];
+        const item = `${g.n} ${g.n === 1 ? one : many}`;
+        const prev = merged[merged.length - 1];
+        if (prev && prev.v === v) prev.items.push(item);
+        else merged.push({ v, items: [item] });
+    }
+    const all = [...merged.map(m => `${m.v} ${joinList(m.items)}`), ...extra];
+    if (all.length === 0) return '';
+    const text = joinList(all);
+    return text.charAt(0).toUpperCase() + text.slice(1) + '.';
+}
+
+/** Stored config JSON can be PascalCase or camelCase. Returns null when empty or unreadable. */
+export function parseConfig(json: string | undefined | null): SmartSceneConfig | null {
+    if (!json || json === '{}') return null;
+    try {
+        const c = JSON.parse(json);
+        const triggers = (c.Triggers || c.triggers || []).map((t: any) => ({
+            room: t.Room ?? t.room,
+            sensorType: t.SensorType ?? t.sensorType,
+            condition: t.Condition ?? t.condition,
+            threshold: t.Threshold ?? t.threshold,
+            actions: (t.Actions || t.actions || []).map((a: any) => ({
+                room: a.Room ?? a.room,
+                deviceId: a.DeviceId ?? a.deviceId,
+                deviceName: a.DeviceName ?? a.deviceName,
+                actionType: a.ActionType ?? a.actionType,
+                targetState: a.TargetState ?? a.targetState,
+                dimPercentage: a.DimPercentage ?? a.dimPercentage,
+                targetTemperature: a.TargetTemperature ?? a.targetTemperature,
+                tempUnit: a.TempUnit ?? a.tempUnit,
+                notificationMessage: a.NotificationMessage ?? a.notificationMessage,
+            })),
+        }));
+        return {
+            roomNames: c.RoomNames || c.roomNames || [],
+            triggers,
+            schedule: {
+                cron: c.Schedule?.Cron || c.schedule?.cron || '',
+                days: c.Schedule?.Days || c.schedule?.days || [],
+                time: c.Schedule?.Time || c.schedule?.time || '',
+            },
+        };
+    } catch {
+        return null;
+    }
+}
+
+export function actionsOf(config: SmartSceneConfig | null): SceneAction[] {
+    return config ? config.triggers.flatMap(t => t.actions) : [];
+}
+
+/** "HH:mm" from a cron like "30 8 * * *". Empty for manual scenes. */
+export function cronToTime(cron: string | undefined | null): string {
+    if (!cron) return '';
+    const p = cron.trim().split(/\s+/);
+    if (p.length < 2 || !/^\d+$/.test(p[0]) || !/^\d+$/.test(p[1])) return '';
+    return `${p[1].padStart(2, '0')}:${p[0].padStart(2, '0')}`;
+}
+
+export function timeToCron(time: string): string {
+    const m = /^(\d{1,2}):(\d{2})$/.exec(time ?? '');
+    if (!m) return '';
+    return `${Number(m[2])} ${Number(m[1])} * * *`;
+}
+
+export function scheduleText(cron: string | undefined | null): string {
+    const t = cronToTime(cron);
+    return t ? `Daily at ${t}` : cron ? `Schedule ${cron}` : 'Manual';
+}
+
+export const TEMPLATE_NAMES: Record<number, string> = {
+    0: 'Good morning',
+    1: 'Cinema mode',
+    2: 'Away mode',
+    3: 'Relax mode',
+    4: 'Custom scene',
+};
+
+export interface SceneDevice { id: string; name: string; room?: string }
+
+/** Devices a template acts on by default (the old wizard's rules). */
+export function devicesForTemplate<T extends SceneDevice>(devices: T[], type: number, room: string): T[] {
+    const has = (d: T, ...w: string[]) => w.every(x => d.name.toLowerCase().includes(x));
+    switch (type) {
+        case 0: return devices.filter(d => has(d, 'curtain'));
+        case 1: return devices.filter(d => has(d, 'curtain') || has(d, 'light'));
+        case 2: return devices.filter(d => has(d, 'light') || has(d, 'window') || has(d, 'door') || has(d, 'curtain'));
+        case 3:
+            if (room !== 'Parent Bedroom') return [];
+            return devices.filter(d => has(d, 'window', 'left') || has(d, 'light', 'ceiling') || has(d, 'light', 'night') || has(d, 'door') || has(d, 'curtain'));
+        default: return devices;
+    }
+}
+
+/** Rooms a template starts with (the old wizard's rules). */
+export function defaultRoomNames(type: number, all: string[]): string[] {
+    const pick = (names: string[]) => all.filter(r => names.some(n => n.toLowerCase() === r.toLowerCase()));
+    switch (type) {
+        case 0: return pick(['Kitchen', 'Parent Bedroom', 'Kids Room']);
+        case 1: return pick(['Kids Room']);
+        case 2: return [...all];
+        case 3: return pick(['Parent Bedroom']);
+        default: return [];
+    }
+}
+
+/** The action a device gets by default for a template; null for devices a scene cannot control. */
+export function defaultAction(device: SceneDevice, room: string, type: number): SceneAction | null {
+    const n = device.name.toLowerCase();
+    const base = { room, deviceId: device.id, deviceName: device.name };
+    if (n.includes('light')) {
+        let s: 'ON' | 'OFF' = 'ON';
+        if (type === 1 || type === 2) s = 'OFF';
+        else if (type === 3 && room === 'Parent Bedroom' && n.includes('ceiling')) s = 'OFF';
+        return { ...base, actionType: 'SET_STATE', targetState: s, dimPercentage: 100 };
+    }
+    if (n.includes('curtain')) {
+        return { ...base, actionType: 'SET_STATE', targetState: type === 1 || type === 2 ? 'OFF' : 'ON', dimPercentage: 100 };
+    }
+    if (n.includes('window') || n.includes('door')) {
+        const open = type === 3 && room === 'Parent Bedroom' && n.includes('window') && n.includes('left');
+        return { ...base, actionType: 'SET_STATE', targetState: open ? 'ON' : 'OFF', dimPercentage: 100 };
+    }
+    return null;
+}
+
+/** Wording for the per-device choice in the form. */
+export function stateLabel(deviceName: string, state: 'ON' | 'OFF' | undefined): string {
+    if (/light|chandelier/i.test(deviceName)) return state === 'OFF' ? 'Turn off' : 'Turn on';
+    return state === 'OFF' ? 'Close' : 'Open';
+}
