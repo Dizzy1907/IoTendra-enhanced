@@ -8,6 +8,15 @@ test('known events become sentences', () => {
   assert.equal(eventSentence('ALARM_TRIGGERED', 'System'), 'An alarm went off');
 });
 
+test('events the backend writes', () => {
+  assert.equal(eventSentence('USER_ACTIVATED', 'ana'), 'ana activated their account');
+  assert.equal(eventSentence('STATUS_CHANGE', 'ana', 'Active: True'), 'Account enabled for ana');
+  assert.equal(eventSentence('STATUS_CHANGE', 'ana', 'Active: False'), 'Account disabled for ana');
+  assert.equal(eventSentence('STATUS_CHANGE', 'ana'), 'Account status changed for ana');
+  assert.equal(eventSentence('SUBACCOUNT_ASSIGN', 'ana', 'Assigned to Home'), 'ana was assigned to a sub-account');
+  assert.equal(eventSentence('LOGOUT', 'ana'), 'Logout');
+});
+
 test('unknown events fall back to readable words', () => {
   assert.equal(eventSentence('SENSOR_OFFLINE', 'x'), 'Sensor offline');
   assert.equal(readable('doorLeftOpen'), 'Door left open');
@@ -17,7 +26,7 @@ test('unknown events fall back to readable words', () => {
 test('event kind', () => {
   assert.equal(eventKind('LOGIN_FAILED'), 'alert');
   assert.equal(eventKind('USER_DELETED'), 'warning');
-  assert.equal(eventKind('LOGOUT'), 'info');
+  assert.equal(eventKind('ROLE_CHANGE'), 'info');
 });
 
 test('query: no dates means no range', () => {

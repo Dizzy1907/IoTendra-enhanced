@@ -42,7 +42,7 @@
         <tr><th scope="col">Time</th><th scope="col">User</th><th scope="col">Event</th><th scope="col">Details</th></tr>
       </thead>
       <tbody>
-        @for (r of rows(); track $index) {
+        @for (r of rows(); track r.id ?? $index) {
           <tr>
             <td class="time"><time [attr.datetime]="r.iso">{{ r.time }}</time></td>
             <td class="who">{{ r.user }}@if (r.actor) {<span class="by"> (by {{ r.actor }})</span>}</td>

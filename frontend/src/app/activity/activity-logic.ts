@@ -3,21 +3,25 @@
 const WHO = (user: string) => user.trim() || 'Someone';
 
 /** Plain sentence for a stored event type; unknown types become readable words. */
-export function eventSentence(eventType: string, user: string): string {
+export function eventSentence(eventType: string, user: string, details = ''): string {
   const who = WHO(user);
   switch (eventType) {
     case 'LOGIN_SUCCESS': return `${who} signed in`;
     case 'LOGIN_FAILED': return `Sign-in failed for ${who}`;
     case 'LOGIN_INACTIVE': return `${who} tried to sign in, but the account is not active`;
-    case 'LOGOUT': return `${who} signed out`;
     case 'USER_CREATED': return `Account created for ${who}`;
     case 'USER_UPDATED': return `Account changed for ${who}`;
     case 'USER_DELETED': return `Account deleted for ${who}`;
+    case 'USER_ACTIVATED': return `${who} activated their account`;
+    case 'STATUS_CHANGE': {
+      const on = /active:\s*true/i.test(details), off = /active:\s*false/i.test(details);
+      return on ? `Account enabled for ${who}` : off ? `Account disabled for ${who}` : `Account status changed for ${who}`;
+    }
+    case 'SUBACCOUNT_ASSIGN': return `${who} was assigned to a sub-account`;
     case 'ROLE_CHANGE': return `Role changed for ${who}`;
     case 'RULE_CREATED': return `${who} created a rule`;
     case 'RULE_UPDATED': return `${who} changed a rule`;
     case 'RULE_DELETED': return `${who} deleted a rule`;
-    case 'DEVICE_CONTROL': return `${who} controlled a device`;
     case 'ALARM_TRIGGERED': return 'An alarm went off';
     default: return readable(eventType);
   }
@@ -44,7 +48,7 @@ export function buildQuery(f: Filters, now: Date, limit: number): string {
   const day = (s: string) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
   if (f.from || f.to) {
     const from = f.from ? day(f.from) : new Date(0);
-    const to = f.to ? new Date(day(f.to).getTime() + 86_400_000 - 1) : now;
+    const to = f.to ? new Date(new Date(day(f.to).getFullYear(), day(f.to).getMonth(), day(f.to).getDate() + 1).getTime() - 1) : now;
     p.set('from', from.toISOString());
     p.set('to', to.toISOString());
   }

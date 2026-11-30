@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { environment } from '../../environments/environment';
@@ -18,7 +18,7 @@ const LIMIT = 200;
   templateUrl: './activity.component.html',
   styleUrl: './activity.component.css',
 })
-export class ActivityComponent implements OnInit {
+export class ActivityComponent implements OnInit, OnDestroy {
   private readonly http = inject(HttpClient);
   private readonly base = `${environment.apiUrl}/AuditLogs`;
 
@@ -39,15 +39,21 @@ export class ActivityComponent implements OnInit {
 
   protected readonly rows = computed(() =>
     this.logs().map(l => ({
+      id: l.id,
       time: this.time(l.timestamp),
       iso: l.timestamp,
       user: l.username || 'System',
       actor: l.actorUsername && l.actorUsername !== l.username ? l.actorUsername : '',
-      text: eventSentence(l.eventType, l.username || ''),
+      text: eventSentence(l.eventType, l.username || '', l.details || ''),
       kind: eventKind(l.eventType),
       details: l.details || '',
     })),
   );
+
+  ngOnDestroy(): void {
+    clearTimeout(this.timer);
+    this.seq++;
+  }
 
   ngOnInit(): void {
     this.http.get<string[]>(`${this.base}/eventtypes`).subscribe({ next: t => this.types.set(t), error: () => this.types.set([]) });
@@ -65,6 +71,7 @@ export class ActivityComponent implements OnInit {
   }
 
   protected clear(): void {
+    clearTimeout(this.timer);
     this.eventType = this.user = this.from = this.to = '';
     this.load();
   }
@@ -73,8 +80,9 @@ export class ActivityComponent implements OnInit {
     const f = this.filters();
     this.filtered.set(!!(f.eventType || f.user.trim() || f.from || f.to));
     this.dateError.set(datesInvalid(f) ? 'The start date is after the end date.' : '');
-    if (this.dateError()) return;
+    clearTimeout(this.timer);
     const seq = ++this.seq;
+    if (this.dateError()) { this.logs.set([]); this.loading.set(false); this.failed.set(false); return; }
     this.loading.set(true);
     this.failed.set(false);
     this.http.get<LogEntry[]>(`${this.base}/filter?${buildQuery(f, new Date(), LIMIT)}`).subscribe({
@@ -89,6 +97,7 @@ export class ActivityComponent implements OnInit {
 
   private time(ts: string): string {
     const d = new Date(ts);
-    return isNaN(d.getTime()) ? '' : d.toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    const year = d.getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' as const };
+    return isNaN(d.getTime()) ? '' : d.toLocaleString('en-GB', { ...year, day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit' });
   }
 }
