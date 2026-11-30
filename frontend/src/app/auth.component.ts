@@ -1,163 +1,88 @@
 import { Component } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { HttpClientModule } from '@angular/common/http';
-import { Router } from '@angular/router';
-import { AuthService, LoginRequest, User } from './services/auth.service';
+import { ActivatedRoute, Router } from '@angular/router';
+import { AuthService, LoginRequest } from './services/auth.service';
+import { FieldComponent } from './ui/field.component';
+import { ButtonComponent } from './ui/button.component';
+import { IconComponent } from './ui/icon.component';
 
 @Component({
   selector: 'app-auth',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, HttpClientModule],
+  imports: [CommonModule, ReactiveFormsModule, HttpClientModule, FieldComponent, ButtonComponent, IconComponent],
   template: `
-    <div class="auth-wrapper">
-      <div class="video-bg">
-         <video autoplay [muted]="true" loop playsinline>
-            <source src="/assets/login-bg.mp4" type="video/mp4">
-         </video>
-         <div class="overlay"></div>
-      </div>
+    <main class="auth">
+      <section class="column" aria-labelledby="auth-title">
+        <p class="product">IoTendra</p>
+        <h1 id="auth-title">{{ mode === 'login' ? 'Sign in' : (activationStep === 'request-code' ? 'Activate your account' : 'Set your password') }}</h1>
+        <p class="lead" *ngIf="mode === 'activate' && activationStep === 'request-code'">
+          Enter the email your admin used for you. We will send you an activation code.
+        </p>
+        <p class="lead" *ngIf="mode === 'activate' && activationStep === 'verify-code'">
+          Enter the code from your email and choose a password.
+        </p>
 
-      <div class="auth-container fade-in">
-        
-        <!-- TABS -->
-        <div class="tabs">
-            <button [class.active]="mode === 'login'" (click)="switchMode('login')">Sign In</button>
-            <button [class.active]="mode === 'activate'" (click)="switchMode('activate')">Activate Account</button>
-        </div>
+        <form [formGroup]="form" (ngSubmit)="onSubmit()" novalidate>
+          <ui-field label="Email or username" *ngIf="mode === 'login'">
+            <input id="usernameInput" type="text" formControlName="userName" autocomplete="username" autocapitalize="none" spellcheck="false" />
+          </ui-field>
 
-        <h2 *ngIf="mode === 'login'">Welcome Back</h2>
-        <h2 *ngIf="mode === 'activate'">Account Activation</h2>
-        <h2 *ngIf="mode === 'setPassword'">Set Password</h2>
+          <ui-field label="Email address" *ngIf="mode === 'activate' && activationStep === 'request-code'">
+            <input id="emailInput" type="email" formControlName="email" autocomplete="email" />
+          </ui-field>
 
-        <div *ngIf="mode === 'activate'" class="hint-box">
-           <span class="icon">✨</span>
-           <p>Use your <strong>Activation Code</strong> from the admin to activate your account and set your password.</p>
-        </div>
+          <ui-field label="Password" *ngIf="mode === 'login'">
+            <input id="password" type="password" formControlName="password" autocomplete="current-password" />
+          </ui-field>
 
-        <form [formGroup]="form" (ngSubmit)="onSubmit()">
-          <!-- ... form fields stay the same ... -->
-          <div class="form-group" *ngIf="mode === 'login'">
-            <label for="usernameInput">Email or Username</label>
-            <input id="usernameInput" type="text" formControlName="userName" placeholder="user@domain.com" />
-          </div>
+          <ui-field label="Activation code" *ngIf="mode === 'activate' && activationStep === 'verify-code'">
+            <input id="token" type="text" formControlName="token" inputmode="numeric" autocomplete="one-time-code" />
+          </ui-field>
 
-          <div class="form-group" *ngIf="mode === 'activate' && activationStep === 'request-code'">
-            <label for="emailInput">Email Address</label>
-            <input id="emailInput" type="email" formControlName="email" placeholder="Your registered email address" />
-          </div>
+          <ui-field label="New password" *ngIf="(mode === 'activate' && activationStep === 'verify-code') || mode === 'setPassword'">
+            <input id="newPassword" type="password" formControlName="password" autocomplete="new-password" />
+          </ui-field>
 
-          <div class="form-group" *ngIf="mode === 'login'">
-            <label for="password">Password</label>
-            <input id="password" type="password" formControlName="password" placeholder="••••••••" />
-          </div>
+          <ui-field label="Confirm new password" *ngIf="(mode === 'activate' && activationStep === 'verify-code') || mode === 'setPassword'">
+            <input id="confirmPass" type="password" formControlName="confirmPassword" autocomplete="new-password" />
+          </ui-field>
 
-          <div class="form-group" *ngIf="mode === 'activate' && activationStep === 'verify-code'">
-            <label for="token">Activation Code</label>
-            <input id="token" type="text" formControlName="token" placeholder="e.g. 123456" />
-          </div>
+          <p class="message" *ngIf="message" [class.error]="isError" [attr.role]="isError ? 'alert' : 'status'">
+            <ui-icon [name]="isError ? 'warning' : 'check'" [size]="16" />
+            <span>{{ message }}</span>
+          </p>
 
-          <div class="form-group" *ngIf="(mode === 'activate' && activationStep === 'verify-code') || mode === 'setPassword'">
-             <label for="newPassword">New Password</label>
-             <input id="newPassword" type="password" formControlName="password" placeholder="Choose a strong password" />
-          </div>
-
-          <div class="form-group" *ngIf="(mode === 'activate' && activationStep === 'verify-code') || mode === 'setPassword'">
-             <label for="confirmPass">Confirm Password</label>
-             <input id="confirmPass" type="password" formControlName="confirmPassword" />
-          </div>
-
-          <button type="submit" [disabled]="form.invalid || loading">
-            <span *ngIf="loading" class="spinner"></span>
-            {{ mode === 'login' ? 'Sign In' : (mode === 'activate' ? (activationStep === 'request-code' ? 'Send Activation Code' : 'Activate Account') : 'Save Password') }}
+          <button ui-button variant="primary" type="submit" class="submit" [disabled]="loading">
+            {{ loading ? 'Please wait' : (mode === 'login' ? 'Sign in' : (mode === 'activate' ? (activationStep === 'request-code' ? 'Send activation code' : 'Activate account') : 'Save password')) }}
           </button>
         </form>
 
-        <p class="message" *ngIf="message" [class.error]="isError">{{ message }}</p>
-      </div>
-    </div>
+        <p class="switch">
+          <ng-container *ngIf="mode === 'login'">First time here?
+            <button type="button" class="link" (click)="switchMode('activate')">Activate your account</button></ng-container>
+          <ng-container *ngIf="mode !== 'login'">Already activated?
+            <button type="button" class="link" (click)="switchMode('login')">Back to sign in</button></ng-container>
+        </p>
+      </section>
+    </main>
   `,
   styles: [`
-    .auth-wrapper { position: relative; width: 100vw; height: 100vh; display: flex; justify-content: center; align-items: center; overflow: hidden; background: #020617; }
-    .video-bg { position: absolute; top:0; left:0; width:100%; height:100%; z-index:0; }
-    .video-bg video { width: 100%; height: 100%; object-fit: cover; opacity: 0.6; }
-    .video-bg .overlay { position: absolute; top:0; left:0; width:100%; height:100%; background: radial-gradient(circle at center, rgba(15, 23, 42, 0.4) 0%, rgba(2, 6, 23, 0.9) 100%); backdrop-filter: blur(4px); }
-
-    .auth-container {
-      position: relative; z-index: 10;
-      width: 100%; max-width: 440px; padding: 48px; border-radius: 32px;
-      box-shadow: 0 25px 80px rgba(0,0,0,0.8), 0 0 40px rgba(59, 130, 246, 0.1); 
-      font-family: 'Outfit', sans-serif;
-      background: rgba(15, 23, 42, 0.4); color: #fff; 
-      border: 1px solid rgba(255,255,255,0.1);
-      backdrop-filter: blur(30px);
-      transition: transform 0.4s ease;
-    }
-    
-    .tabs { display: flex; gap: 24px; margin-bottom: 40px; justify-content: center; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 20px; }
-    .tabs button {
-        background: none; border: none; color: rgba(148, 163, 184, 0.6); 
-        font-size: 1.1rem; font-weight: 600; cursor: pointer; transition: all 0.3s;
-        position: relative;
-    }
-    .tabs button.active { color: #ffffff; }
-    .tabs button.active::after {
-        content: ''; position: absolute; bottom: -21px; left: 0; width: 100%; height: 3px; 
-        background: linear-gradient(90deg, #3b82f6, #60a5fa); border-radius: 3px;
-        box-shadow: 0 0 15px rgba(59, 130, 246, 0.6);
-    }
-    .tabs button:hover { color: #fff; }
-
-    h2 { text-align: center; color: #fff; margin-bottom: 32px; font-weight: 800; letter-spacing: -0.5px; font-size: 2.2rem; }
-    
-    .hint-box { 
-        background: rgba(59, 130, 246, 0.05); 
-        border: 1px solid rgba(59, 130, 246, 0.2); 
-        padding: 16px; border-radius: 16px; margin-bottom: 30px; 
-        display: flex; gap: 12px; align-items: center; 
-    }
-    .hint-box p { margin: 0; font-size: 0.9rem; color: #94a3b8; line-height: 1.4; }
-    .hint-box .icon { font-size: 1.2rem; }
-
-    .form-group { margin-bottom: 24px; display: flex; flex-direction: column; }
-    label { margin-bottom: 10px; font-size: 0.85rem; color: rgba(148, 163, 184, 0.8); font-weight: 600; text-transform: uppercase; letter-spacing: 1px; }
-    input {
-      padding: 14px 18px; border-radius: 14px; border: 1px solid rgba(255,255,255,0.08);
-      background: rgba(2, 6, 23, 0.4); color: #fff; outline: none; transition: all 0.3s; 
-      font-size: 1rem; backdrop-filter: blur(5px);
-    }
-    input:focus { 
-        border-color: rgba(59, 130, 246, 0.5); 
-        box-shadow: 0 0 20px rgba(59, 130, 246, 0.15); 
-        background: rgba(15, 23, 42, 0.6); 
-    }
-    input::placeholder { color: rgba(148, 163, 184, 0.4); }
-    
-    button[type="submit"] {
-      width: 100%; padding: 16px; margin-top: 24px; font-size: 1.15rem; cursor: pointer;
-      background: linear-gradient(135deg, #2563eb 0%, #1e40af 100%); 
-      color: #fff; border: none; border-radius: 16px; font-weight: 700; transition: all 0.3s;
-      box-shadow: 0 8px 24px rgba(37, 99, 235, 0.3);
-      letter-spacing: 0.5px;
-    }
-    button[type="submit"]:hover { 
-        transform: translateY(-2px); 
-        box-shadow: 0 12px 30px rgba(37, 99, 235, 0.5); 
-        background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
-    }
-    button[type="submit"]:active { transform: translateY(0); }
-    button[type="submit"]:disabled { opacity: 0.5; transform: none; cursor: not-allowed; }
-    
-    .message { margin-top: 24px; text-align: center; font-size: 0.95rem; color: #4ade80; background: rgba(74, 222, 128, 0.05); border: 1px solid rgba(74, 222, 128, 0.1); padding: 12px; border-radius: 12px; }
-    .message.error { color: #f87171; background: rgba(248, 113, 113, 0.05); border-color: rgba(248, 113, 113, 0.1); }
-
-    .fade-in { animation: fadeIn 1s cubic-bezier(0.16, 1, 0.3, 1); }
-    @keyframes fadeIn { from { opacity: 0; transform: translateY(30px); } to { opacity: 1; transform: translateY(0); } }
-
-    .spinner {
-      display: inline-block; width: 20px; height: 20px; border: 3px solid rgba(255,255,255,.3); border-radius: 50%; border-top-color: #fff; animation: spin 1s ease-in-out infinite; margin-right: 10px; vertical-align: middle;
-    }
-    @keyframes spin { to { transform: rotate(360deg); } }
+    :host { display: block; }
+    .auth { min-height: 100vh; min-height: 100dvh; display: flex; justify-content: center; align-items: flex-start; padding: 12vh 16px 48px; background: var(--bg); color: var(--ink); font-family: var(--font); }
+    .column { width: 100%; max-width: 360px; }
+    .product { margin: 0 0 32px; font-size: var(--text-md); font-weight: var(--weight-semibold); color: var(--ink); }
+    h1 { margin: 0 0 8px; font-size: var(--text-xl); font-weight: var(--weight-semibold); line-height: 1.2; }
+    .lead { margin: 0 0 8px; font-size: var(--text-sm); color: var(--muted); line-height: 1.5; }
+    form { display: flex; flex-direction: column; gap: 16px; margin-top: 24px; }
+    .message { display: flex; gap: 8px; align-items: flex-start; margin: 0; padding: 10px 12px; border-radius: var(--radius-control); border: 1px solid var(--ok); background: var(--ok-tint); color: var(--ok-ink); font-size: var(--text-sm); font-weight: var(--weight-medium); }
+    .message ui-icon { flex: none; margin-top: 1px; }
+    .message.error { border-color: var(--alert); background: var(--alert-tint); color: var(--alert-ink); }
+    .submit { width: 100%; min-height: 44px; margin-top: 4px; }
+    .switch { margin: 24px 0 0; font-size: var(--text-sm); color: var(--muted); }
+    .link { background: none; border: 0; padding: 4px 0; font: inherit; font-weight: var(--weight-medium); color: var(--ink); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+    .link:hover { text-decoration-thickness: 2px; }
   `]
 })
 export class AuthComponent {
@@ -171,7 +96,7 @@ export class AuthComponent {
 
   tempEmailForActivation = '';
 
-  constructor(private fb: FormBuilder, private authService: AuthService, private router: Router) {
+  constructor(private fb: FormBuilder, private authService: AuthService, private router: Router, private route: ActivatedRoute) {
     this.form = this.fb.group({
       userName: [''],
       email: [''],
@@ -179,6 +104,13 @@ export class AuthComponent {
       token: [''],
       confirmPassword: ['']
     });
+
+    // /activations/:token opens the activation flow with the code already filled in.
+    const token = this.route.snapshot.paramMap.get('token');
+    if (token) {
+      this.mode = 'activate';
+      this.form.patchValue({ token });
+    }
   }
 
   switchMode(mode: 'login' | 'activate'): void {
@@ -200,14 +132,14 @@ export class AuthComponent {
       if (this.activationStep === 'request-code') {
         // STEP 1: Request Code - Only email needed
         if (!email) {
-          this.handleError({ error: { message: 'Please enter your email address.' } });
+          this.handleError({ error: { message: 'Enter your email address.' } });
           return;
         }
 
         this.authService.initiateActivation({ username: '', email: email }).subscribe({
-          next: (res) => {
+          next: () => {
             this.loading = false;
-            this.message = 'Activation code sent to your email. Check your inbox!';
+            this.message = 'Activation code sent. Check your inbox.';
             this.activationStep = 'verify-code';
             this.tempEmailForActivation = email;
           },
@@ -217,11 +149,11 @@ export class AuthComponent {
       else {
         // STEP 2: Verify Code & Set Password
         if (!password || !confirmPassword || !token) {
-          this.handleError({ error: { message: 'Please fill in all fields.' } });
+          this.handleError({ error: { message: 'Fill in the code and both password fields.' } });
           return;
         }
         if (password !== confirmPassword) {
-          this.handleError({ error: { message: 'Passwords do not match.' } });
+          this.handleError({ error: { message: 'Passwords do not match. Enter the same password twice.' } });
           return;
         }
 
@@ -231,9 +163,9 @@ export class AuthComponent {
           code: token,
           newPassword: password
         }).subscribe({
-          next: (res) => {
+          next: () => {
             this.loading = false;
-            this.message = 'Account activated successfully! You can now sign in.';
+            this.message = 'Account activated. You can now sign in.';
             setTimeout(() => {
               this.switchMode('login');
             }, 2000);
@@ -244,21 +176,20 @@ export class AuthComponent {
     }
     else if (this.mode === 'login') {
       if (!userName || !password) {
-        this.handleError({ error: { message: 'Please enter email and password.' } });
+        this.handleError({ error: { message: 'Enter your username and password.' } });
         return;
       }
 
       const payload: LoginRequest = { username: userName, password: password || '' };
       this.authService.login(payload).subscribe({
-        next: (res: any) => {
+        next: () => {
           this.loading = false;
-          this.message = 'Login successful. Redirecting...';
 
           const user = this.authService.currentUser;
           const role = user?.role || 'User';
           const formattedRole = role.charAt(0).toUpperCase() + role.slice(1).toLowerCase();
 
-          setTimeout(() => this.router.navigate(['/', formattedRole, 'home']), 1500);
+          this.router.navigate(['/', formattedRole, 'home']);
         },
         error: (err) => this.handleError(err)
       });
@@ -268,7 +199,14 @@ export class AuthComponent {
   handleError(err: any) {
     this.loading = false;
     this.isError = true;
-    this.message = err?.error?.message ?? 'An error occurred.';
+    const serverMsg: string | undefined = err?.error?.message;
+    if (this.mode === 'login' && (err?.status === 400 || err?.status === 401)) {
+      this.message = 'Wrong username or password';
+    } else if (this.mode === 'activate' && /expire/i.test(serverMsg ?? '')) {
+      this.message = 'Code expired. Request a new one.';
+    } else {
+      this.message = serverMsg ?? 'Something went wrong. Check your connection and try again.';
+    }
     console.error(err);
   }
 }
