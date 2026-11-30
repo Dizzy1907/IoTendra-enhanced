@@ -46,8 +46,10 @@ export class DeviceService {
     constructor(private http: HttpClient) { }
 
     loadDevices(): void {
-        this.getMyDevices().subscribe(devices => {
-            this.devicesSubject.next(devices);
+        // On failure keep the last list; pages report their own errors.
+        this.getMyDevices().subscribe({
+            next: devices => this.devicesSubject.next(devices),
+            error: () => {},
         });
     }
 
@@ -64,63 +66,15 @@ export class DeviceService {
         return this.http.put(`${this.apiUrl}/${deviceId}/unassign`, {});
     }
 
+    /** Sends the command; the caller shows the expected state meanwhile (see home/control-state.ts). */
     controlDevice(deviceId: string, command: string, value?: any): Observable<any> {
         const payload: DeviceControlRequest = { command, value };
-
-        // Optimistic update: immediately update local state before backend responds
-        if (command === 'toggle') {
-            this.updateDeviceStateOptimistically(deviceId);
-        }
-
         return this.http.post(`${this.apiUrl}/${deviceId}/control`, payload).pipe(
             tap(() => {
                 // Delay reload to allow backend to process the change
                 setTimeout(() => this.loadDevices(), 300);
             })
         );
-    }
-
-    /**
-     * Immediately update device state in the local BehaviorSubject for instant UI sync
-     * This provides real-time synchronization between 3D model and room cards
-     */
-    private updateDeviceStateOptimistically(deviceId: string): void {
-        const currentDevices = this.devicesSubject.value;
-        const targetDevice = currentDevices.find(d => d.id === deviceId);
-
-        if (!targetDevice) return;
-
-        const updatedDevices = currentDevices.map(device => {
-            // Toggle the clicked device
-            if (device.id === deviceId) {
-                return { ...device, isActive: !device.isActive };
-            }
-
-            // Auto-close pair window when opening one side
-            if (!targetDevice.isActive && this.isWindowDevice(targetDevice.name)) {
-                const pairWindowName = this.getPairWindowName(targetDevice.name);
-                if (pairWindowName && device.name === pairWindowName && device.isActive) {
-                    return { ...device, isActive: false };
-                }
-            }
-
-            return device;
-        });
-        this.devicesSubject.next(updatedDevices);
-    }
-
-    private isWindowDevice(deviceName: string): boolean {
-        return deviceName.toLowerCase().includes('window');
-    }
-
-    private getPairWindowName(deviceName: string): string | null {
-        // Kitchen Window 1 - Left <-> Kitchen Window 1 - Right
-        if (deviceName.includes('- Left')) {
-            return deviceName.replace('- Left', '- Right');
-        } else if (deviceName.includes('- Right')) {
-            return deviceName.replace('- Right', '- Left');
-        }
-        return null;
     }
 
     renameDevice(deviceId: string, newName: string): Observable<any> {
