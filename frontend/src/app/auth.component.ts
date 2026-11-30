@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { HttpClientModule } from '@angular/common/http';
@@ -21,15 +21,15 @@ import { IconComponent } from './ui/icon.component';
           Enter the email your admin used for you. We will send you an activation code.
         </p>
         <p class="lead" *ngIf="mode === 'activate' && activationStep === 'verify-code'">
-          Enter the code from your email and choose a password.
+          {{ fromLink ? 'Enter your email and choose a password.' : 'Enter the code from your email and choose a password.' }}
         </p>
 
         <form [formGroup]="form" (ngSubmit)="onSubmit()" novalidate>
-          <ui-field label="Email or username" *ngIf="mode === 'login'">
+          <ui-field label="Username" *ngIf="mode === 'login'">
             <input id="usernameInput" type="text" formControlName="userName" autocomplete="username" autocapitalize="none" spellcheck="false" />
           </ui-field>
 
-          <ui-field label="Email address" *ngIf="mode === 'activate' && activationStep === 'request-code'">
+          <ui-field label="Email address" *ngIf="mode === 'activate' && (activationStep === 'request-code' || fromLink)">
             <input id="emailInput" type="email" formControlName="email" autocomplete="email" />
           </ui-field>
 
@@ -37,15 +37,15 @@ import { IconComponent } from './ui/icon.component';
             <input id="password" type="password" formControlName="password" autocomplete="current-password" />
           </ui-field>
 
-          <ui-field label="Activation code" *ngIf="mode === 'activate' && activationStep === 'verify-code'">
+          <ui-field label="Activation code" *ngIf="mode === 'activate' && activationStep === 'verify-code' && !fromLink">
             <input id="token" type="text" formControlName="token" inputmode="numeric" autocomplete="one-time-code" />
           </ui-field>
 
-          <ui-field label="New password" *ngIf="(mode === 'activate' && activationStep === 'verify-code') || mode === 'setPassword'">
+          <ui-field label="New password" *ngIf="mode === 'activate' && activationStep === 'verify-code'">
             <input id="newPassword" type="password" formControlName="password" autocomplete="new-password" />
           </ui-field>
 
-          <ui-field label="Confirm new password" *ngIf="(mode === 'activate' && activationStep === 'verify-code') || mode === 'setPassword'">
+          <ui-field label="Confirm new password" *ngIf="mode === 'activate' && activationStep === 'verify-code'">
             <input id="confirmPass" type="password" formControlName="confirmPassword" autocomplete="new-password" />
           </ui-field>
 
@@ -55,7 +55,7 @@ import { IconComponent } from './ui/icon.component';
           </p>
 
           <button ui-button variant="primary" type="submit" class="submit" [disabled]="loading">
-            {{ loading ? 'Please wait' : (mode === 'login' ? 'Sign in' : (mode === 'activate' ? (activationStep === 'request-code' ? 'Send activation code' : 'Activate account') : 'Save password')) }}
+            {{ loading ? 'Please wait' : (mode === 'login' ? 'Sign in' : (activationStep === 'request-code' ? 'Send activation code' : 'Activate account')) }}
           </button>
         </form>
 
@@ -85,8 +85,8 @@ import { IconComponent } from './ui/icon.component';
     .link:hover { text-decoration-thickness: 2px; }
   `]
 })
-export class AuthComponent {
-  mode: 'login' | 'activate' | 'setPassword' = 'login';
+export class AuthComponent implements OnDestroy {
+  mode: 'login' | 'activate' = 'login';
   activationStep: 'request-code' | 'verify-code' = 'request-code';
 
   form: FormGroup;
@@ -95,6 +95,9 @@ export class AuthComponent {
   isError = false;
 
   tempEmailForActivation = '';
+  fromLink = false;
+  private linkToken = '';
+  private redirectTimer?: ReturnType<typeof setTimeout>;
 
   constructor(private fb: FormBuilder, private authService: AuthService, private router: Router, private route: ActivatedRoute) {
     this.form = this.fb.group({
@@ -109,6 +112,9 @@ export class AuthComponent {
     const token = this.route.snapshot.paramMap.get('token');
     if (token) {
       this.mode = 'activate';
+      this.activationStep = 'verify-code';
+      this.fromLink = true;
+      this.linkToken = token;
       this.form.patchValue({ token });
     }
   }
@@ -117,8 +123,11 @@ export class AuthComponent {
     this.mode = mode;
     this.message = '';
     this.isError = false;
-    this.activationStep = 'request-code';
+    // Keep the code from an activation link when coming back to the activation form.
+    this.fromLink = mode === 'activate' && !!this.linkToken;
+    this.activationStep = this.fromLink ? 'verify-code' : 'request-code';
     this.form.reset();
+    if (this.fromLink) this.form.patchValue({ token: this.linkToken });
   }
 
   onSubmit(): void {
@@ -148,8 +157,9 @@ export class AuthComponent {
       }
       else {
         // STEP 2: Verify Code & Set Password
-        if (!password || !confirmPassword || !token) {
-          this.handleError({ error: { message: 'Fill in the code and both password fields.' } });
+        const activationEmail = this.tempEmailForActivation || email;
+        if (!password || !confirmPassword || !token || !activationEmail) {
+          this.handleError({ error: { message: this.fromLink ? 'Fill in your email and both password fields.' : 'Fill in the code and both password fields.' } });
           return;
         }
         if (password !== confirmPassword) {
@@ -159,14 +169,14 @@ export class AuthComponent {
 
         this.authService.completeActivation({
           username: '',
-          email: this.tempEmailForActivation,
+          email: activationEmail,
           code: token,
           newPassword: password
         }).subscribe({
           next: () => {
             this.loading = false;
             this.message = 'Account activated. You can now sign in.';
-            setTimeout(() => {
+            this.redirectTimer = setTimeout(() => {
               this.switchMode('login');
             }, 2000);
           },
@@ -199,14 +209,27 @@ export class AuthComponent {
   handleError(err: any) {
     this.loading = false;
     this.isError = true;
-    const serverMsg: string | undefined = err?.error?.message;
-    if (this.mode === 'login' && (err?.status === 400 || err?.status === 401)) {
-      this.message = 'Wrong username or password';
-    } else if (this.mode === 'activate' && /expire/i.test(serverMsg ?? '')) {
+    const local = err?.status === undefined ? err?.error?.message : undefined; // our own validation messages
+    const serverMsg: string = err?.error?.message ?? '';
+    if (local) {
+      this.message = local;
+    } else if (this.mode === 'login') {
+      this.message = err?.status === 400 || err?.status === 401
+        ? 'Wrong username or password'
+        : 'Could not sign in. Check your connection and try again.';
+    } else if (/expire/i.test(serverMsg)) {
       this.message = 'Code expired. Request a new one.';
+    } else if (err?.status === 400) {
+      this.message = 'That code does not match. Check it and try again.';
     } else {
-      this.message = serverMsg ?? 'Something went wrong. Check your connection and try again.';
+      this.message = this.activationStep === 'request-code'
+        ? 'Could not send the activation code. Try again.'
+        : 'Could not activate your account. Try again.';
     }
     console.error(err);
+  }
+
+  ngOnDestroy(): void {
+    clearTimeout(this.redirectTimer);
   }
 }
