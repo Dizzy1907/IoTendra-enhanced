@@ -6,7 +6,7 @@ import { Room, Role, RoleService } from '../services/role.service';
 import { UI, ToastService } from '../ui';
 import { SettingsRolesComponent } from './roles.component';
 
-interface UserRow { id: string; userName: string; email: string; role: string; status: 'Active' | 'Pending' | 'Disabled'; roleId: string; }
+interface UserRow { id: string; userName: string; email: string; role: string; status: string; roleId: string; }
 
 /** Settings > Users and roles. Users tab: list, add, change role, delete. Roles tab: see roles.component. */
 @Component({
@@ -46,7 +46,7 @@ interface UserRow { id: string; userName: string; email: string; role: string; s
                 <span class="meta">{{ u.email }}</span>
               </div>
               <span class="role">{{ u.role }}</span>
-              <ui-status [kind]="u.status === 'Active' ? 'ok' : u.status === 'Pending' ? 'info' : 'warning'">
+              <ui-status [kind]="u.status === 'Active' ? 'ok' : 'info'">
                 {{ u.status === 'Pending' ? 'Not activated yet' : u.status }}
               </ui-status>
               @if (u.role !== 'Admin') {
@@ -101,7 +101,6 @@ interface UserRow { id: string; userName: string; email: string; role: string; s
     .notice { display: flex; align-items: flex-start; gap: 10px; padding: 12px; margin-bottom: 12px; border: var(--border-w) solid var(--ok); border-radius: var(--radius-control); color: var(--ok-ink); background: var(--ok-tint); }
     .notice.bad { border-color: var(--alert); background: var(--alert-tint); color: var(--alert-ink); }
     .notice p { margin: 0; flex: 1; }
-    .st { width: 150px; }
     .list { list-style: none; margin: 0; padding: 0; border-top: var(--border-w) solid var(--line); }
     .row { display: flex; align-items: center; gap: 16px; padding: 12px 0; border-bottom: var(--border-w) solid var(--line); flex-wrap: wrap; }
     .text { display: flex; flex-direction: column; min-width: 0; flex: 1 1 180px; }
@@ -144,9 +143,9 @@ export class SettingsUsersComponent {
     this.loadUsers();
     this.http.get<Role[]>(`${this.api}/Role?assignableOnly=true`).subscribe({
       next: r => this.roles.set(r.filter(x => x.name !== 'Admin')),
-      error: () => {},
+      error: () => this.toast.show("Roles couldn't be loaded, so you can't add or change users yet. Refresh to try again.", 'error'),
     });
-    this.roleApi.getAvailableRooms().subscribe({ next: r => this.rooms.set(r), error: () => {} });
+    this.roleApi.getAvailableRooms().subscribe({ next: r => this.rooms.set(r), error: () => this.toast.show("Rooms couldn't be loaded, so room access can't be set. Refresh to try again.", 'error') });
   }
 
   private loadUsers(): void {
@@ -168,6 +167,7 @@ export class SettingsUsersComponent {
 
   protected startEdit(u: UserRow): void {
     this.editing.set(u);
+    this.roomsTouched = false;
     this.form = { userName: u.userName, email: u.email, roleId: u.roleId, rooms: [] };
     this.setRole(u.roleId);
     this.errors.set({});
@@ -176,7 +176,7 @@ export class SettingsUsersComponent {
       next: d => {
         let ids: string[] = d.allowedRoomIds ?? [];
         if (!ids.length && d.preferences) { try { ids = JSON.parse(d.preferences).allowedRoomIds ?? []; } catch { /* ignore bad preferences */ } }
-        this.form.rooms = [...ids];
+        if (this.editing()?.id === u.id && !this.roomsTouched) this.form.rooms = [...ids];
       },
       error: () => {},
     });
@@ -184,7 +184,10 @@ export class SettingsUsersComponent {
 
   protected closeSheet(): void { this.sheet.set(null); }
 
+  private roomsTouched = false;
+
   protected toggleRoom(id: string): void {
+    this.roomsTouched = true;
     this.form.rooms = this.form.rooms.includes(id) ? this.form.rooms.filter(x => x !== id) : [...this.form.rooms, id];
   }
 
@@ -229,7 +232,7 @@ export class SettingsUsersComponent {
     this.deleting.set(null);
     this.http.delete(`${this.api}/Security/user/${u.id}`).subscribe({
       next: () => { this.users.update(l => l.filter(x => x.id !== u.id)); this.toast.show(`${u.userName} deleted`); },
-      error: () => this.toast.show(`Couldn't delete ${u.userName}. Try again.`, 'error'),
+      error: err => this.toast.show(err.error?.message ?? `Couldn't delete ${u.userName}. Try again.`, 'error'),
     });
   }
 }

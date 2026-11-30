@@ -14,7 +14,7 @@ const PERM_LABELS: [keyof Perms, string][] = [
 ];
 const NO_PERMS: Perms = { canManageUsers: false, canManageRoles: false, canManageDevices: false, canManageRules: false, canManageScenes: false, canManageSystem: false };
 
-/** Roles tab: system roles are read-only; custom roles can be created, edited and deleted. */
+/** Roles tab: system roles are read-only; custom roles can be edited and deleted (the API has no create call yet). */
 @Component({
   selector: 'app-settings-roles',
   standalone: true,
@@ -22,8 +22,7 @@ const NO_PERMS: Perms = { canManageUsers: false, canManageRoles: false, canManag
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="head">
-      <p class="note">System roles are built in and can't be changed. Custom roles choose which rooms and devices a person can use.</p>
-      <button ui-button variant="primary" type="button" (click)="startCreate()"><ui-icon name="plus" /> Add role</button>
+      <p class="note">System roles are built in and can't be changed. A custom role chooses which rooms and devices a person can use. Permissions can't be changed yet.</p>
     </div>
 
     @if (!loaded()) {
@@ -50,19 +49,11 @@ const NO_PERMS: Perms = { canManageUsers: false, canManageRoles: false, canManag
       <form class="form" (ngSubmit)="save()">
         @if (readOnly()) { <div class="notice"><ui-icon name="info" /><p>This is a system role. It can be viewed but not changed.</p></div> }
 
-        @if (mode() === 'create') {
-          <ui-field label="Copy permissions from" [error]="errors().base">
-            <select name="base" [ngModel]="baseId" (ngModelChange)="pickBase($event)">
-              <option value="">Choose a role</option>
-              @for (r of roles(); track r.id) { <option [value]="r.id">{{ r.name }}</option> }
-            </select>
-          </ui-field>
-        }
         <ui-field label="Name" [error]="errors().name"><input name="n" [(ngModel)]="form.name" [readOnly]="readOnly()" /></ui-field>
         <ui-field label="Description"><input name="d" [(ngModel)]="form.description" [readOnly]="readOnly()" /></ui-field>
 
         <fieldset>
-          <legend>What this role can do</legend>
+          <legend>What this role can do (fixed)</legend>
           <ul class="perms">
             @for (p of permLabels; track p[0]) {
               <li><ui-icon [name]="form.permissions[p[0]] ? 'check' : 'close'" /> {{ p[1] }}: {{ form.permissions[p[0]] ? 'allowed' : 'not allowed' }}</li>
@@ -86,10 +77,10 @@ const NO_PERMS: Perms = { canManageUsers: false, canManageRoles: false, canManag
 
         <div class="buttons">
           @if (!readOnly()) {
-            <button ui-button variant="primary" type="submit" [disabled]="busy()">{{ mode() === 'create' ? 'Add role' : 'Save changes' }}</button>
+            <button ui-button variant="primary" type="submit" [disabled]="busy()">Save changes</button>
           }
           <button ui-button variant="ghost" type="button" (click)="close()">{{ readOnly() ? 'Close' : 'Cancel' }}</button>
-          @if (mode() === 'edit' && !readOnly()) {
+          @if (!readOnly()) {
             <button ui-button variant="danger" type="button" class="del" (click)="askDelete()">Delete role</button>
           }
         </div>
@@ -135,20 +126,19 @@ export class SettingsRolesComponent {
   protected readonly devices = signal<Device[]>([]);
   protected readonly loaded = signal(false);
   protected readonly failed = signal(false);
-  protected readonly mode = signal<'create' | 'edit' | null>(null);
+  protected readonly mode = signal<'edit' | null>(null);
   protected readonly current = signal<Role | null>(null);
   protected readonly confirmDelete = signal(false);
   protected readonly busy = signal(false);
-  protected readonly errors = signal<{ name?: string; base?: string }>({});
-  protected readonly readOnly = computed(() => this.mode() === 'edit' && !!this.current()?.isSystemRole);
-  protected readonly heading = computed(() => (this.mode() === 'create' ? 'Add role' : `${this.current()?.name ?? ''} role`));
-  protected baseId = '';
+  protected readonly errors = signal<{ name?: string }>({});
+  protected readonly readOnly = computed(() => !!this.current()?.isSystemRole);
+  protected readonly heading = computed(() => `${this.current()?.name ?? ''} role`);
   protected form = { name: '', description: '', isActive: true, permissions: { ...NO_PERMS } as Perms, allowedRooms: [] as string[], allowedDevices: [] as string[] };
 
   constructor() {
     this.load();
-    this.api.getAvailableRooms().subscribe({ next: r => this.rooms.set(r), error: () => {} });
-    this.api.getAvailableDevices().subscribe({ next: d => this.devices.set(d), error: () => {} });
+    this.api.getAvailableRooms().subscribe({ next: r => this.rooms.set(r), error: () => this.toast.show("Rooms couldn't be loaded, so room access can't be shown. Refresh to try again.", 'error') });
+    this.api.getAvailableDevices().subscribe({ next: d => this.devices.set(d), error: () => this.toast.show("Devices couldn't be loaded, so device access can't be shown. Refresh to try again.", 'error') });
   }
 
   private load(): void {
@@ -175,20 +165,6 @@ export class SettingsRolesComponent {
     this.api.getRoleById(r.id).subscribe({ next: d => { if (this.current()?.id === r.id) this.fill(d); }, error: () => {} });
   }
 
-  protected startCreate(): void {
-    this.current.set(null);
-    this.baseId = '';
-    this.errors.set({});
-    this.fill({ id: '', name: '', description: '', isActive: true });
-    this.mode.set('create');
-  }
-
-  protected pickBase(id: string): void {
-    this.baseId = id;
-    if (!id) return;
-    this.api.getRoleById(id).subscribe({ next: d => (this.form.permissions = { ...NO_PERMS, ...d.permissions }), error: () => {} });
-  }
-
   protected close(): void { this.mode.set(null); }
 
   protected toggle(key: 'allowedRooms' | 'allowedDevices', id: string): void {
@@ -200,15 +176,14 @@ export class SettingsRolesComponent {
     const name = this.form.name.trim();
     const errors = {
       name: name ? undefined : 'Enter a role name.',
-      base: this.mode() === 'create' && !this.baseId ? 'Choose a role to copy permissions from.' : undefined,
     };
     this.errors.set(errors);
-    if (errors.name || errors.base || this.readOnly()) return;
+    if (errors.name || this.readOnly()) return;
     this.busy.set(true);
     const body = { ...this.form, name };
-    const call = this.mode() === 'create' ? this.api.createRole(body) : this.api.updateRole(this.current()!.id, body);
+    const call = this.api.updateRole(this.current()!.id, body);
     call.subscribe({
-      next: () => { this.busy.set(false); this.close(); this.load(); this.toast.show(this.mode() === 'create' ? `${name} role added` : `${name} role saved`); },
+      next: () => { this.busy.set(false); this.close(); this.load(); this.toast.show(`${name} role saved`); },
       error: err => { this.busy.set(false); this.toast.show(err.error?.message ?? "Couldn't save the role. Try again.", 'error'); },
     });
   }
@@ -216,7 +191,7 @@ export class SettingsRolesComponent {
   protected askDelete(): void {
     const r = this.current();
     if (r && (r.userCount ?? 0) > 0) {
-      this.toast.show(`${r.name} can't be deleted while ${r.userCount} user(s) have it. Change their role first.`, 'error');
+      this.toast.show(`${r.name} can't be deleted while ${r.userCount === 1 ? '1 user has' : r.userCount + ' users have'} it. Change their role first.`, 'error');
       return;
     }
     this.confirmDelete.set(true);

@@ -38,6 +38,5 @@ export class SettingsComponent {
     { path: 'devices', label: 'Devices' },
     { path: 'rooms', label: 'Rooms' },
     { path: 'users', label: 'Users and roles' },
-    { path: 'contacts', label: 'Security contacts' },
   ];
 }
