@@ -70,7 +70,7 @@ test('roomSummary', () => {
             dev('A Window', { isActive: true }),
             dev('A Door', { isActive: true }),
         ]),
-        '1 light, Window open',
+        '1 light, Unlocked',
     );
 });
 
@@ -107,6 +107,9 @@ test('houseSentence tolerates missing room and unknown devices', () => {
             { name: 'Kitchen', devices: [] },
         ]),
     );
+    // Grouping comes from the rooms argument, not from device.room.
+    const lit = dev('Kitchen Night Light', { isActive: true, room: null as unknown as undefined });
+    assert.equal(houseSentence([{ name: 'Kitchen', devices: [lit] }]), '1 light on');
     assert.equal(houseSentence([]), 'Everything is off and closed');
     const d = dev('Light Sensor', { type: 'Sensor', sensorType: 'Light', isActive: true, room: null as unknown as undefined });
     assert.equal(houseSentence([{ name: 'X', devices: [d] }]), 'Everything is off and closed');

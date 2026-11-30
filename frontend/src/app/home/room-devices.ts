@@ -31,8 +31,7 @@ export function deviceKind(d: Device): DeviceKind {
     if (/\bwindow\b/i.test(name)) return 'window';
     if (/\bcurtain\b/i.test(name)) return 'curtain';
     if (/\bdoor\b|\bentry\b/i.test(name)) return 'door';
-    const k = sensorKind(`${d.sensorType ?? ''} ${name}`);
-    return k;
+    return sensorKind(`${d.sensorType ?? ''} ${name}`);
 }
 
 const SIDE = /\s*-\s*(left|right)\s*$/i;
@@ -73,9 +72,10 @@ export function roomSummary(roomDevices: Device[]): string {
     const facts: string[] = [];
     const lightsOn = ofKind(roomDevices, 'light').filter(d => d.isActive).length;
     if (lightsOn) facts.push(`${lightsOn} ${lightsOn === 1 ? 'light' : 'lights'}`);
-    if (ofKind(roomDevices, 'window').some(d => d.isActive)) facts.push('Window open');
     const doors = ofKind(roomDevices, 'door');
-    if (doors.length) facts.push(doors.some(d => d.isActive) ? 'Unlocked' : 'Locked');
+    if (doors.some(d => d.isActive)) facts.push('Unlocked');
+    if (ofKind(roomDevices, 'window').some(d => d.isActive)) facts.push('Window open');
+    if (doors.length && !doors.some(d => d.isActive)) facts.push('Locked');
     return facts.slice(0, 2).join(', ');
 }
 
