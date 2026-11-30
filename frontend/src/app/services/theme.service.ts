@@ -1,15 +1,15 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { toObservable } from '@angular/core/rxjs-interop';
-import { Subject, distinctUntilChanged, map, switchMap, catchError, EMPTY } from 'rxjs';
+import { distinctUntilChanged, firstValueFrom, map } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { AuthService } from './auth.service';
-import { ThemeState, mergeThemePrefs, parseThemePrefs } from '../theme/theme-prefs';
+import { ThemeState, ThemeSync, mergeThemePrefs, parseThemePrefs } from '../theme/theme-prefs';
 
 /** localStorage key; the inline script in index.html reads the same key before Angular boots. */
 const STORAGE_KEY = 'iotendra-theme';
-const THEME_KEYS = ['themeMode', 'accent', 'colorblind', 'darkMode'];
 
+/** Thin Angular wrapper: applies the theme to <html> and stores it; backend decisions live in ThemeSync. */
 @Injectable({ providedIn: 'root' })
 export class ThemeService {
   private http = inject(HttpClient);
@@ -18,13 +18,20 @@ export class ThemeService {
 
   private media = window.matchMedia('(prefers-color-scheme: dark)');
   private systemDark = signal(this.media.matches);
-  private saves = new Subject<void>();
 
   readonly state = signal<ThemeState>(parseThemePrefs(readStorage()));
   readonly effectiveMode = computed<'light' | 'dark'>(() => {
     const mode = this.state().mode;
     return mode === 'system' ? (this.systemDark() ? 'dark' : 'light') : mode;
   });
+
+  private sync = new ThemeSync(
+    {
+      get: () => firstValueFrom(this.http.get(this.prefsUrl, { responseType: 'text' })),
+      put: body => firstValueFrom(this.http.put(this.prefsUrl, body)),
+    },
+    () => this.state(),
+  );
 
   constructor() {
     this.apply();
@@ -33,36 +40,25 @@ export class ThemeService {
       this.apply();
     });
 
-    // Read-merge-write: the preferences blob also holds notification settings, so never PUT a partial object.
-    this.saves
-      .pipe(
-        switchMap(() =>
-          this.http.get(this.prefsUrl, { responseType: 'text' }).pipe(
-            switchMap(raw => this.http.put(this.prefsUrl, JSON.parse(mergeThemePrefs(raw, this.state())))),
-            catchError(() => EMPTY),
-          ),
-        ),
-      )
-      .subscribe();
-
     // When someone logs in, their saved theme (if they have one) wins over this browser's.
     this.auth.currentUser$
       .pipe(
         map(user => user?.id ?? null),
         distinctUntilChanged(),
-        switchMap(id =>
-          id ? this.http.get(this.prefsUrl, { responseType: 'text' }).pipe(catchError(() => EMPTY)) : EMPTY,
-        ),
       )
-      .subscribe(raw => {
-        if (hasThemeKeys(raw)) this.applyState(parseThemePrefs(raw));
+      .subscribe(id => {
+        if (!id) return;
+        this.sync.loadForLogin().then(saved => {
+          if (saved) this.applyState(saved);
+        });
       });
   }
 
   /** Changes the theme: applies it to <html>, stores it locally, then saves it to the profile when logged in. */
   set(partial: Partial<ThemeState>): void {
+    this.sync.noteLocalChange();
     this.applyState({ ...this.state(), ...partial });
-    if (this.auth.isLoggedIn) this.saves.next();
+    if (this.auth.isLoggedIn) void this.sync.save();
   }
 
   private applyState(next: ThemeState): void {
@@ -110,14 +106,5 @@ function readStorage(): string | null {
     return localStorage.getItem(STORAGE_KEY);
   } catch {
     return null;
-  }
-}
-
-function hasThemeKeys(raw: string): boolean {
-  try {
-    const prefs: unknown = JSON.parse(raw);
-    return !!prefs && typeof prefs === 'object' && THEME_KEYS.some(k => k in prefs);
-  } catch {
-    return false;
   }
 }

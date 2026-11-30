@@ -12,7 +12,7 @@ export const base = {
     '--surface': '#FFFFFF',
     '--surface-2': '#F4F4F2',
     '--ink': '#3A3B3E',
-    '--muted': '#6E7075',
+    '--muted': '#66686D',
     '--line': '#ECECEA',
     '--wall': '#D9DAD7',
     '--lit': '#FDF5E2',
@@ -23,7 +23,7 @@ export const base = {
     '--surface': '#1E1F22',
     '--surface-2': '#25272A',
     '--ink': '#C9CACD',
-    '--muted': '#8E9095',
+    '--muted': '#989A9F',
     '--line': '#2A2C30',
     '--wall': '#36383D',
     '--lit': '#2C2720',
@@ -31,24 +31,26 @@ export const base = {
   },
 } as const;
 
-type AccentTokens = { '--accent-fill': string; '--accent-ink': string; '--accent-strong': string };
+// `--focus` is the keyboard focus ring: >= 3:1 against bg, surface and surface-2 (WCAG 1.4.11).
+// In light mode `--accent-strong` is too pale for that, so the ring uses a deeper shade of the accent.
+type AccentTokens = { '--accent-fill': string; '--accent-ink': string; '--accent-strong': string; '--focus': string };
 
 export const accents: Record<AccentName, Record<Mode, AccentTokens>> = {
   amber: {
-    light: { '--accent-fill': '#FBEFD0', '--accent-ink': '#6B4F12', '--accent-strong': '#EBC15E' },
-    dark: { '--accent-fill': '#3A3121', '--accent-ink': '#EAC66F', '--accent-strong': '#E2B653' },
+    light: { '--accent-fill': '#FBEFD0', '--accent-ink': '#6B4F12', '--accent-strong': '#EBC15E', '--focus': '#A57F22' },
+    dark: { '--accent-fill': '#3A3121', '--accent-ink': '#EAC66F', '--accent-strong': '#E2B653', '--focus': '#E2B653' },
   },
   sage: {
-    light: { '--accent-fill': '#E3EEE6', '--accent-ink': '#2F5A40', '--accent-strong': '#7FB394' },
-    dark: { '--accent-fill': '#1F2B24', '--accent-ink': '#9CCBAE', '--accent-strong': '#6FA886' },
+    light: { '--accent-fill': '#E3EEE6', '--accent-ink': '#2F5A40', '--accent-strong': '#7FB394', '--focus': '#5A9271' },
+    dark: { '--accent-fill': '#1F2B24', '--accent-ink': '#9CCBAE', '--accent-strong': '#6FA886', '--focus': '#6FA886' },
   },
   sky: {
-    light: { '--accent-fill': '#E2ECF7', '--accent-ink': '#2B5687', '--accent-strong': '#7BA7DA' },
-    dark: { '--accent-fill': '#1E2733', '--accent-ink': '#9DC0EA', '--accent-strong': '#6C98CC' },
+    light: { '--accent-fill': '#E2ECF7', '--accent-ink': '#2B5687', '--accent-strong': '#7BA7DA', '--focus': '#4F86BD' },
+    dark: { '--accent-fill': '#1E2733', '--accent-ink': '#9DC0EA', '--accent-strong': '#6C98CC', '--focus': '#6C98CC' },
   },
   rose: {
-    light: { '--accent-fill': '#F7E4E7', '--accent-ink': '#8A3A4A', '--accent-strong': '#D98C9B' },
-    dark: { '--accent-fill': '#321F24', '--accent-ink': '#E7A9B5', '--accent-strong': '#C97D8C' },
+    light: { '--accent-fill': '#F7E4E7', '--accent-ink': '#8A3A4A', '--accent-strong': '#D98C9B', '--focus': '#B9687A' },
+    dark: { '--accent-fill': '#321F24', '--accent-ink': '#E7A9B5', '--accent-strong': '#C97D8C', '--focus': '#C97D8C' },
   },
 };
 

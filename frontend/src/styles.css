@@ -13,7 +13,7 @@
   --surface: #FFFFFF;
   --surface-2: #F4F4F2;
   --ink: #3A3B3E;
-  --muted: #6E7075;
+  --muted: #66686D;
   --line: #ECECEA;
   --wall: #D9DAD7;
   --lit: #FDF5E2;
@@ -23,6 +23,7 @@
   --accent-fill: #FBEFD0;
   --accent-ink: #6B4F12;
   --accent-strong: #EBC15E;
+  --focus: #A57F22;
 
   /* Status, light */
   --ok: #3F8F63;
@@ -54,7 +55,7 @@
   --radius-chip: 999px;
   --border-w: 1.5px;
   --focus-w: 2px;
-  --shadow-overlay: 0 12px 32px rgb(40 41 44 / 0.14), 0 2px 6px rgb(40 41 44 / 0.08);
+  --shadow-overlay: 0 12px 32px rgb(58 59 62 / 0.16), 0 2px 6px rgb(58 59 62 / 0.1); /* ink-coloured, never darker than --ink */
 
   /* Motion (only in answer to actions) */
   --ease: cubic-bezier(0.2, 0, 0, 1);
@@ -69,7 +70,7 @@
   --surface: #1E1F22;
   --surface-2: #25272A;
   --ink: #C9CACD;
-  --muted: #8E9095;
+  --muted: #989A9F;
   --line: #2A2C30;
   --wall: #36383D;
   --lit: #2C2720;
@@ -78,6 +79,7 @@
   --accent-fill: #3A3121;
   --accent-ink: #EAC66F;
   --accent-strong: #E2B653;
+  --focus: #E2B653;
 
   --ok: #3F8F63;
   --ok-tint: #1C2A22;
@@ -97,36 +99,42 @@
   --accent-fill: #E3EEE6;
   --accent-ink: #2F5A40;
   --accent-strong: #7FB394;
+  --focus: #5A9271;
 }
 
 :root[data-mode="dark"][data-accent="sage"] {
   --accent-fill: #1F2B24;
   --accent-ink: #9CCBAE;
   --accent-strong: #6FA886;
+  --focus: #6FA886;
 }
 
 :root[data-accent="sky"] {
   --accent-fill: #E2ECF7;
   --accent-ink: #2B5687;
   --accent-strong: #7BA7DA;
+  --focus: #4F86BD;
 }
 
 :root[data-mode="dark"][data-accent="sky"] {
   --accent-fill: #1E2733;
   --accent-ink: #9DC0EA;
   --accent-strong: #6C98CC;
+  --focus: #6C98CC;
 }
 
 :root[data-accent="rose"] {
   --accent-fill: #F7E4E7;
   --accent-ink: #8A3A4A;
   --accent-strong: #D98C9B;
+  --focus: #B9687A;
 }
 
 :root[data-mode="dark"][data-accent="rose"] {
   --accent-fill: #321F24;
   --accent-ink: #E7A9B5;
   --accent-strong: #C97D8C;
+  --focus: #C97D8C;
 }
 
 /* Colorblind: Okabe-Ito status colours, heavier borders and focus rings */
@@ -236,12 +244,8 @@ data {
 }
 
 :focus-visible {
-  outline: 2px solid var(--accent-strong);
+  outline: var(--focus-w) solid var(--focus);
   outline-offset: 2px;
-}
-
-:root[data-cb="on"] :focus-visible {
-  outline-width: 3px;
 }
 
 .sr-only {

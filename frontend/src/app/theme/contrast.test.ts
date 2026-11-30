@@ -32,6 +32,30 @@ test('accent ink passes AA on accent fill (8 combos)', () => {
     for (const m of modes) check(a[m]['--accent-ink'], a[m]['--accent-fill'], `${m} ${name}`);
 });
 
+test('accent ink passes AA on bg and surface (8 combos)', () => {
+  for (const [name, a] of Object.entries(accents))
+    for (const m of modes)
+      for (const bg of ['--bg', '--surface'] as const) check(a[m]['--accent-ink'], base[m][bg], `${m} ${name} accent-ink on ${bg}`);
+});
+
+test('ink and muted pass AA on lit rooms and on every accent fill', () => {
+  for (const m of modes)
+    for (const fg of ['--ink', '--muted'] as const) {
+      check(base[m][fg], base[m]['--lit'], `${m} ${fg} on --lit`);
+      for (const [name, a] of Object.entries(accents)) check(base[m][fg], a[m]['--accent-fill'], `${m} ${fg} on ${name} fill`);
+    }
+});
+
+test('focus ring has 3:1 against bg, surface and surface-2 (8 combos, any colorblind setting)', () => {
+  // data-cb only changes the ring width (--focus-w), not its colour or the backgrounds.
+  for (const [name, a] of Object.entries(accents))
+    for (const m of modes)
+      for (const bg of ['--bg', '--surface', '--surface-2'] as const) {
+        const r = contrastRatio(a[m]['--focus'], base[m][bg]);
+        assert.ok(r >= 3, `${m} ${name} focus on ${bg} = ${r.toFixed(2)} (< 3)`);
+      }
+});
+
 test('status ink passes AA on its tint and on surfaces (normal and colorblind)', () => {
   for (const [palette, s] of Object.entries(status))
     for (const m of modes)
@@ -61,6 +85,7 @@ test('light has nothing darker than ink; dark nothing lighter than ink', () => {
 
 test('styles.css matches tokens.ts', () => {
   const css = readFileSync(new URL('../../styles.css', import.meta.url), 'utf8');
+  assert.match(css, /:focus-visible \{\s*outline: var\(--focus-w\) solid var\(--focus\);/, 'focus ring uses --focus and --focus-w');
   for (const [selector, vars] of Object.entries(cssBlocks())) {
     const start = css.indexOf(`${selector} {`);
     assert.ok(start >= 0, `missing block ${selector}`);
