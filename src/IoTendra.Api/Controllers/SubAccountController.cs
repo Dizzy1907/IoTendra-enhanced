@@ -76,10 +76,6 @@ namespace IoTendra.Api.Controllers
 
             subAccount.Name = request.Name;
             subAccount.Description = request.Description;
-            subAccount.PlanX = request.PlanX;
-            subAccount.PlanY = request.PlanY;
-            subAccount.PlanW = request.PlanW;
-            subAccount.PlanH = request.PlanH;
 
             await _context.SaveChangesAsync(CancellationToken.None);
             return Ok(subAccount);
@@ -91,13 +87,21 @@ namespace IoTendra.Api.Controllers
         {
             var rooms = placements.Select(p => new RoomPlacement(p.Id, p.X, p.Y, p.W, p.H)).ToList();
 
-            var error = PlanLayoutValidator.Validate(rooms);
+            var ids = rooms.Select(r => r.Id).ToHashSet();
+            var all = await _context.SubAccounts.ToListAsync();
+            var known = all.Select(s => s.Id).ToHashSet();
+            var missing = rooms.FirstOrDefault(r => !known.Contains(r.Id));
+            if (missing != null) return NotFound(new { message = $"Room {missing.Id} not found." });
+
+            // Validate the merged layout: body + already-placed rooms that are not in the body.
+            var merged = rooms.Concat(all
+                .Where(s => !ids.Contains(s.Id) && s.PlanX != null && s.PlanY != null && s.PlanW != null && s.PlanH != null)
+                .Select(s => new RoomPlacement(s.Id, s.PlanX!.Value, s.PlanY!.Value, s.PlanW!.Value, s.PlanH!.Value)))
+                .ToList();
+            var error = PlanLayoutValidator.Validate(merged);
             if (error != null) return BadRequest(new { message = error });
 
-            var ids = rooms.Select(r => r.Id).ToList();
-            var subAccounts = await _context.SubAccounts.Where(s => ids.Contains(s.Id)).ToListAsync();
-            var unknown = ids.Except(subAccounts.Select(s => s.Id)).FirstOrDefault();
-            if (unknown != Guid.Empty) return NotFound(new { message = $"Room {unknown} not found." });
+            var subAccounts = all.Where(s => ids.Contains(s.Id)).ToList();
 
             foreach (var room in rooms)
             {
@@ -137,10 +141,6 @@ namespace IoTendra.Api.Controllers
     {
         public string Name { get; set; } = string.Empty;
         public string? Description { get; set; }
-        public int? PlanX { get; set; }
-        public int? PlanY { get; set; }
-        public int? PlanW { get; set; }
-        public int? PlanH { get; set; }
     }
 
     public record RoomPlacementRequest(Guid Id, int X, int Y, int W, int H);

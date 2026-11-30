@@ -12,9 +12,8 @@ namespace IoTendra.Tests.Application
         {
             var rooms = new[]
             {
-                R(0, 0, 4, 3), R(4, 0, 4, 3), R(8, 0, 4, 3),
-                R(0, 3, 6, 2), R(6, 3, 6, 2),
-                R(0, 5, 6, 3), R(6, 5, 6, 3)
+                R(0, 0, 4, 3), R(4, 0, 4, 3), R(8, 0, 4, 4),
+                R(0, 3, 8, 2), R(0, 5, 4, 3), R(4, 5, 4, 3), R(8, 4, 4, 4)
             };
             PlanLayoutValidator.Validate(rooms).Should().BeNull();
         }
@@ -28,7 +27,44 @@ namespace IoTendra.Tests.Application
         [Fact]
         public void Rejects_zero_size()
         {
-            PlanLayoutValidator.Validate(new[] { R(0, 0, 0, 3) }).Should().NotBeNull();
+            PlanLayoutValidator.Validate(new[] { R(0, 0, 0, 3) }).Should().Contain("at least 1");
+        }
+
+        [Fact]
+        public void Rejects_negative_origin()
+        {
+            PlanLayoutValidator.Validate(new[] { R(-1, 0, 2, 2) }).Should().Contain("outside");
+            PlanLayoutValidator.Validate(new[] { R(0, -1, 2, 2) }).Should().Contain("outside");
+        }
+
+        [Fact]
+        public void Rejects_bottom_out_of_bounds()
+        {
+            PlanLayoutValidator.Validate(new[] { R(0, 6, 2, 3) }).Should().Contain("outside");
+        }
+
+        [Fact]
+        public void Rejects_integer_overflow()
+        {
+            PlanLayoutValidator.Validate(new[] { R(int.MaxValue, 0, 2, 2) }).Should().Contain("outside");
+            PlanLayoutValidator.Validate(new[] { R(0, int.MaxValue, 2, 2) }).Should().Contain("outside");
+        }
+
+        [Fact]
+        public void Rejects_duplicate_ids()
+        {
+            var id = Guid.NewGuid();
+            PlanLayoutValidator.Validate(new[] { new RoomPlacement(id, 0, 0, 2, 2), new RoomPlacement(id, 5, 5, 2, 2) })
+                .Should().Contain("more than once");
+        }
+
+        [Fact]
+        public void Rejects_overlap_with_unchanged_persisted_room()
+        {
+            // merged layout = body room + a persisted room not in the body
+            var body = R(0, 0, 4, 3);
+            var persisted = R(3, 2, 4, 3);
+            PlanLayoutValidator.Validate(new[] { body, persisted }).Should().Contain("overlap");
         }
 
         [Fact]
