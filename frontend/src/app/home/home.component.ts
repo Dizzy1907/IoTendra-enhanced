@@ -82,11 +82,10 @@ export class HomeComponent {
   /** Room id -> its devices (by room id, else by room name). */
   protected readonly byRoom = computed(() => {
     const map: Record<string, Device[]> = {};
-    const idByName = new Map(this.rooms().map(r => [r.name.trim().toLowerCase(), r.id]));
     for (const r of this.rooms()) map[r.id] = [];
     for (const d of this.devices()) {
-      const id = d.subAccountId && map[d.subAccountId] ? d.subAccountId : idByName.get((d.room ?? '').trim().toLowerCase());
-      if (id) map[id].push(d);
+      // subAccountId is the only room membership; the legacy `room` text survives an unassign.
+      if (d.subAccountId && map[d.subAccountId]) map[d.subAccountId].push(d);
     }
     return map;
   });
@@ -117,7 +116,7 @@ export class HomeComponent {
     for (const d of this.ownDevices()) {
       const kind = deviceKind(d);
       if ((kind === 'smoke' || kind === 'leak' || kind === 'motion') && this.alarming(d.name, now) && !this.dismissed().has(d.id))
-        out.push({ id: d.id, kind, place: (d.subAccountId && roomName.get(d.subAccountId)) || d.room || d.name });
+        out.push({ id: d.id, kind, place: (d.subAccountId && roomName.get(d.subAccountId)) || d.name });
     }
     return out;
   });

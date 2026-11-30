@@ -31,7 +31,7 @@ const SENSOR_TYPES = ['Motion', 'Heat', 'Humidity', 'Light', 'Smoke'];
                   @if (editingId() === d.id) {
                     <form class="rename" (ngSubmit)="saveName(d)">
                       <ui-field label="Device name">
-                        <input name="n" [(ngModel)]="draft" (keydown.escape)="editingId.set(null)" autofocus />
+                        <input name="n" [(ngModel)]="draft" (keydown.escape)="editingId.set(null)" />
                       </ui-field>
                       <button ui-button variant="primary" type="submit" [disabled]="!draft.trim()">Save name</button>
                       <button ui-button variant="ghost" type="button" (click)="editingId.set(null)">Cancel</button>
@@ -122,6 +122,7 @@ export class SettingsDevicesComponent {
   protected startRename(d: Device): void {
     this.draft = d.name;
     this.editingId.set(d.id);
+    setTimeout(() => document.querySelector<HTMLInputElement>('app-settings-devices form input')?.focus());
   }
 
   private patch(id: string, change: Partial<Device>): void {

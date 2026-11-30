@@ -23,7 +23,7 @@ import { groupByRoom } from './device-groups';
     @if (adding()) {
       <form class="form" (ngSubmit)="add()">
         <ui-field label="Room name" [error]="formError()">
-          <input name="new" [(ngModel)]="draft" autofocus (keydown.escape)="adding.set(false)" />
+          <input name="new" [(ngModel)]="draft" (keydown.escape)="adding.set(false)" />
         </ui-field>
         <button ui-button variant="primary" type="submit">Add room</button>
         <button ui-button variant="ghost" type="button" (click)="adding.set(false)">Cancel</button>
@@ -43,7 +43,7 @@ import { groupByRoom } from './device-groups';
             @if (editingId() === r.id) {
               <form class="form inline" (ngSubmit)="rename(r)">
                 <ui-field label="Room name" [error]="formError()">
-                  <input name="n" [(ngModel)]="draft" autofocus (keydown.escape)="editingId.set(null)" />
+                  <input name="n" [(ngModel)]="draft" (keydown.escape)="editingId.set(null)" />
                 </ui-field>
                 <button ui-button variant="primary" type="submit">Save name</button>
                 <button ui-button variant="ghost" type="button" (click)="editingId.set(null)">Cancel</button>
@@ -65,7 +65,7 @@ import { groupByRoom } from './device-groups';
 
     <ui-dialog [open]="!!deleting()" [title]="'Delete ' + (deleting()?.name ?? '') + '?'" confirmLabel="Delete room" [danger]="true"
       (confirm)="remove()" (cancel)="deleting.set(null)">
-      {{ deleting() ? countText(deleting()!.id) : '' }} in this room become unassigned. The devices themselves are kept.
+      Devices in this room become unassigned. The devices themselves are kept.
     </ui-dialog>
   `,
   styles: `
@@ -124,6 +124,7 @@ export class SettingsRoomsComponent {
     this.formError.set('');
     this.editingId.set(null);
     this.adding.set(true);
+    this.focusInput();
   }
 
   protected startRename(r: SubAccount): void {
@@ -131,6 +132,11 @@ export class SettingsRoomsComponent {
     this.formError.set('');
     this.adding.set(false);
     this.editingId.set(r.id);
+    this.focusInput();
+  }
+
+  private focusInput(): void {
+    setTimeout(() => document.querySelector<HTMLInputElement>('app-settings-rooms form input')?.focus());
   }
 
   private invalid(exceptId?: string): boolean {
