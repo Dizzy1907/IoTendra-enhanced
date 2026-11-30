@@ -219,7 +219,7 @@ export class AuthComponent implements OnDestroy {
         : 'Could not sign in. Check your connection and try again.';
     } else if (/expire/i.test(serverMsg)) {
       this.message = 'Code expired. Request a new one.';
-    } else if (err?.status === 400) {
+    } else if (err?.status === 400 && this.activationStep === 'verify-code') {
       this.message = 'That code does not match. Check it and try again.';
     } else {
       this.message = this.activationStep === 'request-code'
