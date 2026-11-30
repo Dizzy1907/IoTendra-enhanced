@@ -186,10 +186,6 @@ import { IconName, SegmentOption, ToastService, UI } from '../ui';
     </ui-dialog>
   `,
   styles: `
-    :host {
-      /* Old fixed navbar height; the new shell (later task) sets its own. */
-      --sheet-top: 64px;
-    }
     .page {
       max-width: 1120px;
       margin: 0 auto;

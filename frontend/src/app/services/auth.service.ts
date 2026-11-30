@@ -241,13 +241,6 @@ export class AuthService {
   }
 
   /**
-   * Check if user is Home Owner
-   */
-  isHomeOwner(): boolean {
-    return this.getUserRole() === 'HomeOwner' || this.getUserRole() === 'Home Owner';
-  }
-
-  /**
    * Check if user is Adult
    */
   isAdult(): boolean {
@@ -268,8 +261,8 @@ export class AuthService {
     const user = this.currentUserSubject.value;
     if (!user) return false;
 
-    // Admin and HomeOwner can access all rooms
-    if (this.isAdmin() || this.isHomeOwner()) return true;
+    // Admin can access all rooms
+    if (this.isAdmin()) return true;
 
     // Adult can access all rooms except restricted ones (if any)
     if (this.isAdult()) return true;
@@ -292,8 +285,8 @@ export class AuthService {
     const user = this.currentUserSubject.value;
     if (!user) return false;
 
-    // Admin and HomeOwner can control all devices
-    if (this.isAdmin() || this.isHomeOwner()) return true;
+    // Admin can control all devices
+    if (this.isAdmin()) return true;
 
     // Adult can control all devices
     if (this.isAdult()) return true;
@@ -310,21 +303,21 @@ export class AuthService {
    * Check if user can manage roles and users
    */
   canManageUsers(): boolean {
-    return this.isAdmin() || this.isHomeOwner();
+    return this.isAdmin();
   }
 
   /**
    * Check if user can manage devices and rooms
    */
   canManageDevices(): boolean {
-    return this.isAdmin() || this.isHomeOwner() || this.isAdult();
+    return this.isAdmin() || this.isAdult();
   }
 
   /**
    * Get filtered rooms based on user permissions
    */
   getAccessibleRooms(allRooms: any[]): any[] {
-    if (this.isAdmin() || this.isHomeOwner() || this.isAdult()) {
+    if (this.isAdmin() || this.isAdult()) {
       return allRooms;
     }
 

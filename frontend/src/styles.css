@@ -272,3 +272,10 @@ data {
     scroll-behavior: auto !important;
   }
 }
+
+/* Toasts sit above the phone tab bar while the signed-in shell is on screen. */
+@media (max-width: 899.98px) {
+  :root:has(app-shell) {
+    --toast-bottom: calc(80px + env(safe-area-inset-bottom));
+  }
+}
