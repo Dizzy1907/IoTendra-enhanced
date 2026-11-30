@@ -1,0 +1,101 @@
+// Pure grouping and status-text logic for the home floor plan.
+// No runtime imports: the type import below is erased.
+import type { Device } from '../services/device.service';
+
+export type DeviceKind =
+    | 'light' | 'window' | 'curtain' | 'door'
+    | 'temperature' | 'humidity' | 'motion' | 'smoke' | 'leak' | 'other';
+
+const SENSOR_RULES: [RegExp, DeviceKind][] = [
+    [/temperature/i, 'temperature'],
+    [/humidity/i, 'humidity'],
+    [/motion/i, 'motion'],
+    [/smoke/i, 'smoke'],
+    [/leak|water/i, 'leak'],
+];
+
+function sensorKind(text: string): DeviceKind {
+    for (const [re, kind] of SENSOR_RULES) {
+        if (re.test(text)) return kind;
+    }
+    return 'other';
+}
+
+export function deviceKind(d: Device): DeviceKind {
+    const name = d.name ?? '';
+    if (d.type === 'Sensor') {
+        const k = sensorKind(d.sensorType ?? '');
+        return k !== 'other' ? k : sensorKind(name);
+    }
+    if (/\blight\b|chandelier/i.test(name)) return 'light';
+    if (/\bwindow\b/i.test(name)) return 'window';
+    if (/\bcurtain\b/i.test(name)) return 'curtain';
+    if (/\bdoor\b|\bentry\b/i.test(name)) return 'door';
+    const k = sensorKind(`${d.sensorType ?? ''} ${name}`);
+    return k;
+}
+
+const SIDE = /\s*-\s*(left|right)\s*$/i;
+
+export function windowPairs(devices: Device[]): { label: string; left?: Device; right?: Device }[] {
+    const pairs = new Map<string, { label: string; left?: Device; right?: Device }>();
+    for (const d of devices) {
+        if (deviceKind(d) !== 'window') continue;
+        const side = SIDE.exec(d.name)?.[1]?.toLowerCase();
+        let label = d.name.replace(SIDE, '');
+        const at = label.search(/\bwindow\b/i);
+        if (at > 0) label = label.slice(at);
+        let pair = pairs.get(label);
+        if (!pair) {
+            pair = { label };
+            pairs.set(label, pair);
+        }
+        if (side === 'right') pair.right = d;
+        else pair.left = d;
+    }
+    return [...pairs.values()];
+}
+
+export function shortName(d: Device, room: string): string {
+    const name = d.name ?? '';
+    const r = (room ?? '').trim();
+    if (r && name.toLowerCase().startsWith(r.toLowerCase() + ' ')) {
+        return name.slice(r.length).trim();
+    }
+    return name;
+}
+
+function ofKind(devices: Device[], kind: DeviceKind): Device[] {
+    return (devices ?? []).filter(d => deviceKind(d) === kind);
+}
+
+export function roomSummary(roomDevices: Device[]): string {
+    const facts: string[] = [];
+    const lightsOn = ofKind(roomDevices, 'light').filter(d => d.isActive).length;
+    if (lightsOn) facts.push(`${lightsOn} ${lightsOn === 1 ? 'light' : 'lights'}`);
+    if (ofKind(roomDevices, 'window').some(d => d.isActive)) facts.push('Window open');
+    const doors = ofKind(roomDevices, 'door');
+    if (doors.length) facts.push(doors.some(d => d.isActive) ? 'Unlocked' : 'Locked');
+    return facts.slice(0, 2).join(', ');
+}
+
+export function houseSentence(rooms: { name: string; devices: Device[] }[]): string {
+    const parts: string[] = [];
+    let lights = 0;
+    let doors = 0;
+    let unlocked = 0;
+    const windowRooms: string[] = [];
+    for (const room of rooms ?? []) {
+        const devices = room?.devices ?? [];
+        lights += ofKind(devices, 'light').filter(d => d.isActive).length;
+        if (ofKind(devices, 'window').some(d => d.isActive) && room.name) windowRooms.push(room.name);
+        const rd = ofKind(devices, 'door');
+        doors += rd.length;
+        unlocked += rd.filter(d => d.isActive).length;
+    }
+    if (lights) parts.push(`${lights} ${lights === 1 ? 'light' : 'lights'} on`);
+    for (const name of windowRooms) parts.push(`${name} window open`);
+    if (unlocked) parts.push(`${unlocked} ${unlocked === 1 ? 'door' : 'doors'} unlocked`);
+    else if (doors && parts.length) parts.push('all doors locked');
+    return parts.length ? parts.join(', ') : 'Everything is off and closed';
+}
