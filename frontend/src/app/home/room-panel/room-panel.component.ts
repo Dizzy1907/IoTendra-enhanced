@@ -1,13 +1,8 @@
-import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { Device } from '../../services/device.service';
-import { EmptyComponent, IconComponent, SegmentedComponent, StatusComponent, SwitchComponent, TileComponent, ButtonComponent } from '../../ui';
+import { EmptyComponent, IconComponent, StatusComponent, SwitchComponent, TileComponent, ButtonComponent } from '../../ui';
 import { deviceKind, shortName, windowPairs } from '../room-devices';
 import { RoomHistoryComponent } from '../room-history/room-history.component';
-
-const SIDES = [
-  { value: 'left', label: 'Left' },
-  { value: 'right', label: 'Right' },
-];
 
 const collator = new Intl.Collator(undefined, { numeric: true });
 const byName = (a: Device, b: Device) => collator.compare(a.name, b.name);
@@ -26,7 +21,7 @@ const ALARM_WORDS: Record<string, [on: string, off: string]> = {
 @Component({
   selector: 'app-room-panel',
   standalone: true,
-  imports: [ButtonComponent, EmptyComponent, IconComponent, RoomHistoryComponent, SegmentedComponent, StatusComponent, SwitchComponent, TileComponent],
+  imports: [ButtonComponent, EmptyComponent, IconComponent, RoomHistoryComponent, StatusComponent, SwitchComponent, TileComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (!devices().length) {
@@ -69,24 +64,13 @@ const ALARM_WORDS: Record<string, [on: string, off: string]> = {
     @if (windows().length) {
       <section class="group" aria-labelledby="g-windows">
         <h3 id="g-windows">Windows</h3>
-        <div class="tiles">
+        <div class="tiles wide">
           @for (w of windows(); track w.label) {
             <ui-tile [label]="w.label">
-              @if (w.left && w.right) {
-                <ui-segmented
-                  [label]="w.label + ' side'"
-                  [options]="sides"
-                  [value]="sideOf(w)"
-                  (valueChange)="setSide(w.label, $event)"
-                />
-              }
-              @if (activeSide(w); as d) {
+              @for (d of sidesOf(w); track d.id) {
                 <ui-switch [label]="short(d)" [checked]="d.isActive" (checkedChange)="toggle.emit(d)">
-                  {{ d.isActive ? 'Open' : 'Closed' }}
+                  {{ sideWord(d) }} <span class="state-word">{{ d.isActive ? 'open' : 'closed' }}</span>
                 </ui-switch>
-              }
-              @if (w.left && w.right) {
-                <span class="note">{{ windowState(w.left, w.right) }}</span>
               }
             </ui-tile>
           }
@@ -97,7 +81,7 @@ const ALARM_WORDS: Record<string, [on: string, off: string]> = {
     @if (g().curtains.length) {
       <section class="group" aria-labelledby="g-curtains">
         <h3 id="g-curtains">Curtains</h3>
-        <div class="tiles">
+        <div class="tiles wide">
           @for (d of g().curtains; track d.id) {
             <ui-tile [label]="short(d)" [value]="d.isActive ? 100 : 0" unit="% open">
               <span class="bar" aria-hidden="true"><span class="fill" [style.width.%]="d.isActive ? 100 : 0"></span></span>
@@ -184,6 +168,10 @@ const ALARM_WORDS: Record<string, [on: string, off: string]> = {
       grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
       gap: 10px;
     }
+    /* Two switch rows or a percent need more room: one column on phones. */
+    .tiles.wide {
+      grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    }
     ui-tile.is-lit {
       border-color: color-mix(in srgb, var(--lamp) 55%, var(--line));
       background: var(--lit);
@@ -209,6 +197,9 @@ const ALARM_WORDS: Record<string, [on: string, off: string]> = {
       height: 100%;
       background: var(--accent-strong);
       transition: width var(--dur-med) var(--ease);
+    }
+    .state-word {
+      color: var(--muted);
     }
     .door {
       display: inline-flex;
@@ -236,8 +227,6 @@ export class RoomPanelComponent {
   readonly formatTemp = input<(c: number) => string>(c => `${c.toFixed(1)} °C`);
   readonly toggle = output<Device>();
 
-  protected readonly sides = SIDES;
-  private readonly sideChoice = signal<Record<string, string>>({});
 
   protected readonly g = computed(() => {
     const out = { climate: [] as Device[], lights: [] as Device[], curtains: [] as Device[], doors: [] as Device[], alarms: [] as Device[], other: [] as Device[] };
@@ -291,24 +280,14 @@ export class RoomPanelComponent {
     return v === undefined ? null : String(Math.round(v * 10) / 10);
   }
 
-  /** The side the user picked, else the open one (right only when it alone is open). */
-  protected sideOf(w: { label: string; left?: Device; right?: Device }): string {
-    return this.sideChoice()[w.label] ?? (w.right?.isActive && !w.left?.isActive ? 'right' : 'left');
+  /** Left then right; a missing side is simply not shown. */
+  protected sidesOf(w: { left?: Device; right?: Device }): Device[] {
+    return [w.left, w.right].filter((d): d is Device => !!d);
   }
 
-  protected setSide(label: string, side: string): void {
-    this.sideChoice.update(s => ({ ...s, [label]: side }));
-  }
-
-  protected activeSide(w: { label: string; left?: Device; right?: Device }): Device | undefined {
-    if (w.left && w.right) return this.sideOf(w) === 'right' ? w.right : w.left;
-    return w.left ?? w.right;
-  }
-
-  protected windowState(left: Device, right: Device): string {
-    if (left.isActive && right.isActive) return 'Both sides open';
-    if (left.isActive) return 'Left open, right closed';
-    if (right.isActive) return 'Right open, left closed';
-    return 'Both sides closed';
+  /** "Left" / "Right" from the name; a window without a side is just "Window". */
+  protected sideWord(d: Device): string {
+    const side = /-\s*(left|right)\s*$/i.exec(d.name)?.[1];
+    return side ? side[0].toUpperCase() + side.slice(1).toLowerCase() : 'Window';
   }
 }

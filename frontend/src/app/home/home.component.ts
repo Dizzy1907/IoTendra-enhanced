@@ -7,6 +7,7 @@ import { Device, DeviceService } from '../services/device.service';
 import { SubAccount, SubAccountService } from '../services/sub-account.service';
 import { ButtonComponent, EmptyComponent, SheetComponent, ToastService } from '../ui';
 import { AlertStripComponent, HomeAlert } from './alert-strip/alert-strip.component';
+import { isFreshAlarm } from './alerts';
 import { applyPending, revert } from './control-state';
 import { PlanComponent } from './plan/plan.component';
 import { resolveLayout } from './plan/plan-layout';
@@ -49,7 +50,11 @@ export class HomeComponent {
   private readonly pending = signal(new Map<string, boolean>());
   /** Ids whose request succeeded; their pending value stays until the list agrees or SETTLE_MS passes. */
   private readonly confirmed = new Set<string>();
+  /** Settle timer per device, replaced on re-toggle and cleared on destroy. */
+  private readonly settleTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  /** Latest reading value and timestamp per device name. */
   protected readonly readings = signal<Record<string, number>>({});
+  private readonly readingTimes = signal<Record<string, string>>({});
   private readonly dismissed = signal(new Set<string>());
 
   protected readonly selectedId = signal<string | null>(null);
@@ -79,7 +84,7 @@ export class HomeComponent {
 
   /** Devices that count for this user: everything the API returned, or only their rooms' devices under a Child allow-list. */
   private readonly ownDevices = computed(() =>
-    this.rooms().length === (this.roomList() ?? []).length ? this.devices() : Object.values(this.byRoom()).flat());
+    this.auth.isChild() && this.auth.currentUser?.allowedRoomIds?.length ? Object.values(this.byRoom()).flat() : this.devices());
 
   protected readonly summaries = computed(() => {
     const out: Record<string, string> = {};
@@ -99,9 +104,10 @@ export class HomeComponent {
   protected readonly alerts = computed<HomeAlert[]>(() => {
     const roomName = new Map(this.rooms().map(r => [r.id, r.name]));
     const out: HomeAlert[] = [];
+    const now = Date.now();
     for (const d of this.ownDevices()) {
       const kind = deviceKind(d);
-      if ((kind === 'smoke' || kind === 'leak' || kind === 'motion') && (this.readings()[d.name] ?? 0) > 0 && !this.dismissed().has(d.id))
+      if ((kind === 'smoke' || kind === 'leak' || kind === 'motion') && this.alarming(d.name, now) && !this.dismissed().has(d.id))
         out.push({ id: d.id, kind, place: (d.subAccountId && roomName.get(d.subAccountId)) || d.room || d.name });
     }
     return out;
@@ -141,6 +147,8 @@ export class HomeComponent {
     inject(DestroyRef).onDestroy(() => {
       clearInterval(timer);
       sub.unsubscribe();
+      for (const t of this.settleTimers.values()) clearTimeout(t);
+      this.settleTimers.clear();
     });
   }
 
@@ -167,16 +175,20 @@ export class HomeComponent {
     const name = shortName(d, room);
     const want = !d.isActive;
     this.confirmed.delete(d.id);
+    clearTimeout(this.settleTimers.get(d.id));
+    this.settleTimers.delete(d.id);
     this.pending.update(p => new Map(p).set(d.id, want));
 
     this.deviceService.controlDevice(d.id, 'toggle').subscribe({
       next: () => {
         this.toast.show(`${name} ${this.verb(d, want)}`);
         this.confirmed.add(d.id);
-        setTimeout(() => {
+        clearTimeout(this.settleTimers.get(d.id));
+        this.settleTimers.set(d.id, setTimeout(() => {
+          this.settleTimers.delete(d.id);
           if (!this.confirmed.delete(d.id)) return;
           this.pending.update(p => revert(p, d.id));
-        }, SETTLE_MS);
+        }, SETTLE_MS));
       },
       error: () => {
         this.pending.update(p => revert(p, d.id));
@@ -198,21 +210,30 @@ export class HomeComponent {
     this.api.getLatestReadings().subscribe({
       next: rs => {
         const map: Record<string, number> = {};
-        for (const r of rs as unknown as { deviceName?: string; DeviceName?: string; value: number }[]) {
-          const name = r.deviceName ?? r.DeviceName;
-          if (name) map[name] = r.value;
+        const times: Record<string, string> = {};
+        for (const r of rs) {
+          if (!r.deviceName) continue;
+          map[r.deviceName] = r.value;
+          times[r.deviceName] = r.timestamp;
         }
         this.readings.set(map);
+        this.readingTimes.set(times);
         // A dismissed alert comes back the next time its sensor triggers.
+        const now = Date.now();
         const quiet = [...this.dismissed()].filter(id => {
           const d = this.serverDevices().find(x => x.id === id);
-          return !d || !(map[d.name] > 0);
+          return !d || !this.alarming(d.name, now);
         });
         if (quiet.length) this.dismissed.update(s => new Set([...s].filter(id => !quiet.includes(id))));
       },
       // Keep the last readings; the plan and controls still work without them.
       error: () => {},
     });
+  }
+
+  /** Triggered and reported in the last 10 minutes (an offline sensor goes quiet). */
+  private alarming(name: string, now: number): boolean {
+    return isFreshAlarm(this.readings()[name], this.readingTimes()[name], now);
   }
 
   private readUnit(): string | undefined {

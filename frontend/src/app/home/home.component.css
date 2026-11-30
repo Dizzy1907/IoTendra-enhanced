@@ -33,7 +33,13 @@
   gap: 8px;
 }
 .unplaced-list [aria-pressed='true'] {
+  /* Selected like a plan room: accent outline, heavier underlined name. */
   border-color: var(--focus);
+  font-weight: var(--weight-semibold);
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+  text-decoration-color: var(--focus);
 }
 
 /* Side panel from 900 px: keep the plan beside it, not under it. */

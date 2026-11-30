@@ -32,8 +32,7 @@ export interface LatestReadingDto {
   value: number;
   unit: string;
   timestamp: string; // ISO
-  deviceId: string;
-  DeviceName: string;
+  deviceName: string;
 }
 
 export interface DeviceStatusDto {
