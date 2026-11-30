@@ -21,6 +21,7 @@ namespace IoTendra.Api.Controllers
         }
 
         [HttpGet("emails")]
+        [Authorize(Roles = "Admin")]
         public async Task<IActionResult> GetSecurityEmails()
         {
             // TODO: Create GetSecurityEmailsQuery
@@ -28,6 +29,7 @@ namespace IoTendra.Api.Controllers
         }
 
         [HttpPost("emails")]
+        [Authorize(Roles = "Admin")]
         public async Task<IActionResult> AddSecurityEmail([FromBody] AddSecurityEmailRequest request)
         {
             // TODO: Create AddSecurityEmailCommand
@@ -35,6 +37,7 @@ namespace IoTendra.Api.Controllers
         }
 
         [HttpDelete("emails/{id}")]
+        [Authorize(Roles = "Admin")]
         public async Task<IActionResult> RemoveSecurityEmail(Guid id)
         {
             // TODO: Create RemoveSecurityEmailCommand
@@ -42,6 +45,7 @@ namespace IoTendra.Api.Controllers
         }
 
         [HttpPost("user")]
+        [Authorize(Roles = "Admin")]
         public async Task<IActionResult> CreateUser([FromBody] CreateUserRequest request)
         {
             var roleId = request.GetRoleIdAsGuid();
@@ -68,6 +72,7 @@ namespace IoTendra.Api.Controllers
         }
 
         [HttpGet("users")]
+        [Authorize(Roles = "Admin")]
         public async Task<IActionResult> GetUsers()
         {
             var query = new IoTendra.Application.Features.Users.Queries.GetUsers.GetUsersQuery();
@@ -76,6 +81,7 @@ namespace IoTendra.Api.Controllers
         }
 
         [HttpGet("roles")]
+        [Authorize(Roles = "Admin")]
         public async Task<IActionResult> GetRoles()
         {
             // TODO: Create GetRolesQuery
@@ -83,6 +89,7 @@ namespace IoTendra.Api.Controllers
         }
 
         [HttpGet("logs")]
+        [Authorize(Roles = "Admin")]
         public async Task<IActionResult> GetLogs()
         {
             // TODO: Create GetAuditLogsQuery
@@ -90,6 +97,7 @@ namespace IoTendra.Api.Controllers
         }
 
         [HttpDelete("user/{id}")]
+        [Authorize(Roles = "Admin")]
         public async Task<IActionResult> DeleteUser(Guid id)
         {
             var command = new IoTendra.Application.Features.Users.Commands.DeleteUser.DeleteUserCommand(id);
@@ -122,6 +130,7 @@ namespace IoTendra.Api.Controllers
         }
 
         [HttpPut("user/{id}")]
+        [Authorize(Roles = "Admin")]
         public async Task<IActionResult> UpdateUser(Guid id, [FromBody] UpdateUserRequest request)
         {
             var command = new IoTendra.Application.Features.Users.Commands.UpdateUser.UpdateUserCommand(
@@ -141,6 +150,7 @@ namespace IoTendra.Api.Controllers
         }
 
         [HttpGet("user/{id}")]
+        [Authorize(Roles = "Admin")]
         public async Task<IActionResult> GetUser(Guid id)
         {
             var query = new IoTendra.Application.Features.Users.Queries.GetUserById.GetUserByIdQuery(id);

@@ -25,6 +25,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\IoTendra.Application\IoTendra.Application.csproj" />
     <ProjectReference Include="..\..\src\IoTendra.Domain\IoTendra.Domain.csproj" />
+    <ProjectReference Include="..\..\src\IoTendra.Api\IoTendra.Api.csproj" />
   </ItemGroup>
 
 </Project>

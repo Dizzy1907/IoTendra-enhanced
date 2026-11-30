@@ -50,6 +50,7 @@ namespace IoTendra.Api.Controllers
         }
 
         [HttpPost]
+        [Authorize(Roles = "Admin")]
         public async Task<IActionResult> CreateSubAccount([FromBody] CreateSubAccountRequest request)
         {
             var subAccount = new SubAccount
@@ -67,6 +68,7 @@ namespace IoTendra.Api.Controllers
         }
 
         [HttpPut("{id}")]
+        [Authorize(Roles = "Admin")]
         public async Task<IActionResult> UpdateSubAccount(Guid id, [FromBody] UpdateSubAccountRequest request)
         {
             var subAccount = await _context.SubAccounts
@@ -117,6 +119,7 @@ namespace IoTendra.Api.Controllers
         }
 
         [HttpDelete("{id}")]
+        [Authorize(Roles = "Admin")]
         public async Task<IActionResult> DeleteSubAccount(Guid id)
         {
             var subAccount = await _context.SubAccounts

@@ -57,6 +57,7 @@ namespace IoTendra.Api.Controllers
         }
 
         [HttpPost]
+        [Authorize(Roles = "Admin")]
         public async Task<ActionResult<DeviceDto>> Register([FromBody] RegisterDeviceRequestDto request)
         {
             var result = await _mediator.Send(new RegisterDeviceCommand(request.Name, request.SerialNumber, request.Type, request.MqttTopic, request.SensorType));
@@ -64,6 +65,7 @@ namespace IoTendra.Api.Controllers
         }
 
         [HttpPut("{id}/assign")]
+        [Authorize(Roles = "Admin")]
         public async Task<ActionResult> Assign(Guid id, [FromBody] AssignDeviceRequestDto request)
         {
             var success = await _mediator.Send(new AssignDeviceCommand(id, request.SubAccountId));
@@ -73,6 +75,7 @@ namespace IoTendra.Api.Controllers
         }
 
         [HttpPut("{id}/unassign")]
+        [Authorize(Roles = "Admin")]
         public async Task<ActionResult> Unassign(Guid id)
         {
             var success = await _mediator.Send(new UnassignDeviceCommand(id));
@@ -91,6 +94,7 @@ namespace IoTendra.Api.Controllers
         }
 
         [HttpPut("{id}/rename")]
+        [Authorize(Roles = "Admin")]
         public async Task<ActionResult> Rename(Guid id, [FromBody] RenameDeviceRequestDto request)
         {
             var success = await _mediator.Send(new RenameDeviceCommand(id, request.NewName));
@@ -100,6 +104,7 @@ namespace IoTendra.Api.Controllers
         }
 
         [HttpPut("{id}/sensor-type")]
+        [Authorize(Roles = "Admin")]
         public async Task<ActionResult> UpdateSensorType(Guid id, [FromBody] UpdateSensorTypeRequestDto request)
         {
             var success = await _mediator.Send(new UpdateSensorTypeCommand(id, request.SensorType));
