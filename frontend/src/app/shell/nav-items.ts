@@ -24,3 +24,8 @@ const ADMIN_ONLY: NavItem[] = [
 export function navItemsFor(role: string): NavItem[] {
   return role === 'Admin' ? [...EVERYONE, ...ADMIN_ONLY] : [...EVERYONE];
 }
+
+/** URL segment for a role, cased like roleGuard expects: "admin" -> "Admin". */
+export function roleSegment(role: string): string {
+  return role.charAt(0).toUpperCase() + role.slice(1).toLowerCase();
+}

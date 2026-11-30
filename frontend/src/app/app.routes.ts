@@ -3,6 +3,7 @@ import { AuthComponent } from './auth.component';
 import { AuthGuard } from './guards/auth.guard';
 import { adminGuard } from './guards/admin.guard';
 import { roleGuard } from './guards/role.guard';
+import { guestGuard } from './guards/guest.guard';
 import { ShellComponent } from './shell/shell.component';
 import { HomeComponent } from './home/home.component';
 import { SecurityComponent } from './security/security.component';
@@ -17,8 +18,9 @@ import { UiPreviewComponent } from './ui-preview/ui-preview.component';
 
 // Pages not rebuilt yet keep their old components inside the new shell.
 export const routes: Routes = [
+  // '' and '**' go through /login, whose guestGuard sends signed-in users to /<Role>/home.
   { path: '', pathMatch: 'full', redirectTo: '/login' },
-  { path: 'login', component: AuthComponent },
+  { path: 'login', component: AuthComponent, canActivate: [guestGuard] }, // signed in: to /<Role>/home
   { path: 'activations/:token', component: AuthComponent },
 
   {

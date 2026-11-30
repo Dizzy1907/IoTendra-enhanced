@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter } from 'rxjs';
 import { AuthService } from '../services/auth.service';
@@ -7,7 +7,7 @@ import { DashboardApiService } from '../services/dashboard-api.service';
 import { SignalRService } from '../services/signalr.service';
 import { ThemeService } from '../services/theme.service';
 import { ButtonComponent, IconComponent, type IconName, SegmentedComponent, SheetComponent, ToastService } from '../ui';
-import { navItemsFor } from './nav-items';
+import { navItemsFor, roleSegment } from './nav-items';
 
 /**
  * Signed-in frame for every `/:role/...` page.
@@ -59,13 +59,12 @@ import { navItemsFor } from './nav-items';
           }
         </button>
 
-        <div class="menu-wrap" #menuWrap>
+        <div class="menu-wrap" #menuWrap (focusout)="onMenuFocusOut($event)">
           <button
             ui-button
             variant="ghost"
             type="button"
             class="me"
-            aria-haspopup="true"
             [attr.aria-expanded]="menuOpen()"
             aria-controls="profile-menu"
             [attr.aria-label]="'Account menu, ' + userName()"
@@ -431,10 +430,7 @@ export class ShellComponent {
 
   private readonly user = toSignal(this.auth.currentUser$, { initialValue: this.auth.currentUser });
   /** URL role segment, e.g. "Admin" (same casing as roleGuard). */
-  protected readonly role = computed(() => {
-    const r = this.user()?.role ?? '';
-    return r.charAt(0).toUpperCase() + r.slice(1).toLowerCase();
-  });
+  protected readonly role = computed(() => roleSegment(this.user()?.role ?? ''));
   protected readonly items = computed(() => navItemsFor(this.role()));
   protected readonly userName = computed(() => this.user()?.userName ?? '');
   protected readonly initial = computed(() => this.userName().charAt(0).toUpperCase());
@@ -462,7 +458,12 @@ export class ShellComponent {
       if (alarm) untracked(() => this.toast.show(`${alarm.ruleName}: ${alarm.message}`, 'error'));
     });
 
-    this.router.events.pipe(filter(e => e instanceof NavigationEnd)).subscribe(() => this.menuOpen.set(false));
+    this.router.events
+      .pipe(
+        filter(e => e instanceof NavigationEnd),
+        takeUntilDestroyed(),
+      )
+      .subscribe(() => this.menuOpen.set(false));
   }
 
   protected icon(name: string): IconName {
@@ -483,13 +484,21 @@ export class ShellComponent {
     if (this.menuOpen() && !this.menuWrap()?.nativeElement.contains(e.target as Node)) this.menuOpen.set(false);
   }
 
+  /** Tabbing out of the open menu closes it (clicks outside are handled by onDocClick). */
+  protected onMenuFocusOut(e: FocusEvent): void {
+    const next = e.relatedTarget as Node | null;
+    if (this.menuOpen() && next && !this.menuWrap()?.nativeElement.contains(next)) this.menuOpen.set(false);
+  }
+
   protected skip(e: Event): void {
     e.preventDefault();
     this.main().nativeElement.focus();
   }
 
   protected dismiss(id: string): void {
-    this.dashboard.dismissNotification(id).subscribe();
+    this.dashboard.dismissNotification(id).subscribe({
+      error: () => this.toast.show('Could not dismiss the notification. Try again.', 'error'),
+    });
   }
 
   protected clearAll(): void {
