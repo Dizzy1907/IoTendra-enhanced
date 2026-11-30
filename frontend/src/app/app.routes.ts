@@ -13,7 +13,7 @@ import { SubAccountManagementComponent } from './sub-account-management/sub-acco
 import { DeviceManagementComponent } from './device-management/device-management.component';
 import { RulesComponent } from './rules/rules.component';
 import { SupportComponent } from './support/support.component';
-import { ActivityLogsComponent } from './activity-logs/activity-logs.component';
+import { ActivityComponent } from './activity/activity.component';
 import { UiPreviewComponent } from './ui-preview/ui-preview.component';
 
 // Pages not rebuilt yet keep their old components inside the new shell.
@@ -32,7 +32,7 @@ export const routes: Routes = [
       { path: 'home', component: HomeComponent },
       { path: 'scenes', component: ScenesComponent },
       { path: 'rules', component: RulesComponent, canActivate: [adminGuard] },
-      { path: 'activity', component: ActivityLogsComponent, canActivate: [adminGuard] },
+      { path: 'activity', component: ActivityComponent, canActivate: [adminGuard] },
       { path: 'logs', redirectTo: 'activity', pathMatch: 'full' },
       {
         path: 'settings',

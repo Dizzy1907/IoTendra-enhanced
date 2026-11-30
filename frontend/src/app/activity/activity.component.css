@@ -1,0 +1,27 @@
+:host { display: block; }
+.activity { max-width: 1040px; margin: 0 auto; padding: 28px 16px 40px; }
+.head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+.head h1 { font-size: var(--text-xl); font-weight: var(--weight-semibold); }
+
+.filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; align-items: start; margin-bottom: 20px; }
+.filters > button { align-self: end; justify-self: start; }
+
+.note { color: var(--muted); margin-top: 12px; }
+.state { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 16px 0; }
+
+.log { width: 100%; border-collapse: collapse; font-size: var(--text-sm); }
+.log th { text-align: left; color: var(--muted); font-weight: var(--weight-medium); padding: 8px 12px 8px 0; border-bottom: var(--border-w) solid var(--line); }
+.log td { padding: 10px 12px 10px 0; border-bottom: var(--border-w) solid var(--line); vertical-align: top; overflow-wrap: anywhere; }
+.time { white-space: nowrap; color: var(--muted); font-variant-numeric: tabular-nums; }
+.what ui-icon { vertical-align: -3px; margin-right: 4px; }
+.det, .by { color: var(--muted); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+@media (max-width: 700px) {
+  .log thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .log, .log tbody, .log tr, .log td { display: block; }
+  .log tr { padding: 12px 0; border-bottom: var(--border-w) solid var(--line); }
+  .log td { padding: 0; border: 0; }
+  .what { color: var(--ink); margin: 2px 0; }
+  .det:empty { display: none; }
+}

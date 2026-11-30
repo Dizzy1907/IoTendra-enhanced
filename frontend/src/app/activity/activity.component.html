@@ -1,0 +1,65 @@
+<section class="activity">
+  <header class="head">
+    <h1>Activity</h1>
+    <button ui-button variant="secondary" type="button" (click)="load()" [disabled]="loading()">Refresh</button>
+  </header>
+
+  <form class="filters" (submit)="$event.preventDefault()" role="search" aria-label="Filter activity">
+    <ui-field label="Event">
+      <select name="eventType" [(ngModel)]="eventType" (ngModelChange)="changed()">
+        <option value="">All events</option>
+        @for (t of types(); track t) {
+          <option [value]="t">{{ label(t) }}</option>
+        }
+      </select>
+    </ui-field>
+    <ui-field label="User">
+      <input name="user" type="text" autocomplete="off" [(ngModel)]="user" (ngModelChange)="changed(300)" />
+    </ui-field>
+    <ui-field label="From" [error]="dateError()">
+      <input name="from" type="date" [(ngModel)]="from" (ngModelChange)="changed()" />
+    </ui-field>
+    <ui-field label="To">
+      <input name="to" type="date" [(ngModel)]="to" (ngModelChange)="changed()" />
+    </ui-field>
+    @if (filtered()) {
+      <button ui-button variant="ghost" type="button" (click)="clear()">Clear filters</button>
+    }
+  </form>
+
+  @if (failed()) {
+    <div class="state" role="alert">
+      <ui-status kind="alert">Activity could not be loaded.</ui-status>
+      <button ui-button variant="secondary" type="button" (click)="load()">Try again</button>
+    </div>
+  } @else if (loading() && rows().length === 0) {
+    <p class="note" role="status">Loading activity...</p>
+  } @else if (rows().length === 0) {
+    <ui-empty icon="activity" message="Nothing happened in this period." [actionLabel]="filtered() ? 'Clear filters' : ''" (action)="clear()" />
+  } @else {
+    <table class="log">
+      <thead>
+        <tr><th scope="col">Time</th><th scope="col">User</th><th scope="col">Event</th><th scope="col">Details</th></tr>
+      </thead>
+      <tbody>
+        @for (r of rows(); track $index) {
+          <tr>
+            <td class="time"><time [attr.datetime]="r.iso">{{ r.time }}</time></td>
+            <td class="who">{{ r.user }}@if (r.actor) {<span class="by"> (by {{ r.actor }})</span>}</td>
+            <td class="what">
+              @if (r.kind !== 'info') {
+                <ui-icon [name]="r.kind === 'alert' ? 'alert' : 'warning'" [size]="16" />
+                <span class="sr">{{ r.kind === 'alert' ? 'Problem: ' : 'Notice: ' }}</span>
+              }
+              {{ r.text }}
+            </td>
+            <td class="det">{{ r.details }}</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+    @if (rows().length >= limit) {
+      <p class="note">Showing the latest {{ limit }}. Narrow the filters to see older entries.</p>
+    }
+  }
+</section>
