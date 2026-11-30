@@ -6,7 +6,8 @@ import { roleGuard } from './guards/role.guard';
 import { guestGuard } from './guards/guest.guard';
 import { ShellComponent } from './shell/shell.component';
 import { HomeComponent } from './home/home.component';
-import { SecurityComponent } from './security/security.component';
+import { SettingsUsersComponent } from './settings/users.component';
+import { SettingsContactsComponent } from './settings/contacts.component';
 import { ScenesComponent } from './scenes/scenes.component';
 import { ProfileComponent } from './profile/profile.component';
 import { SettingsComponent } from './settings/settings.component';
@@ -43,8 +44,8 @@ export const routes: Routes = [
           { path: '', redirectTo: 'devices', pathMatch: 'full' },
           { path: 'devices', component: SettingsDevicesComponent },
           { path: 'rooms', component: SettingsRoomsComponent },
-          { path: 'users', component: SecurityComponent },
-          { path: 'contacts', component: SecurityComponent },
+          { path: 'users', component: SettingsUsersComponent },
+          { path: 'contacts', component: SettingsContactsComponent },
         ],
       },
       { path: 'profile', component: ProfileComponent },
