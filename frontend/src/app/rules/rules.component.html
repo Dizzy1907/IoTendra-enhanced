@@ -1,0 +1,130 @@
+<section class="rules">
+  <header class="head">
+    <h1>Rules</h1>
+    @if (rows().length > 0) {
+      <button ui-button variant="primary" type="button" (click)="openCreate()">
+        <ui-icon name="plus" /> New rule
+      </button>
+    }
+  </header>
+
+  @if (!loaded()) {
+    <p class="note" role="status">Loading rules...</p>
+  } @else if (loadFailed()) {
+    <ui-status kind="alert">Rules could not be loaded. Refresh the page to try again.</ui-status>
+  } @else if (rows().length === 0) {
+    <ui-empty icon="rules" message="No rules yet. A rule watches a sensor and notifies you or switches a device." actionLabel="Create a rule" (action)="openCreate()" />
+  } @else {
+    <ul class="list">
+      @for (r of rows(); track r.rule.id) {
+        <li class="row">
+          <div class="text">
+            <p class="sentence">{{ r.sentence }}</p>
+            @if (r.name) {
+              <p class="meta">{{ r.name }}</p>
+            }
+          </div>
+          <div class="controls">
+            <ui-switch [checked]="!!r.rule.isActive" (checkedChange)="toggle(r.rule, $event)" [label]="'Turn on rule: ' + r.sentence" />
+            <button ui-button variant="ghost" icon-only type="button" [attr.aria-label]="'Edit rule: ' + r.sentence" (click)="openEdit(r.rule)">
+              <ui-icon name="edit" />
+            </button>
+            <button ui-button variant="ghost" icon-only type="button" [attr.aria-label]="'Delete rule: ' + r.sentence" (click)="deleting.set(r.rule)">
+              <ui-icon name="trash" />
+            </button>
+          </div>
+        </li>
+      }
+    </ul>
+  }
+</section>
+
+<ui-sheet [open]="sheetOpen()" [heading]="editing() ? 'Edit rule' : 'New rule'" (close)="closeSheet()">
+  <form class="form" (submit)="$event.preventDefault(); save()" novalidate>
+    <p class="preview" aria-live="polite">{{ preview() }}</p>
+
+    <ui-field label="Sensor" [error]="errors().trigger ?? ''">
+      <select name="trigger" [ngModel]="draft().triggerDevice" (ngModelChange)="setTrigger($event)">
+        <option value="" disabled>Choose a sensor</option>
+        @for (s of sensors(); track s) {
+          <option [value]="s">{{ s }}</option>
+        }
+      </select>
+    </ui-field>
+
+    <div class="group">
+      <span class="legend">When it</span>
+      <ui-segmented label="When the sensor" [options]="kindOptions()" [value]="draft().kind" (valueChange)="setKind($event)" />
+    </div>
+
+    @if (draft().kind === 'threshold' && !detection()) {
+      <div class="pair">
+        <ui-field label="Reading">
+          <select name="operator" [ngModel]="draft().operator" (ngModelChange)="set('operator', $event)">
+            @for (o of operators; track o.value) {
+              <option [value]="o.value">{{ o.label }}</option>
+            }
+          </select>
+        </ui-field>
+        <ui-field [label]="thresholdLabel()" [error]="errors().threshold ?? ''">
+          <input type="number" name="threshold" step="any" inputmode="decimal" [ngModel]="draft().threshold" (ngModelChange)="setThreshold($event)" />
+        </ui-field>
+      </div>
+    } @else if (draft().kind !== 'threshold') {
+      <ui-field [label]="thresholdLabel()" [error]="errors().threshold ?? ''" [hint]="draft().kind === 'spike' ? 'For example, 20 means the reading jumps by a fifth.' : ''">
+        <input type="number" name="threshold" min="0" step="any" inputmode="decimal" [ngModel]="draft().threshold" (ngModelChange)="setThreshold($event)" />
+      </ui-field>
+    }
+
+    <div class="group">
+      <span class="legend">Then</span>
+      <ui-segmented label="Then" [options]="actionOptions" [value]="draft().action" (valueChange)="setAction($event)" />
+    </div>
+
+    @if (draft().action === 'notify') {
+      <fieldset class="group">
+        <legend>Notify me</legend>
+        <div class="checks">
+          @for (m of methodChoices; track m.value) {
+            <label class="check">
+              <input type="checkbox" [checked]="methodOn(m.value)" (change)="toggleMethod(m.value, $any($event.target).checked)" />
+              <span>{{ m.label }}</span>
+            </label>
+          }
+        </div>
+        @if (errors().methods) {
+          <p class="error"><ui-icon name="warning" /> {{ errors().methods }}</p>
+        }
+      </fieldset>
+    } @else {
+      <ui-field [label]="draft().action === 'turn_on' ? 'Device to turn on' : 'Device to turn off'" [error]="errors().actionDevice ?? ''">
+        <select name="actionDevice" [ngModel]="draft().actionDevice" (ngModelChange)="set('actionDevice', $event)">
+          <option value="" disabled>Choose a device</option>
+          @for (a of actuators(); track a) {
+            <option [value]="a">{{ a }}</option>
+          }
+        </select>
+      </ui-field>
+    }
+
+    <ui-field label="Name (optional)" hint="Leave empty to use the sentence above.">
+      <input type="text" name="name" autocomplete="off" [ngModel]="draft().name" (ngModelChange)="set('name', $event)" />
+    </ui-field>
+
+    <div class="actions">
+      <button ui-button variant="ghost" type="button" (click)="closeSheet()">Cancel</button>
+      <button ui-button variant="primary" type="submit" [disabled]="saving()">{{ saving() ? 'Saving...' : editing() ? 'Save changes' : 'Create rule' }}</button>
+    </div>
+  </form>
+</ui-sheet>
+
+<ui-dialog
+  [open]="!!deleting()"
+  title="Delete this rule?"
+  confirmLabel="Delete rule"
+  [danger]="true"
+  (confirm)="confirmDelete()"
+  (cancel)="deleting.set(null)"
+>
+  {{ deleting() ? ruleText(deleting()!) : '' }} It stops running and cannot be brought back.
+</ui-dialog>

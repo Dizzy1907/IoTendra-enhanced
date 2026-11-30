@@ -1,0 +1,146 @@
+:host {
+  display: block;
+}
+
+.rules {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 28px 16px 40px;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.head h1 {
+  font-size: var(--text-xl);
+  font-weight: var(--weight-semibold);
+}
+
+.note {
+  color: var(--muted);
+}
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: var(--border-w) solid var(--line);
+}
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 0;
+  border-bottom: var(--border-w) solid var(--line);
+}
+.text {
+  min-width: 0;
+}
+.sentence {
+  font-size: var(--text-md);
+  max-width: 60ch;
+  overflow-wrap: anywhere;
+}
+.meta {
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+.controls {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+.state {
+  min-width: 2ch;
+  margin-right: 8px;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+@media (max-width: 560px) {
+  .row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+  .controls {
+    justify-content: flex-start;
+  }
+  .state {
+    margin-right: auto;
+  }
+}
+
+/* Sheet form */
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.preview {
+  padding: 12px 14px;
+  border: var(--border-w) solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  font-weight: var(--weight-medium);
+  overflow-wrap: anywhere;
+}
+.pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.group legend,
+.legend {
+  padding: 0;
+  margin-bottom: 4px;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+}
+.checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+}
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  cursor: pointer;
+}
+.check input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--focus);
+  flex: none;
+}
+.error {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--alert-ink);
+  font-size: var(--text-sm);
+}
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}

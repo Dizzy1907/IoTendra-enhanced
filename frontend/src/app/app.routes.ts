@@ -11,7 +11,7 @@ import { ScenesComponent } from './scenes/scenes.component';
 import { ProfileComponent } from './profile/profile.component';
 import { SubAccountManagementComponent } from './sub-account-management/sub-account-management.component';
 import { DeviceManagementComponent } from './device-management/device-management.component';
-import { RulesComponent } from './smart-home/rules/rules.component';
+import { RulesComponent } from './rules/rules.component';
 import { SupportComponent } from './support/support.component';
 import { ActivityLogsComponent } from './activity-logs/activity-logs.component';
 import { UiPreviewComponent } from './ui-preview/ui-preview.component';
