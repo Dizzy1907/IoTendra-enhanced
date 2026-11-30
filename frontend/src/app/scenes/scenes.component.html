@@ -110,7 +110,7 @@
       <p class="note">These rooms have no lights, curtains, windows or doors a scene can control.</p>
     }
 
-    <ui-field label="Run daily at" hint="Leave empty to switch the scene on only when you choose.">
+    <ui-field label="Run daily at" [hint]="timeHint()">
       <input type="time" name="time" [ngModel]="time()" (ngModelChange)="time.set($event)" />
     </ui-field>
 

@@ -17,7 +17,7 @@ import {
   parseConfig,
   scheduleText,
   stateLabel,
-  timeToCron,
+  timeToCron, editedCron,
 } from './scene-logic';
 
 interface SceneRow {
@@ -81,6 +81,13 @@ export class ScenesComponent implements OnInit {
   protected readonly name = signal('');
   protected readonly templateType = signal(4);
   protected readonly time = signal('');
+  /** A non-daily schedule (weekdays, intervals) can't show in the time field, so the hint says it is kept. */
+  protected readonly timeHint = computed(() => {
+    const cron = this.editing()?.cronExpression;
+    return cron && !this.time() && !cronToTime(cron)
+      ? `Keeps its current schedule (${cron}). Set a time to run it daily instead.`
+      : 'Leave empty to switch the scene on only when you choose.';
+  });
   protected readonly selectedRooms = signal<string[]>([]);
   protected readonly actions = signal<SceneAction[]>([]);
   protected readonly selectedRoles = signal<string[]>([]);
@@ -145,7 +152,7 @@ export class ScenesComponent implements OnInit {
   protected toggle(scene: SmartScene, on: boolean): void {
     this.patch(scene.id, on);
     this.api.toggle(scene.id, on).subscribe({
-      next: () => this.toast.show(`${scene.name} turned ${on ? 'on' : 'off'}.`, 'info'),
+      next: () => this.toast.show(`${scene.name} turned ${on ? 'on' : 'off'}`, 'info'),
       error: () => {
         this.patch(scene.id, !on);
         this.toast.show(`Could not turn ${scene.name} ${on ? 'on' : 'off'}. Try again.`, 'error');
@@ -261,13 +268,14 @@ export class ScenesComponent implements OnInit {
     if (this.nameError() || this.roomsError() || this.actionsError()) return;
     if (this.isAdmin && this.rolesError()) return;
 
+    const editing = this.editing();
+    const cron = editing ? editedCron(editing.cronExpression, this.time()) : timeToCron(this.time());
+    const oldSchedule = editing && cron === editing.cronExpression ? parseConfig(editing.configJson)?.schedule : undefined;
     const config: SmartSceneConfig = {
       roomNames: this.selectedRooms(),
       triggers: [{ room: 'Scene', sensorType: 'Manual/Scheduled Activation', condition: 'ACTIVATED', actions: this.actions() }],
-      schedule: { cron: timeToCron(this.time()), days: [], time: timeToCron(this.time()) },
+      schedule: oldSchedule ?? { cron, days: [], time: cron },
     };
-    const cron = timeToCron(this.time());
-    const editing = this.editing();
     this.saving.set(true);
 
     const done = (message: string) => {
@@ -293,7 +301,7 @@ export class ScenesComponent implements OnInit {
         allowedRoleIds: this.isAdmin ? this.selectedRoles() : editing.allowedRoleIds,
       };
       this.api.update(editing.id, req).subscribe({
-        next: () => done('Changes saved.'),
+        next: () => done('Changes saved'),
         error: () => failed('Could not save changes. Check the scene and try again.'),
       });
     } else {
@@ -308,7 +316,7 @@ export class ScenesComponent implements OnInit {
         config,
       };
       this.api.create(req).subscribe({
-        next: () => done('Scene created.'),
+        next: () => done('Scene created'),
         error: () => failed('Could not create the scene. Check the name, rooms and devices, then try again.'),
       });
     }
@@ -322,7 +330,7 @@ export class ScenesComponent implements OnInit {
     this.api.delete(scene.id).subscribe({
       next: () => {
         this.scenes.update(l => l.filter(s => s.id !== scene.id));
-        this.toast.show(`${scene.name} deleted.`, 'info');
+        this.toast.show(`${scene.name} deleted`, 'info');
       },
       error: () => this.toast.show(`Could not delete ${scene.name}. Try again.`, 'error'),
     });

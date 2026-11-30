@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { describeActions, parseConfig, cronToTime, timeToCron, scheduleText, defaultAction, defaultRoomNames, devicesForTemplate, stateLabel } from './scene-logic.ts';
+import { describeActions, parseConfig, cronToTime, timeToCron, scheduleText, defaultAction, defaultRoomNames, devicesForTemplate, stateLabel, editedCron } from './scene-logic.ts';
 
 const set = (deviceName: string, targetState: 'ON' | 'OFF') =>
     ({ room: 'r', deviceId: deviceName, deviceName, actionType: 'SET_STATE' as const, targetState });
@@ -40,6 +40,8 @@ test('cron and time round trip', () => {
     assert.equal(cronToTime(''), '');
     assert.equal(scheduleText('0 8 * * *'), 'Daily at 08:00');
     assert.equal(scheduleText(''), 'Manual');
+    assert.equal(cronToTime('0 8 * * 1-5'), '');
+    assert.equal(scheduleText('0 8 * * 1-5'), 'Schedule 0 8 * * 1-5');
 });
 
 test('template defaults', () => {
@@ -51,4 +53,13 @@ test('template defaults', () => {
     assert.equal(devicesForTemplate([d, { id: '3', name: 'Curtain 1' }], 0, 'Hall').length, 1);
     assert.equal(stateLabel('Window 1', 'OFF'), 'Close');
     assert.equal(stateLabel('Light 1', 'ON'), 'Turn on');
+});
+
+test('editing keeps a non-daily cron unless the time changes', () => {
+    assert.equal(editedCron('0 8 * * 1-5', cronToTime('0 8 * * 1-5')), '0 8 * * 1-5');
+    assert.equal(editedCron('*/30 * * * *', cronToTime('*/30 * * * *')), '*/30 * * * *');
+    assert.equal(editedCron('0 8 * * 1-5', '09:15'), '15 9 * * *');
+    assert.equal(editedCron('*/30 * * * *', '07:00'), '0 7 * * *');
+    assert.equal(editedCron('30 8 * * *', ''), '');
+    assert.equal(editedCron(null, ''), '');
 });

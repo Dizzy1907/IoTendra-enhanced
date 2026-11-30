@@ -218,9 +218,10 @@ export class HomeComponent {
   }
 
   protected selectByName(name: string): void {
+    if (this.editing()) return;
     const room = this.rooms().find(r => r.name.toLowerCase() === name.toLowerCase());
     if (room) this.selectedId.set(room.id);
-    else this.toast.show(`${name} isn't on your plan.`);
+    else this.toast.show(`${name} isn't on your plan`);
   }
 
   protected goToRooms(): void {
@@ -232,7 +233,7 @@ export class HomeComponent {
   }
 
   protected toggle(d: Device): void {
-    const room = this.selectedRoom()?.name ?? d.room ?? '';
+    const room = this.selectedRoom()?.name ?? '';
     const name = shortName(d, room);
     const want = !d.isActive;
     this.confirmed.delete(d.id);

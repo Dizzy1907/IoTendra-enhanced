@@ -106,11 +106,11 @@ export function actionsOf(config: SmartSceneConfig | null): SceneAction[] {
     return config ? config.triggers.flatMap(t => t.actions) : [];
 }
 
-/** "HH:mm" from a cron like "30 8 * * *". Empty for manual scenes. */
+/** "HH:mm" from a daily cron like "30 8 * * *". Empty for manual and non-daily (weekday, interval) crons. */
 export function cronToTime(cron: string | undefined | null): string {
     if (!cron) return '';
     const p = cron.trim().split(/\s+/);
-    if (p.length < 2 || !/^\d+$/.test(p[0]) || !/^\d+$/.test(p[1])) return '';
+    if (p.length < 2 || !/^\d+$/.test(p[0]) || !/^\d+$/.test(p[1]) || p.slice(2).some(f => f !== '*')) return '';
     return `${p[1].padStart(2, '0')}:${p[0].padStart(2, '0')}`;
 }
 
@@ -118,6 +118,11 @@ export function timeToCron(time: string): string {
     const m = /^(\d{1,2}):(\d{2})$/.exec(time ?? '');
     if (!m) return '';
     return `${Number(m[2])} ${Number(m[1])} * * *`;
+}
+
+/** Cron to save on edit: the original (weekday, interval...) unless the user changed the time field shown from it. */
+export function editedCron(original: string | undefined | null, time: string): string {
+    return time === cronToTime(original) ? original ?? '' : timeToCron(time);
 }
 
 export function scheduleText(cron: string | undefined | null): string {

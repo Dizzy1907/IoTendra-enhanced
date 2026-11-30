@@ -148,7 +148,7 @@ export class RulesComponent implements OnInit {
     this.api.updateRule(id, { ...rule, isActive: on }).subscribe({
       next: () => {
         settle();
-        this.toast.show(`Rule turned ${on ? 'on' : 'off'}.`, 'info');
+        this.toast.show(`Rule turned ${on ? 'on' : 'off'}`, 'info');
       },
       error: () => {
         settle();
@@ -257,12 +257,12 @@ export class RulesComponent implements OnInit {
 
     if (editing?.id) {
       this.api.updateRule(editing.id, payload).subscribe({
-        next: () => done('Changes saved.'),
+        next: () => done('Changes saved'),
         error: () => failed('Could not save changes. Check the rule and try again.'),
       });
     } else {
       this.api.createRule(payload).subscribe({
-        next: () => done('Rule created.'),
+        next: () => done('Rule created'),
         error: () => failed('Could not create the rule. Check the sensor and action, then try again.'),
       });
     }
@@ -276,7 +276,7 @@ export class RulesComponent implements OnInit {
     this.api.deleteRule(rule.id).subscribe({
       next: () => {
         this.rules.update(l => l.filter(r => r.id !== rule.id));
-        this.toast.show('Rule deleted.', 'info');
+        this.toast.show('Rule deleted', 'info');
       },
       error: () => this.toast.show('Could not delete the rule. Try again.', 'error'),
     });

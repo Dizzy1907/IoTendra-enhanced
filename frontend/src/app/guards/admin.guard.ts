@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { Router, CanActivateFn } from '@angular/router';
 import { AuthService } from '../services/auth.service';
+import { roleSegment } from '../shell/nav-items';
 
 /**
  * Admin Guard - Protects routes that require Admin role ONLY
@@ -17,6 +18,6 @@ export const adminGuard: CanActivateFn = (route, state) => {
         return true;
     }
 
-    console.warn('[AdminGuard] Access denied - Admin role required');
-    return router.createUrlTree(['/unauthorized']);
+    // Non-admins go to their own home; signed-out users to login.
+    return user ? router.createUrlTree(['/', roleSegment(user.role), 'home']) : router.createUrlTree(['/login']);
 };
