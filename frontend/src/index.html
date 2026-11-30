@@ -7,6 +7,26 @@
   <base href="/">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="icon" type="image/x-icon" href="favicon.ico">
+  <script>
+    // Apply the saved theme before Angular boots so the page never flashes the wrong one.
+    // Same key and format as ThemeService (src/app/services/theme.service.ts).
+    (function () {
+      var p = {};
+      try { p = JSON.parse(localStorage.getItem('iotendra-theme') || '{}') || {}; } catch (e) { }
+      var mode = p.themeMode;
+      if (mode !== 'light' && mode !== 'dark') {
+        mode = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      }
+      var accent = ['amber', 'sage', 'sky', 'rose'].indexOf(p.accent) >= 0 ? p.accent : 'amber';
+      var root = document.documentElement;
+      root.setAttribute('data-mode', mode);
+      root.setAttribute('data-accent', accent);
+      if (p.colorblind === true) root.setAttribute('data-cb', 'on');
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&display=swap">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"
     integrity="sha512-iecdLmaskl7CVkqkXNQ/ZH/XLlvWZOJyj7Yy7tcenmpD1ypASozpmT/E0iPtmFIB46ZmdtAc9eNBvH0H/ZpiBw=="
     crossorigin="anonymous" referrerpolicy="no-referrer" />
