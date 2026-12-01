@@ -8,6 +8,7 @@ using MQTTnet.Extensions.ManagedClient;
 using MQTTnet.Packets; // <-- BU ÇOK ÖNEMLİ (Filtreler için)
 using System.Text;
 using System.Text.Json;
+using IoTendra.Infrastructure.Services.PayloadProcessors;
 using IoTendra.Application.Features.Readings.Commands;
 using MediatR;
 using IoTendra.Application.Common.Services;
@@ -53,7 +54,7 @@ namespace IoTendra.Infrastructure.Services
                     var jsonDoc = JsonDocument.Parse(payload);
                     var root = jsonDoc.RootElement;
 
-                    if (!root.TryGetProperty("DeviceName", out var deviceNameElement) || deviceNameElement.GetString() == null)
+                    if (!root.TryGetAnyCase("DeviceName", out var deviceNameElement) || deviceNameElement.GetString() == null)
                     {
                         _logger.LogWarning("Gelen MQTT mesajında 'DeviceName' bulunamadı.");
                         return;
@@ -95,13 +96,13 @@ namespace IoTendra.Infrastructure.Services
         private async Task HandleStateReport(string deviceTopic, string payload)
         {
             using var json = JsonDocument.Parse(payload);
-            var state = json.RootElement.TryGetProperty("State", out var s) ? s.GetString()?.ToUpperInvariant() : null;
+            var state = json.RootElement.TryGetAnyCase("State", out var s) ? s.GetString()?.ToUpperInvariant() : null;
             if (state != "ON" && state != "OFF")
             {
                 _logger.LogWarning("Ignored report without ON/OFF state on {Topic}", deviceTopic);
                 return;
             }
-            var commandId = json.RootElement.TryGetProperty("CommandId", out var c) ? c.GetString() : null;
+            var commandId = json.RootElement.TryGetAnyCase("CommandId", out var c) ? c.GetString() : null;
             using var scope = _scopeFactory.CreateScope();
             await scope.ServiceProvider.GetRequiredService<IDeviceCommands>().ReportAsync(deviceTopic, state == "ON", commandId);
         }

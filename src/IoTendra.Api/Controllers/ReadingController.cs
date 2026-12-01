@@ -109,6 +109,33 @@ namespace IoTendra.Api.Controllers
         /// <summary>
         /// Son sensör verilerini getir (her cihazdan son veri)
         /// </summary>
+        /// <summary>
+        /// Latest value of every smoke and water leak sensor, for every signed-in user: these are shown to
+        /// children even for rooms that are not theirs. Nothing else about those rooms is included.
+        /// </summary>
+        [HttpGet("safety")]
+        public async Task<ActionResult> GetSafety()
+        {
+            var sensors = (await _context.Devices.ToListAsync()).Where(AlarmAudience.IsSafety).ToList();
+            var rooms = await _context.SubAccounts.ToDictionaryAsync(r => r.Id, r => r.Name);
+            var result = new List<object>();
+            foreach (var device in sensors)
+            {
+                var reading = await _sensorRepository.GetLatestByDeviceAsync(device.Id);
+                if (reading == null) continue;
+                result.Add(new {
+                    DeviceId = device.Id,
+                    DeviceName = device.Name,
+                    Kind = $"{device.SensorType} {device.Name}".Contains("smoke", StringComparison.OrdinalIgnoreCase) ? "smoke" : "leak",
+                    Room = device.SubAccountId is Guid id ? rooms.GetValueOrDefault(id) : null,
+                    reading.Value,
+                    reading.Timestamp
+                });
+            }
+
+            return Ok(result);
+        }
+
         [HttpGet("latest")]
         public async Task<ActionResult> GetLatest()
         {

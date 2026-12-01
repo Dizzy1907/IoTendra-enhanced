@@ -12,7 +12,7 @@ namespace IoTendra.Infrastructure.Services.PayloadProcessors
         public bool TryProcess(JsonElement sensorData, string deviceName, out CreateReadingCommand? command)
         {
             command = null;
-            if (sensorData.TryGetProperty(SensorDataKey, out var property))
+            if (sensorData.TryGetAnyCase(SensorDataKey, out var property))
             {
                 if (property.ValueKind != JsonValueKind.Number)
                     return false;

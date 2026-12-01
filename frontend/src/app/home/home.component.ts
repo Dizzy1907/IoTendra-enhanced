@@ -8,7 +8,7 @@ import { SubAccount, SubAccountService } from '../services/sub-account.service';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ButtonComponent, EmptyComponent, IconComponent, SheetComponent, StatusComponent, ToastService } from '../ui';
 import { AlertStripComponent, HomeAlert } from './alert-strip/alert-strip.component';
-import { isFreshAlarm } from './alerts';
+import { SafetyReading, isFreshAlarm, safetyAlerts } from './alerts';
 import { PlanComponent } from './plan/plan.component';
 import { PlanRoom, Rect, layoutBody, resolveLayout, withRect } from './plan/plan-layout';
 import { RoomPanelComponent } from './room-panel/room-panel.component';
@@ -51,13 +51,16 @@ export class HomeComponent {
   protected readonly readings = signal<Record<string, number>>({});
   protected readonly readingTimes = signal<Record<string, string>>({});
   private readonly dismissed = signal(new Set<string>());
+  /** Smoke and leak for the whole home. Only a Child needs it: others already get every sensor. */
+  private readonly safety = signal<SafetyReading[]>([]);
+  private readonly safetyFailed = signal(false);
 
   protected readonly selectedId = signal<string | null>(null);
   private readonly roomsFailed = signal(false);
   protected readonly roomState = computed<LoadState>(() => (this.roomsFailed() ? 'failed' : this.roomList() ? 'ready' : 'loading'));
   private readonly readingsFailed = signal(false);
   /** The latest refresh of devices or sensor readings failed, so what is on screen may be old. */
-  protected readonly stale = computed(() => this.deviceService.state() === 'failed' || this.readingsFailed());
+  protected readonly stale = computed(() => this.deviceService.state() === 'failed' || this.readingsFailed() || this.safetyFailed());
 
   /** The API only returns the rooms this user may see. */
   protected readonly rooms = computed(() => this.roomList() ?? []);
@@ -101,17 +104,19 @@ export class HomeComponent {
     return temps.length ? this.formatTemp(temps.reduce((a, b) => a + b, 0) / temps.length) : '';
   });
 
-  protected readonly alerts = computed<HomeAlert[]>(() => {
+  /** Everything alarming right now, including what was dismissed. */
+  private readonly activeAlerts = computed<HomeAlert[]>(() => {
     const roomName = new Map(this.rooms().map(r => [r.id, r.name]));
     const out: HomeAlert[] = [];
     const now = Date.now();
     for (const d of this.ownDevices()) {
       const kind = deviceKind(d);
-      if ((kind === 'smoke' || kind === 'leak' || kind === 'motion') && this.alarming(d.name, now) && !this.dismissed().has(d.id))
+      if ((kind === 'smoke' || kind === 'leak' || kind === 'motion') && this.alarming(d.name, now))
         out.push({ id: d.id, kind, place: (d.subAccountId && roomName.get(d.subAccountId)) || d.name });
     }
-    return out;
+    return safetyAlerts(out, this.safety(), now);
   });
+  protected readonly alerts = computed(() => this.activeAlerts().filter(a => !this.dismissed().has(a.id)));
 
   protected readonly selectedRoom = computed(() => this.rooms().find(r => r.id === this.selectedId()) ?? null);
   protected readonly selectedDevices = computed(() => (this.selectedId() ? this.byRoom()[this.selectedId()!] ?? [] : []));
@@ -239,7 +244,26 @@ export class HomeComponent {
     }
   }
 
+  private loadSafety(): void {
+    this.api.getSafetyReadings().subscribe({
+      next: list => {
+        this.safetyFailed.set(false);
+        this.safety.set(list);
+        this.forgetQuietDismissals();
+      },
+      error: () => this.safetyFailed.set(true),
+    });
+  }
+
+  /** A dismissed alert comes back the next time its sensor triggers. */
+  private forgetQuietDismissals(): void {
+    const active = new Set(this.activeAlerts().map(a => a.id));
+    if ([...this.dismissed()].some(id => !active.has(id)))
+      this.dismissed.update(s => new Set([...s].filter(id => active.has(id))));
+  }
+
   private loadReadings(): void {
+    if (this.auth.isChild()) this.loadSafety();
     this.api.getLatestReadings().subscribe({
       next: rs => {
         const map: Record<string, number> = {};
@@ -252,13 +276,7 @@ export class HomeComponent {
         this.readingsFailed.set(false);
         this.readings.set(map);
         this.readingTimes.set(times);
-        // A dismissed alert comes back the next time its sensor triggers.
-        const now = Date.now();
-        const quiet = [...this.dismissed()].filter(id => {
-          const d = this.serverDevices().find(x => x.id === id);
-          return !d || !this.alarming(d.name, now);
-        });
-        if (quiet.length) this.dismissed.update(s => new Set([...s].filter(id => !quiet.includes(id))));
+        this.forgetQuietDismissals();
       },
       // Keep the last readings, but say they may be old.
       error: () => this.readingsFailed.set(true),

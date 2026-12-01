@@ -1,6 +1,7 @@
 import { Injectable, InjectionToken, Optional, Inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable, of, BehaviorSubject } from 'rxjs';
+import type { SafetyReading } from '../home/alerts';
 
 /**
  * İstersen app.config.ts / app.module.ts tarafında override edebil:
@@ -96,6 +97,11 @@ export class DashboardApiService {
 
   getLatestReadings(): Observable<LatestReadingDto[]> {
     return this.http.get<LatestReadingDto[]>(`${this.apiRoot}/Readings/latest`);
+  }
+
+  /** Smoke and leak sensors of the whole home; every signed-in user may see these. */
+  getSafetyReadings(): Observable<SafetyReading[]> {
+    return this.http.get<SafetyReading[]>(`${this.apiRoot}/Readings/safety`);
   }
 
   getReadingsByDevice(deviceId: string, hours = 24): Observable<ReadingDto[]> {

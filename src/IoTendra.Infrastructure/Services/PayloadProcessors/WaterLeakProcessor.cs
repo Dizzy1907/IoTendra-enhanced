@@ -13,7 +13,7 @@ namespace IoTendra.Infrastructure.Services.PayloadProcessors
         public bool TryProcess(JsonElement sensorData, string deviceName, out CreateReadingCommand command)
         {
             command = null;
-            if (sensorData.TryGetProperty(SensorDataKey, out var property))
+            if (sensorData.TryGetAnyCase(SensorDataKey, out var property))
             {
                 double value = 0;
                 if (property.ValueKind == JsonValueKind.True) value = 1; // Leak detected

@@ -199,6 +199,27 @@ namespace IoTendra.Tests.Application
             mine.Should().NotBeNull();
         }
 
+        [Fact]
+        public async Task A_child_sees_smoke_and_leak_from_every_room_and_nothing_else()
+        {
+            var kid = Person("kid", _childRole, _roomOne);
+            Thing("Detector", _roomTwo, "Smoke");
+            Thing("Garage Water Leak Sensor", null);
+            Thing("Hall PIR", _roomTwo, "Motion");
+            Thing("Thermometer", _roomTwo, "Temperature");
+            var sensors = new Mock<ISensorReadingRepository>();
+            sensors.Setup(s => s.GetLatestByDeviceAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync((Guid id, CancellationToken _) => new SensorReading(id, 1, "x"));
+            var current = Mock.Of<IoTendra.Application.Interfaces.ICurrentUserService>(c => c.UserId == kid.Id);
+            var controller = new ReadingsController(Mock.Of<MediatR.IMediator>(), sensors.Object, _db, new PermissionService(_db), current);
+
+            var result = (OkObjectResult)await controller.GetSafety();
+            var items = JsonSerializer.SerializeToElement(result.Value).EnumerateArray()
+                .Select(i => $"{i.GetProperty("DeviceName")}|{i.GetProperty("Kind")}|{i.GetProperty("Room")}").ToList();
+
+            items.Should().BeEquivalentTo("Detector|smoke|Two", "Garage Water Leak Sensor|leak|");
+        }
+
         // ---- admins
 
         private Task<UpdateUserCommandResponse> ChangeRole(User actor, User target, Role to) =>

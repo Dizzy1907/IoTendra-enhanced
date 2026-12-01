@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ALARM_MAX_AGE_MS, isFreshAlarm, alarmState } from './alerts.ts';
+import { ALARM_MAX_AGE_MS, isFreshAlarm, alarmState, safetyAlerts } from './alerts.ts';
 
 const now = Date.parse('2026-11-30T12:00:00Z');
 const ago = (ms: number) => new Date(now - ms).toISOString();
@@ -37,3 +37,18 @@ test('only a recent reading can say clear', () => {
     assert.equal(alarmState(1, ago(ALARM_MAX_AGE_MS + 1), now), 'unknown');
     assert.equal(alarmState(undefined, undefined, now), 'unknown');
 });
+
+test('fresh smoke and leak from other rooms are added once; old or clear ones are not', () => {
+    const item = (deviceId: string, kind: 'smoke' | 'leak', value: number, age: number, room: string | null = 'Kitchen') =>
+        ({ deviceId, deviceName: 'Sensor ' + deviceId, kind, room, value, timestamp: ago(age) });
+    const mine = [{ id: 'a', kind: 'smoke' as const, place: 'Hall' }];
+    const out = safetyAlerts(mine, [
+        item('a', 'smoke', 1, 0), item('b', 'leak', 1, 0, null), item('c', 'smoke', 0, 0), item('d', 'smoke', 1, ALARM_MAX_AGE_MS + 1), item('e', 'smoke', 1, 0),
+    ], now);
+    assert.deepEqual(out, [
+        { id: 'a', kind: 'smoke', place: 'Hall' },
+        { id: 'b', kind: 'leak', place: 'Sensor b' },
+        { id: 'e', kind: 'smoke', place: 'Kitchen' },
+    ]);
+});
+
