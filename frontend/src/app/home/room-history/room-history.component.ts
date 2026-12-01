@@ -24,7 +24,7 @@ Chart.register(LineController, LineElement, PointElement, LinearScale, Filler, T
 const HOURS = 24;
 const REFRESH_MS = 60_000;
 
-interface Point { x: number; y: number }
+interface Point { x: number; y: number; min: number; max: number }
 
 const time = (ms: number) => new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
@@ -107,7 +107,7 @@ export class RoomHistoryComponent {
   protected readonly stats = computed(() => {
     const ys = this.points().map(p => p.y);
     if (!ys.length) return null;
-    return { min: Math.min(...ys), max: Math.max(...ys), avg: ys.reduce((a, b) => a + b, 0) / ys.length };
+    return { min: Math.min(...this.points().map(p => p.min)), max: Math.max(...this.points().map(p => p.max)), avg: ys.reduce((a, b) => a + b, 0) / ys.length };
   });
 
   private readonly api = inject(DashboardApiService);
@@ -154,7 +154,7 @@ export class RoomHistoryComponent {
     this.fetchSub = this.api.getReadingsByDevice(name, HOURS).subscribe({
       next: rs => {
         this.loading.set(false);
-        this.points.set(rs.map(r => ({ x: new Date(r.timestamp).getTime(), y: r.value })).sort((a, b) => a.x - b.x));
+        this.points.set(rs.map(r => ({ x: new Date(r.timestamp).getTime(), y: r.value, min: r.min, max: r.max })).sort((a, b) => a.x - b.x));
       },
       error: () => {
         this.loading.set(false);

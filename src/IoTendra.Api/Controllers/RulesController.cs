@@ -38,6 +38,7 @@ namespace IoTendra.Api.Controllers
         /// Create a new automation rule
         /// </summary>
         [HttpPost]
+        [Authorize(Roles = "Admin")]
         public async Task<ActionResult<Guid>> Create([FromBody] CreateRuleCommandDto request)
         {
             if (!ModelState.IsValid) return BadRequest(ModelState);
@@ -61,6 +62,7 @@ namespace IoTendra.Api.Controllers
         /// Update an existing automation rule
         /// </summary>
         [HttpPut("{id}")]
+        [Authorize(Roles = "Admin")]
         public async Task<ActionResult> Update(Guid id, [FromBody] UpdateRuleCommandDto request)
         {
             if (!ModelState.IsValid) return BadRequest(ModelState);
@@ -76,6 +78,7 @@ namespace IoTendra.Api.Controllers
         /// Delete an automation rule
         /// </summary>
         [HttpDelete("{id}")]
+        [Authorize(Roles = "Admin")]
         public async Task<ActionResult> Delete(Guid id)
         {
             var success = await _mediator.Send(new DeleteRuleCommand(id));

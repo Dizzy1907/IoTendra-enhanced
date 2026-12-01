@@ -35,7 +35,10 @@ export interface LatestReadingDto {
 }
 
 export interface ReadingDto {
+  /** Average of the time slot; min and max are its true low and high. */
   value: number;
+  min: number;
+  max: number;
   unit: string;
   timestamp: string; // ISO
 }

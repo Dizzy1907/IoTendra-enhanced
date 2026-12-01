@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, input, model } from '@angular/core';
+import { ChangeDetectionStrategy, Component, booleanAttribute, input, model, output } from '@angular/core';
 import { IconComponent } from './icon.component';
 
 /**
@@ -129,9 +129,13 @@ export class SwitchComponent {
   readonly variant = input<'lamp' | 'accent'>('accent');
   /** Accessible name when there is no visible projected label. */
   readonly label = input('');
+  /** The switch never flips itself: a tap only emits `press`, and `checked` shows what the parent knows is true. */
+  readonly confirmed = input(false, { transform: booleanAttribute });
+  readonly press = output<void>();
 
   protected toggle(): void {
     if (this.disabled()) return;
-    this.checked.update(v => !v);
+    if (this.confirmed()) this.press.emit();
+    else this.checked.update(v => !v);
   }
 }

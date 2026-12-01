@@ -46,6 +46,13 @@ namespace IoTendra.Domain.Entities
             SubAccountId = null;
         }
 
+        /// <summary>On, open or unlocked = true. Only a board report should call this for an actuator.</summary>
+        public void SetState(bool on)
+        {
+            IsActive = on;
+            LastSeen = DateTime.UtcNow;
+        }
+
         public void UpdateLastSeen()
         {
             LastSeen = DateTime.UtcNow;

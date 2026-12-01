@@ -2,7 +2,6 @@ using MediatR;
 using IoTendra.Application.Common.Interfaces;
 using IoTendra.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
-using System.Text.Json;
 
 namespace IoTendra.Application.Features.Users.Commands.UpdateUser
 {
@@ -41,23 +40,10 @@ namespace IoTendra.Application.Features.Users.Commands.UpdateUser
                     user.UpdateRole(request.RoleId.Value);
                 }
 
-                // Update allowed rooms if provided (for Child role)
-                if (request.AllowedRoomIds != null && request.AllowedRoomIds.Length > 0)
+                // null = not sent; an empty list takes all rooms away
+                if (request.AllowedRoomIds != null)
                 {
-                    // Parse existing preferences or create new
-                    var prefs = new Dictionary<string, object>();
-                    if (!string.IsNullOrEmpty(user.Preferences))
-                    {
-                        try
-                        {
-                            prefs = JsonSerializer.Deserialize<Dictionary<string, object>>(user.Preferences) 
-                                ?? new Dictionary<string, object>();
-                        }
-                        catch { }
-                    }
-
-                    prefs["allowedRoomIds"] = request.AllowedRoomIds;
-                    user.UpdatePreferences(JsonSerializer.Serialize(prefs));
+                    user.SetAllowedRoomIds(request.AllowedRoomIds);
                 }
 
                 await _context.SaveChangesAsync(cancellationToken);

@@ -125,7 +125,7 @@ namespace IoTendra.Application.Features.Auth.Commands.Login
                     ProfilePictureUrl = user.ProfilePictureUrl,
                     PhoneNumber = user.PhoneNumber,
                     Preferences = user.Preferences,
-                    AllowedRoomIds = user.UserRole.GetAllowedRoomIds()
+                    AllowedRoomIds = user.GetAllowedRoomIds().Select(id => id.ToString()).ToArray()
                 },
                 RequiresMfa = false // TODO: Implement MFA in future
             };

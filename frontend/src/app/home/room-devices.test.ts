@@ -5,8 +5,7 @@ import {
     windowPairs,
     shortName,
     roomSummary,
-    houseSentence,
-} from './room-devices.ts';
+    houseSentence, homeStatus, commandFailure, waitingWord } from './room-devices.ts';
 
 type D = Parameters<typeof deviceKind>[0];
 const dev = (name: string, extra: Partial<D> = {}): D => ({
@@ -113,4 +112,37 @@ test('houseSentence tolerates missing room and unknown devices', () => {
     assert.equal(houseSentence([]), 'Everything is off and closed');
     const d = dev('Light Sensor', { type: 'Sensor', sensorType: 'Light', isActive: true, room: null as unknown as undefined });
     assert.equal(houseSentence([{ name: 'X', devices: [d] }]), 'Everything is off and closed');
+});
+
+test('home status never says all is safe unless rooms and devices loaded', () => {
+    const rooms = [{ name: 'Hall', devices: [] }];
+    assert.equal(homeStatus('ready', 'failed', rooms), "Can't check your home right now");
+    assert.equal(homeStatus('failed', 'ready', []), "Can't check your home right now");
+    assert.equal(homeStatus('ready', 'loading', rooms), 'Checking your home…');
+    assert.equal(homeStatus('loading', 'ready', []), 'Checking your home…');
+    assert.equal(homeStatus('ready', 'ready', []), 'No rooms to show');
+    assert.equal(homeStatus('ready', 'ready', rooms), 'Everything is off and closed');
+});
+
+test('waiting words say what was asked, not that it happened', () => {
+    assert.equal(waitingWord('door', false), 'Locking…');
+    assert.equal(waitingWord('door', true), 'Unlocking…');
+    assert.equal(waitingWord('curtain', true), 'Opening…');
+    assert.equal(waitingWord('light', false), 'Turning off…');
+});
+
+test('each command failure has its own message', () => {
+    assert.equal(commandFailure(504, 'Door'), 'Door did not answer.');
+    assert.equal(commandFailure(503, 'Door'), "Couldn't reach home. Door was not changed.");
+    assert.equal(commandFailure(409, 'Door'), 'Door answered but did not change.');
+    assert.match(commandFailure(0, 'Door'), /Couldn't change Door/);
+});
+
+test('a chosen kind wins over the name', () => {
+    const d = (name: string, type: string, sensorType?: string) => ({ id: name, name, serialNumber: 's', isActive: false, type, sensorType });
+    assert.equal(deviceKind(d('Lamp', 'Actuator', 'Light')), 'light');
+    assert.equal(deviceKind(d('Gate', 'Actuator', 'Door')), 'door');
+    assert.equal(deviceKind(d('Door light', 'Actuator', 'Light')), 'light');
+    assert.equal(deviceKind(d('Smoke corner', 'Sensor', 'Motion')), 'motion');
+    assert.equal(deviceKind(d('Brightness smoke', 'Sensor', 'Light')), 'other');
 });

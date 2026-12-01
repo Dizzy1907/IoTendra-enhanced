@@ -94,8 +94,8 @@
                 </label>
                 @if (actionFor(d.id); as a) {
                   <select class="state-select" [attr.aria-label]="'Action for ' + d.name" [ngModel]="a.targetState" (ngModelChange)="setState(d.id, $event)" [name]="'state-' + d.id">
-                    <option value="ON">{{ stateLabel(d.name, 'ON') }}</option>
-                    <option value="OFF">{{ stateLabel(d.name, 'OFF') }}</option>
+                    <option value="ON">{{ stateLabel(d, 'ON') }}</option>
+                    <option value="OFF">{{ stateLabel(d, 'OFF') }}</option>
                   </select>
                 }
               </div>
@@ -125,9 +125,6 @@
             </label>
           }
         </div>
-        @if (rolesError()) {
-          <p class="error"><ui-icon name="warning" /> {{ rolesError() }}</p>
-        }
       </fieldset>
     }
 

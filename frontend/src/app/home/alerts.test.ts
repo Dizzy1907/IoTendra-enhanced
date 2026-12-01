@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ALARM_MAX_AGE_MS, isFreshAlarm } from './alerts.ts';
+import { ALARM_MAX_AGE_MS, isFreshAlarm, alarmState } from './alerts.ts';
 
 const now = Date.parse('2026-11-30T12:00:00Z');
 const ago = (ms: number) => new Date(now - ms).toISOString();
@@ -28,4 +28,12 @@ test('a timestamp without a zone is read as UTC', () => {
 
 test('a slightly future timestamp (clock skew) still alerts', () => {
     assert.equal(isFreshAlarm(1, ago(-30_000), now), true);
+});
+
+test('only a recent reading can say clear', () => {
+    assert.equal(alarmState(0, ago(0), now), 'clear');
+    assert.equal(alarmState(1, ago(0), now), 'on');
+    assert.equal(alarmState(0, ago(ALARM_MAX_AGE_MS + 1), now), 'unknown');
+    assert.equal(alarmState(1, ago(ALARM_MAX_AGE_MS + 1), now), 'unknown');
+    assert.equal(alarmState(undefined, undefined, now), 'unknown');
 });

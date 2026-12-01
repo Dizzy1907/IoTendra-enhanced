@@ -182,6 +182,22 @@ void reconnectMQTT() {
   }
 }
 
+// ==================== STATE REPORTS ====================
+// The server changes a device only after the board reports it. See README "Command protocol".
+// commandId is empty for reports nobody asked for.
+void reportState(const char* devicePath, bool on, const char* commandId) {
+  if (!mqttClient.connected()) return;
+
+  StaticJsonDocument<128> doc;
+  doc["State"] = on ? "ON" : "OFF";
+  if (commandId[0] != '\0') doc["CommandId"] = commandId;
+
+  char buffer[128];
+  serializeJson(doc, buffer);
+  String topic = String("home/status/") + devicePath;
+  mqttClient.publish(topic.c_str(), buffer);
+}
+
 // ==================== MQTT CALLBACK ====================
 void mqttCallback(char* topic, byte* payload, unsigned int length) {
   // Convert payload to string
@@ -196,7 +212,7 @@ void mqttCallback(char* topic, byte* payload, unsigned int length) {
   Serial.println(message);
 
   // Parse JSON payload
-  StaticJsonDocument<256> doc;
+  StaticJsonDocument<384> doc;
   DeserializationError error = deserializeJson(doc, message);
 
   if (error) {
@@ -207,6 +223,7 @@ void mqttCallback(char* topic, byte* payload, unsigned int length) {
 
   // Get command from JSON
   const char* command = doc["Command"] | "";
+  const char* commandId = doc["CommandId"] | "";
 
   // Handle alert buzzer
   if (strcmp(topic, TOPIC_ALERTS) == 0) {
@@ -218,12 +235,14 @@ void mqttCallback(char* topic, byte* payload, unsigned int length) {
   // Handle Hall Front Door command
   if (strcmp(topic, TOPIC_DOOR_COMMAND) == 0) {
     handleDoorCommand(command);
+    reportState("hall/door/1", doorOpen, commandId);
     return;
   }
 
   // Handle Parent Bedroom Night Light command
   if (strcmp(topic, TOPIC_NIGHTLIGHT_COMMAND) == 0) {
     handleNightLightCommand(command);
+    reportState("parent_bedroom/light/3", nightLightOn, commandId);
     return;
   }
 
@@ -233,10 +252,12 @@ void mqttCallback(char* topic, byte* payload, unsigned int length) {
   // Check if it's a door command (contains "door")
   if (topicStr.indexOf("hall/door/1") >= 0) {
     handleDoorCommand(command);
+    reportState("hall/door/1", doorOpen, commandId);
   }
   // Check if it's the night light command
   else if (topicStr.indexOf("parent_bedroom/light/3") >= 0) {
     handleNightLightCommand(command);
+    reportState("parent_bedroom/light/3", nightLightOn, commandId);
   }
 
   Serial.println("-----------------------------\n");
@@ -331,6 +352,9 @@ void updateBuzzer() {
 
 // ==================== STATUS PUBLISHING ====================
 void publishStatus() {
+  reportState("hall/door/1", doorOpen, "");
+  reportState("parent_bedroom/light/3", nightLightOn, "");
+
   StaticJsonDocument<256> doc;
 
   doc["DeviceName"] = "IoTendra_Arduino_01";

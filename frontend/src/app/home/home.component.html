@@ -10,7 +10,14 @@
     <app-alert-strip [alerts]="alerts()" (dismiss)="dismiss($event)" />
   }
 
-  @if (loaded()) {
+  @if (stale()) {
+    <ui-status kind="alert">Can't update right now. Devices and alarms may be out of date.</ui-status>
+  }
+
+  @if (roomState() === 'failed') {
+    <ui-status kind="alert">Rooms could not be loaded.</ui-status>
+    <button ui-button type="button" (click)="loadRooms()">Try again</button>
+  } @else if (roomState() === 'ready') {
     @if (rooms().length) {
       @if (isAdmin) {
         <div class="plan-bar" [class.is-editing]="editing()">
@@ -81,6 +88,8 @@
       [room]="room"
       [devices]="selectedDevices()"
       [readings]="readings()"
+      [readingTimes]="readingTimes()"
+      [waiting]="waiting()"
       [tempUnit]="tempUnit"
       [formatTemp]="formatTemp"
       (toggle)="toggle($event)"

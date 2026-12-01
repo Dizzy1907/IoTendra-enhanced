@@ -1,4 +1,4 @@
-import { Injectable } from '@angular/core';
+import { Injectable, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { BehaviorSubject, Observable } from 'rxjs';
 import { tap } from 'rxjs/operators';
@@ -43,13 +43,19 @@ export class DeviceService {
     private devicesSubject = new BehaviorSubject<Device[]>([]);
     public devices$ = this.devicesSubject.asObservable();
 
+    /** 'failed' means the latest refresh failed, even if an older list is still shown. */
+    readonly state = signal<'loading' | 'failed' | 'ready'>('loading');
+
     constructor(private http: HttpClient) { }
 
     loadDevices(): void {
         // On failure keep the last list; pages report their own errors.
         this.getMyDevices().subscribe({
-            next: devices => this.devicesSubject.next(devices),
-            error: () => {},
+            next: devices => {
+                this.devicesSubject.next(devices);
+                this.state.set('ready');
+            },
+            error: () => this.state.set('failed'),
         });
     }
 
@@ -66,14 +72,30 @@ export class DeviceService {
         return this.http.put(`${this.apiUrl}/${deviceId}/unassign`, {});
     }
 
-    /** Sends the command; the caller shows the expected state meanwhile (see home/control-state.ts). */
-    controlDevice(deviceId: string, command: string, value?: any): Observable<any> {
-        const payload: DeviceControlRequest = { command, value };
+    /** Resolves only when the board confirmed the new state; errors carry why not (504 no answer, 503 not sent). */
+    controlDevice(deviceId: string, on: boolean): Observable<any> {
+        const payload: DeviceControlRequest = { command: on ? 'on' : 'off' };
         return this.http.post(`${this.apiUrl}/${deviceId}/control`, payload).pipe(
             tap(() => {
-                // Delay reload to allow backend to process the change
-                setTimeout(() => this.loadDevices(), 300);
+                this.devicesSubject.next(this.devicesSubject.value.map(d => (d.id === deviceId ? { ...d, isActive: on } : d)));
+                this.loadDevices(); // a window pair may have changed too
             })
+        );
+    }
+
+    addDevice(device: { name: string; type: 'Actuator' | 'Sensor'; kind: string; roomId: string }): Observable<Device> {
+        const type = device.type === 'Sensor' ? DeviceType.Sensor : DeviceType.Actuator;
+        return this.http.post<Device>(this.apiUrl, { ...device, type });
+    }
+
+    /** Rules and scenes that removing the device would touch. */
+    getUsage(deviceId: string): Observable<{ rules: string[]; scenes: string[] }> {
+        return this.http.get<{ rules: string[]; scenes: string[] }>(`${this.apiUrl}/${deviceId}/usage`);
+    }
+
+    removeDevice(deviceId: string): Observable<void> {
+        return this.http.delete<void>(`${this.apiUrl}/${deviceId}`).pipe(
+            tap(() => this.devicesSubject.next(this.devicesSubject.value.filter(d => d.id !== deviceId)))
         );
     }
 

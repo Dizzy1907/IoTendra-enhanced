@@ -6,8 +6,10 @@ export type DeviceKind =
     | 'light' | 'window' | 'curtain' | 'door'
     | 'temperature' | 'humidity' | 'motion' | 'smoke' | 'leak' | 'other';
 
+const ACTUATOR_KINDS: Record<string, DeviceKind> = { Light: 'light', Window: 'window', Curtain: 'curtain', Door: 'door' };
+
 const SENSOR_RULES: [RegExp, DeviceKind][] = [
-    [/temperature/i, 'temperature'],
+    [/temperature|heat/i, 'temperature'],
     [/humidity/i, 'humidity'],
     [/motion/i, 'motion'],
     [/smoke/i, 'smoke'],
@@ -23,10 +25,10 @@ function sensorKind(text: string): DeviceKind {
 
 export function deviceKind(d: Device): DeviceKind {
     const name = d.name ?? '';
-    if (d.type === 'Sensor') {
-        const k = sensorKind(d.sensorType ?? '');
-        return k !== 'other' ? k : sensorKind(name);
-    }
+    // A chosen kind decides; the name is only a guess for older devices without one.
+    if (d.type === 'Sensor') return sensorKind(d.sensorType || name);
+    const chosen = ACTUATOR_KINDS[d.sensorType ?? ''];
+    if (chosen) return chosen;
     if (/\blight\b|chandelier/i.test(name)) return 'light';
     if (/\bwindow\b/i.test(name)) return 'window';
     if (/\bcurtain\b/i.test(name)) return 'curtain';
@@ -98,4 +100,31 @@ export function houseSentence(rooms: { name: string; devices: Device[] }[]): str
     if (unlocked) parts.push(`${unlocked} ${unlocked === 1 ? 'door' : 'doors'} unlocked`);
     else if (doors && parts.length) parts.push('all doors locked');
     return parts.length ? parts.join(', ') : 'Everything is off and closed';
+}
+
+export type LoadState = 'loading' | 'failed' | 'ready';
+
+/** The top line. It only describes the house when both rooms and devices are known to be current. */
+export function homeStatus(rooms: LoadState, devices: LoadState, list: { name: string; devices: Device[] }[]): string {
+    if (rooms === 'failed' || devices === 'failed') return "Can't check your home right now";
+    if (rooms === 'loading' || devices === 'loading') return 'Checking your home…';
+    return list.length ? houseSentence(list) : 'No rooms to show';
+}
+
+/** What a device is doing while we wait for its board. `on` is the state asked for. */
+export function waitingWord(kind: DeviceKind, on: boolean): string {
+    switch (kind) {
+        case 'door': return on ? 'Unlocking…' : 'Locking…';
+        case 'window':
+        case 'curtain': return on ? 'Opening…' : 'Closing…';
+        default: return on ? 'Turning on…' : 'Turning off…';
+    }
+}
+
+/** Why a command did not happen, from the HTTP status of POST /Devices/{id}/control. */
+export function commandFailure(status: number, name: string): string {
+    if (status === 504) return `${name} did not answer.`;
+    if (status === 503) return `Couldn't reach home. ${name} was not changed.`;
+    if (status === 409) return `${name} answered but did not change.`;
+    return `Couldn't change ${name}. Check the connection and try again.`;
 }

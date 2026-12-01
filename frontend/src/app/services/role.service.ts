@@ -31,13 +31,6 @@ export interface Room {
     deviceCount: number;
 }
 
-export interface Device {
-    id: string;
-    name: string;
-    type: string;
-    room: string;
-}
-
 export interface UpdateRoleRequest {
     name: string;
     description: string;
@@ -80,9 +73,5 @@ export class RoleService {
 
     getAvailableRooms(): Observable<Room[]> {
         return this.http.get<Room[]>(`${this.apiUrl}/rooms`);
-    }
-
-    getAvailableDevices(): Observable<Device[]> {
-        return this.http.get<Device[]>(`${this.apiUrl}/devices`);
     }
 }

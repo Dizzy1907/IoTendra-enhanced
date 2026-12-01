@@ -13,7 +13,6 @@ export interface AlarmData {
 })
 export class SignalRService implements OnDestroy {
   private hubConnection: signalR.HubConnection | null = null;
-  private alarms = signal<AlarmData[]>([]);
   private dashboardApi = inject(DashboardApiService);
 
   // Expose latest alarm as a signal for reactive UI
@@ -37,7 +36,6 @@ export class SignalRService implements OnDestroy {
 
     // Listen for alarm events from backend
     this.hubConnection.on('ReceiveAlarm', (data: AlarmData) => {
-      this.alarms.update(current => [...current, data]);
       this.latestAlarm.set(data);
 
       // Immediately add a client-side notification for instant UI feedback
@@ -57,17 +55,6 @@ export class SignalRService implements OnDestroy {
     this.hubConnection.on('ReceiveSensorData', () => {
       // Sensor data received - handled by UI
     });
-  }
-
-  clearAlarms(): void {
-    this.alarms.set([]);
-    this.latestAlarm.set(null);
-    // Also clear the buzzer on physical devices (Arduino/ESP32)
-    this.dashboardApi.clearBuzzer().subscribe();
-  }
-
-  getAlarms(): AlarmData[] {
-    return this.alarms();
   }
 
   ngOnDestroy(): void {

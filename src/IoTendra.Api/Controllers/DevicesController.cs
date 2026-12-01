@@ -5,6 +5,7 @@ using IoTendra.Application.Features.Devices.Queries.GetDevices;
 using IoTendra.Application.Features.Devices.Queries.GetActiveDevices;
 using IoTendra.Application.Features.Devices.Queries.GetDeviceById;
 using IoTendra.Application.Features.Devices.Commands.RegisterDevice;
+using IoTendra.Application.Features.Devices.Commands.RemoveDevice;
 using IoTendra.Application.Features.Devices.Commands.AssignDevice;
 using IoTendra.Application.Features.Devices.Commands.UnassignDevice;
 using IoTendra.Application.Features.Devices.Commands.ControlDevice;
@@ -60,9 +61,30 @@ namespace IoTendra.Api.Controllers
         [Authorize(Roles = "Admin")]
         public async Task<ActionResult<DeviceDto>> Register([FromBody] RegisterDeviceRequestDto request)
         {
-            var result = await _mediator.Send(new RegisterDeviceCommand(request.Name, request.SerialNumber, request.Type, request.MqttTopic, request.SensorType));
+            IoTendra.Application.DTOs.DeviceDto result;
+            try
+            {
+                result = await _mediator.Send(new RegisterDeviceCommand(request.Name, request.Type, request.Kind, request.RoomId));
+            }
+            catch (InvalidOperationException ex)
+            {
+                return Conflict(new { message = ex.Message });
+            }
             return CreatedAtAction(nameof(GetById), new { id = result.Id }, result);
         }
+
+        [HttpGet("{id}/usage")]
+        [Authorize(Roles = "Admin")]
+        public async Task<ActionResult<DeviceUsage>> Usage(Guid id)
+        {
+            var usage = await _mediator.Send(new GetDeviceUsageQuery(id));
+            return usage == null ? NotFound() : Ok(usage);
+        }
+
+        [HttpDelete("{id}")]
+        [Authorize(Roles = "Admin")]
+        public async Task<ActionResult> Remove(Guid id) =>
+            await _mediator.Send(new RemoveDeviceCommand(id)) ? NoContent() : NotFound();
 
         [HttpPut("{id}/assign")]
         [Authorize(Roles = "Admin")]
@@ -87,18 +109,25 @@ namespace IoTendra.Api.Controllers
         [HttpPost("{id}/control")]
         public async Task<ActionResult> Control(Guid id, [FromBody] DeviceControlRequestDto request)
         {
-            var success = await _mediator.Send(new ControlDeviceCommand(id, request.Command, request.Value));
-            if (!success) return BadRequest("Control command failed.");
-            
-            return Ok(new { success = true, command = request.Command });
+            if (ControlDeviceCommand.Wanted(request.Command) == null) return BadRequest(new { message = "Command must be on or off." });
+            return ToResponse(await _mediator.Send(new ControlDeviceCommand(id, request.Command)), request.Command);
         }
+
+        private ActionResult ToResponse(IoTendra.Application.Common.Interfaces.CommandResult result, string command) => result switch
+        {
+            IoTendra.Application.Common.Interfaces.CommandResult.Done => Ok(new { success = true, command }),
+            IoTendra.Application.Common.Interfaces.CommandResult.NotFound => NotFound(new { message = "Device not found." }),
+            IoTendra.Application.Common.Interfaces.CommandResult.NotSent => StatusCode(503, new { message = "Couldn't reach home." }),
+            IoTendra.Application.Common.Interfaces.CommandResult.NoReply => StatusCode(504, new { message = "The device did not answer." }),
+            _ => Conflict(new { message = "The device did not change." })
+        };
 
         [HttpPut("{id}/rename")]
         [Authorize(Roles = "Admin")]
         public async Task<ActionResult> Rename(Guid id, [FromBody] RenameDeviceRequestDto request)
         {
             var success = await _mediator.Send(new RenameDeviceCommand(id, request.NewName));
-            if (!success) return BadRequest("Could not rename device.");
+            if (!success) return BadRequest("Could not rename device. Each device needs its own name.");
             
             return Ok(new { message = "Device renamed successfully" });
         }

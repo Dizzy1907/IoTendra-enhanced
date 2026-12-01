@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { describeActions, parseConfig, cronToTime, timeToCron, scheduleText, defaultAction, defaultRoomNames, devicesForTemplate, stateLabel, editedCron } from './scene-logic.ts';
+import { describeActions, parseConfig, cronToTime, timeToCron, scheduleText, defaultAction, defaultRoomNames, devicesForTemplate, stateLabel, editedCron, rebaseScene, withRoomNames, editRoles, savedRoles } from './scene-logic.ts';
 
 const set = (deviceName: string, targetState: 'ON' | 'OFF') =>
     ({ room: 'r', deviceId: deviceName, deviceName, actionType: 'SET_STATE' as const, targetState });
@@ -51,8 +51,8 @@ test('template defaults', () => {
     assert.equal(defaultAction({ id: '2', name: 'Motion' }, 'Hall', 0), null);
     assert.deepEqual(defaultRoomNames(1, ['Kids Room', 'Hall']), ['Kids Room']);
     assert.equal(devicesForTemplate([d, { id: '3', name: 'Curtain 1' }], 0, 'Hall').length, 1);
-    assert.equal(stateLabel('Window 1', 'OFF'), 'Close');
-    assert.equal(stateLabel('Light 1', 'ON'), 'Turn on');
+    assert.equal(stateLabel({ name: 'Window 1' }, 'OFF'), 'Close');
+    assert.equal(stateLabel({ name: 'Light 1' }, 'ON'), 'Turn on');
 });
 
 test('editing keeps a non-daily cron unless the time changes', () => {
@@ -62,4 +62,37 @@ test('editing keeps a non-daily cron unless the time changes', () => {
     assert.equal(editedCron('*/30 * * * *', '07:00'), '0 7 * * *');
     assert.equal(editedCron('30 8 * * *', ''), '');
     assert.equal(editedCron(null, ''), '');
+});
+
+test('devices take the name of their assigned room, not the old room text', () => {
+    const rooms = [{ id: 'a', name: 'Study' }];
+    const out = withRoomNames([{ subAccountId: 'a', room: 'Old' }, { subAccountId: undefined, room: 'Old' }], rooms);
+    assert.deepEqual(out.map(d => d.room), ['Study', undefined]);
+});
+
+test('a saved scene follows moved devices and renamed rooms, and keeps unassigned ones', () => {
+    const act = (deviceId: string, room: string) => ({ deviceId, deviceName: deviceId, room, actionType: 'SET_STATE' as const, targetState: 'ON' as const });
+    const out = rebaseScene(['Office', 'Hall'], [act('1', 'Office'), act('2', 'Hall')], [{ id: '1', name: '1', room: 'Study' }, { id: '2', name: '2' }]);
+    assert.deepEqual(out.actions.map(a => a.room), ['Study', 'Hall']);
+    assert.deepEqual(out.rooms, ['Hall', 'Study']);
+});
+
+test('a scene with no role limit ticks every role, and saving always keeps Admin', () => {
+    assert.deepEqual(editRoles([], ['a', 'c']), ['a', 'c']);
+    assert.deepEqual(editRoles(['c'], ['a', 'c']), ['c']);
+    assert.deepEqual(savedRoles(['c'], 'a'), ['c', 'a']);
+    assert.deepEqual(savedRoles([], 'a'), ['a']);
+    assert.deepEqual(savedRoles(['a'], 'a'), ['a']);
+});
+
+test('scenes use the chosen kind, and never offer a sensor', () => {
+    const lamp = { id: '1', name: 'Lamp', type: 'Actuator', sensorType: 'Light' };
+    const gate = { id: '2', name: 'Gate', type: 'Actuator', sensorType: 'Door' };
+    assert.equal(defaultAction(lamp, 'Hall', 1)?.targetState, 'OFF');
+    assert.equal(defaultAction(gate, 'Hall', 0)?.targetState, 'OFF');
+    assert.equal(defaultAction({ id: '3', name: 'Light Sensor', type: 'Sensor' }, 'Hall', 0), null);
+    assert.equal(devicesForTemplate([lamp, gate], 1, 'Hall').length, 1);
+    assert.equal(stateLabel(lamp, 'ON'), 'Turn on');
+    const act = { deviceId: '1', deviceName: 'Lamp', room: 'Hall', actionType: 'SET_STATE' as const, targetState: 'ON' as const };
+    assert.equal(describeActions([act], [lamp]), 'Turns on 1 light.');
 });

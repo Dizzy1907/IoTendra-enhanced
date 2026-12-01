@@ -8,10 +8,9 @@ namespace IoTendra.Application.DTOs
     public class RegisterDeviceRequestDto
     {
         public string Name { get; set; } = string.Empty;
-        public string SerialNumber { get; set; } = string.Empty;
         public DeviceType Type { get; set; }
-        public string? MqttTopic { get; set; }
-        public string? SensorType { get; set; }
+        public string Kind { get; set; } = string.Empty;
+        public Guid RoomId { get; set; }
     }
 
     /// <summary>

@@ -1,6 +1,7 @@
 using IoTendra.Application.Common.Interfaces;
 using IoTendra.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -13,8 +14,12 @@ namespace IoTendra.Infrastructure.Services
         private readonly IServiceProvider _serviceProvider;
         private readonly ILogger<SceneSchedulerService> _logger;
 
-        public SceneSchedulerService(IServiceProvider serviceProvider, ILogger<SceneSchedulerService> logger)
+        private readonly TimeZoneInfo _homeZone;
+
+        public SceneSchedulerService(IServiceProvider serviceProvider, ILogger<SceneSchedulerService> logger, IConfiguration configuration)
         {
+            var zoneId = configuration["HomeTimeZone"];
+            _homeZone = string.IsNullOrWhiteSpace(zoneId) ? TimeZoneInfo.Local : TimeZoneInfo.FindSystemTimeZoneById(zoneId);
             _serviceProvider = serviceProvider;
             _logger = logger;
         }
@@ -65,18 +70,9 @@ namespace IoTendra.Infrastructure.Services
                         // Check if scene should run now
                         // If LastRunAt is null, check if it should run in current minute
                         // If LastRunAt exists, check if next occurrence has passed
-                        var baseTime = scene.LastRunAt ?? now.AddHours(-24); // Look back 24 hours if never run
-                        var nextOccurrence = schedule.GetNextOccurrence(baseTime);
-
-                        // Scene should run if:
-                        // 1. Next occurrence is in the past (or now)
-                        // 2. It hasn't run yet OR last run was before the next occurrence
-                        var shouldRun = nextOccurrence <= now && 
-                                       (scene.LastRunAt == null || scene.LastRunAt < nextOccurrence);
-
-                        if (shouldRun)
+                        if (IsDue(schedule, scene.LastRunAt, now, _homeZone))
                         {
-                            _logger.LogInformation($"⏰ Executing Scheduled Scene: {scene.Name} (Scheduled: {nextOccurrence:HH:mm}, Now: {now:HH:mm})");
+                            _logger.LogInformation($"⏰ Executing Scheduled Scene: {scene.Name} (Now: {now:HH:mm} UTC)");
                             
                             // Execute scene actions
                             await ExecuteSceneAsync(scene, scope, stoppingToken);
@@ -91,6 +87,13 @@ namespace IoTendra.Infrastructure.Services
                     }
                 }
             }
+        }
+
+        /// <summary>The cron is in the home's local time; last run and now are UTC. A never-run scene looks back 24 hours.</summary>
+        public static bool IsDue(CrontabSchedule schedule, DateTime? lastRunUtc, DateTime nowUtc, TimeZoneInfo zone)
+        {
+            DateTime Local(DateTime utc) => TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), zone);
+            return schedule.GetNextOccurrence(Local(lastRunUtc ?? nowUtc.AddHours(-24))) <= Local(nowUtc);
         }
 
         private async Task ExecuteSceneAsync(SmartScene scene, IServiceScope scope, CancellationToken cancellationToken)
@@ -116,59 +119,24 @@ namespace IoTendra.Infrastructure.Services
                     return;
                 }
 
-                // Execute all actions from all triggers
-                foreach (var trigger in config.Triggers)
+                var devices = scope.ServiceProvider.GetRequiredService<IDeviceCommands>();
+                var running = new List<Task>();
+                foreach (var action in config.Triggers.SelectMany(t => t.Actions ?? new()))
                 {
-                    if (trigger.Actions == null) continue;
+                    // Only on/off actions switch a device.
+                    if (action.TargetState is not ("ON" or "OFF") || action.ActionType is not ("" or null or "SET_STATE")) continue;
 
-                    _logger.LogInformation($"Processing trigger with {trigger.Actions.Count} actions");
-
-                    foreach (var action in trigger.Actions)
+                    var hasId = Guid.TryParse(action.DeviceId, out var id);
+                    var device = await context.Devices.AsNoTracking().FirstOrDefaultAsync(
+                        d => hasId ? d.Id == id : d.Name == action.DeviceName, cancellationToken);
+                    if (device == null)
                     {
-                        try
-                        {
-                            if (string.IsNullOrEmpty(action.DeviceName))
-                            {
-                                _logger.LogWarning($"❌ Action has empty DeviceName");
-                                continue;
-                            }
-                            
-                            _logger.LogDebug($"Looking for device: '{action.DeviceName}'");
-                            
-                            var device = await context.Devices
-                                .FirstOrDefaultAsync(d => d.Name == action.DeviceName, cancellationToken);
-
-                            if (device == null)
-                            {
-                                _logger.LogWarning($"❌ Device '{action.DeviceName}' not found");
-                                continue;
-                            }
-
-                            bool shouldActivate = action.TargetState == "ON";
-                            
-                            if (device.IsActive != shouldActivate)
-                            {
-                                if (shouldActivate)
-                                {
-                                    device.UpdateLastSeen();
-                                    _logger.LogInformation($"✅ Scene {scene.Name}: Activated {device.Name}");
-                                }
-                                else
-                                {
-                                    device.Deactivate();
-                                    _logger.LogInformation($"❌ Scene {scene.Name}: Deactivated {device.Name}");
-                                }
-                            }
-                        }
-                        catch (Exception ex)
-                        {
-                            _logger.LogError(ex, $"Failed to execute action");
-                        }
+                        _logger.LogWarning("Scene {Scene}: device {Device} not found", scene.Name, action.DeviceName);
+                        continue;
                     }
+                    running.Add(devices.RunAutomationAsync(device.Id, action.TargetState == "ON", scene.Name));
                 }
-                
-                // Save all device state changes
-                await context.SaveChangesAsync(cancellationToken);
+                await Task.WhenAll(running); // all at once, so one silent board does not delay the others
             }
             catch (Exception ex)
             {

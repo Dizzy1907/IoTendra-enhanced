@@ -60,18 +60,4 @@ export class RulesService {
     deleteRule(id: string): Observable<any> {
         return this.http.delete(`${this.apiUrl}/${id}`);
     }
-
-    // Helper to build condition string from user selections
-    buildCondition(ruleType: RuleType, operator: Operator, threshold: number): string {
-        switch (ruleType) {
-            case 'threshold':
-                return `Value ${operator} ${threshold}`;
-            case 'no_data':
-                return `NoData > ${threshold}`;
-            case 'spike':
-                return `SpikePercent > ${threshold}`;
-            default:
-                return `Value ${operator} ${threshold}`;
-        }
-    }
 }

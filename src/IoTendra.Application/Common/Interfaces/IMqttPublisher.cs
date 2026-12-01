@@ -6,12 +6,10 @@ namespace IoTendra.Application.Common.Interfaces
     public interface IMqttPublisher
     {
         /// <summary>
-        /// Publishes a command to control a device via MQTT
+        /// Publishes {"Command":"ON"|"OFF","CommandId":...} to home/commands/{deviceTopic}.
+        /// Throws when the broker cannot be reached.
         /// </summary>
-        /// <param name="topic">The MQTT topic (e.g., "home/commands/hall/door/1")</param>
-        /// <param name="command">The command (e.g., "ON", "OFF", "TOGGLE")</param>
-        /// <param name="value">Optional value for the command</param>
-        Task PublishCommandAsync(string topic, string command, object? value = null);
+        Task PublishCommandAsync(string deviceTopic, string command, string commandId);
 
         /// <summary>
         /// Publishes an alert to trigger buzzers on connected devices

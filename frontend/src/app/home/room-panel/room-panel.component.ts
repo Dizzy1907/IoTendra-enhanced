@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { Device } from '../../services/device.service';
 import { EmptyComponent, IconComponent, StatusComponent, SwitchComponent, TileComponent, ButtonComponent } from '../../ui';
+import { alarmState } from '../alerts';
 import { deviceKind, shortName, windowPairs } from '../room-devices';
 import { RoomHistoryComponent } from '../room-history/room-history.component';
 
@@ -24,6 +25,12 @@ const ALARM_WORDS: Record<string, [on: string, off: string]> = {
   imports: [ButtonComponent, EmptyComponent, IconComponent, RoomHistoryComponent, StatusComponent, SwitchComponent, TileComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
+    <p class="waiting" role="status" aria-live="polite">
+      @for (d of devices(); track d.id) {
+        @if (waiting()[d.id]) { <span>{{ short(d) }}: {{ waiting()[d.id] }}</span> }
+      }
+    </p>
+
     @if (!devices().length) {
       <ui-empty icon="home" message="No devices in this room yet. An admin can assign them under Settings, Devices." />
     }
@@ -54,7 +61,7 @@ const ALARM_WORDS: Record<string, [on: string, off: string]> = {
         <div class="tiles">
           @for (d of g().lights; track d.id) {
             <ui-tile [label]="short(d)" [class.is-lit]="d.isActive">
-              <ui-switch variant="lamp" [label]="short(d)" [checked]="d.isActive" (checkedChange)="toggle.emit(d)" />
+              <ui-switch variant="lamp" [label]="short(d)" [checked]="d.isActive" [disabled]="!!waiting()[d.id]" confirmed (press)="toggle.emit(d)" />
             </ui-tile>
           }
         </div>
@@ -68,7 +75,7 @@ const ALARM_WORDS: Record<string, [on: string, off: string]> = {
           @for (w of windows(); track w.label) {
             <ui-tile [label]="w.label">
               @for (d of sidesOf(w); track d.id) {
-                <ui-switch [label]="short(d)" [checked]="d.isActive" (checkedChange)="toggle.emit(d)">
+                <ui-switch [label]="short(d)" [checked]="d.isActive" [disabled]="!!waiting()[d.id]" confirmed (press)="toggle.emit(d)">
                   {{ sideWord(d) }} <span class="state-word">{{ d.isActive ? 'open' : 'closed' }}</span>
                 </ui-switch>
               }
@@ -85,7 +92,7 @@ const ALARM_WORDS: Record<string, [on: string, off: string]> = {
           @for (d of g().curtains; track d.id) {
             <ui-tile [label]="short(d)" [value]="d.isActive ? 100 : 0" unit="% open">
               <span class="bar" aria-hidden="true"><span class="fill" [style.width.%]="d.isActive ? 100 : 0"></span></span>
-              <ui-switch [label]="short(d)" [checked]="d.isActive" (checkedChange)="toggle.emit(d)">
+              <ui-switch [label]="short(d)" [checked]="d.isActive" [disabled]="!!waiting()[d.id]" confirmed (press)="toggle.emit(d)">
                 {{ d.isActive ? 'Open' : 'Closed' }}
               </ui-switch>
             </ui-tile>
@@ -104,7 +111,7 @@ const ALARM_WORDS: Record<string, [on: string, off: string]> = {
                 <ui-icon [name]="d.isActive ? 'unlock' : 'lock'" [size]="22" />
                 {{ d.isActive ? 'Unlocked' : 'Locked' }}
               </span>
-              <button ui-button type="button" [attr.aria-label]="(d.isActive ? 'Lock ' : 'Unlock ') + short(d)" (click)="toggle.emit(d)">
+              <button ui-button type="button" [attr.aria-label]="(d.isActive ? 'Lock ' : 'Unlock ') + short(d)" [disabled]="!!waiting()[d.id]" (click)="toggle.emit(d)">
                 {{ d.isActive ? 'Lock' : 'Unlock' }}
               </button>
             </ui-tile>
@@ -119,10 +126,10 @@ const ALARM_WORDS: Record<string, [on: string, off: string]> = {
         <div class="tiles">
           @for (d of g().alarms; track d.id) {
             <ui-tile [label]="short(d)">
-              @if (triggered(d)) {
-                <ui-status [kind]="kind(d) === 'motion' ? 'warning' : 'alert'">{{ alarmWord(d, true) }}</ui-status>
-              } @else {
-                <ui-status kind="ok">{{ alarmWord(d, false) }}</ui-status>
+              @switch (state(d)) {
+                @case ('on') { <ui-status [kind]="kind(d) === 'motion' ? 'warning' : 'alert'">{{ alarmWord(d, true) }}</ui-status> }
+                @case ('clear') { <ui-status kind="ok">{{ alarmWord(d, false) }}</ui-status> }
+                @default { <ui-status kind="info">No recent reading</ui-status> }
               }
             </ui-tile>
           }
@@ -139,7 +146,7 @@ const ALARM_WORDS: Record<string, [on: string, off: string]> = {
               <ui-tile [label]="short(d)" [value]="otherValue(d)" />
             } @else {
               <ui-tile [label]="short(d)">
-                <ui-switch [label]="short(d)" [checked]="d.isActive" (checkedChange)="toggle.emit(d)" />
+                <ui-switch [label]="short(d)" [checked]="d.isActive" [disabled]="!!waiting()[d.id]" confirmed (press)="toggle.emit(d)" />
               </ui-tile>
             }
           }
@@ -175,6 +182,19 @@ const ALARM_WORDS: Record<string, [on: string, off: string]> = {
     ui-tile.is-lit {
       border-color: color-mix(in srgb, var(--lamp) 55%, var(--line));
       background: var(--lit);
+    }
+    .waiting {
+      position: sticky;
+      top: 0;
+      z-index: 1;
+      display: flex;
+      flex-direction: column;
+      margin: 0;
+      background: var(--surface);
+      font-weight: var(--weight-medium);
+    }
+    .waiting:not(:has(span)) {
+      position: absolute;
     }
     .history {
       margin-top: 6px;
@@ -223,6 +243,10 @@ export class RoomPanelComponent {
   readonly devices = input.required<Device[]>();
   /** Latest reading per device name. */
   readonly readings = input<Record<string, number>>({});
+  /** Device id -> "Locking…" while the board has not answered. */
+  readonly waiting = input<Record<string, string>>({});
+  /** When each of those readings was taken. */
+  readonly readingTimes = input<Record<string, string>>({});
   readonly tempUnit = input('°C');
   readonly formatTemp = input<(c: number) => string>(c => `${c.toFixed(1)} °C`);
   readonly toggle = output<Device>();
@@ -266,8 +290,8 @@ export class RoomPanelComponent {
     return this.formatTemp()(v).replace(/\s*°[CF]$/, '');
   }
 
-  protected triggered(d: Device): boolean {
-    return (this.readings()[d.name] ?? 0) > 0;
+  protected state(d: Device) {
+    return alarmState(this.readings()[d.name], this.readingTimes()[d.name], Date.now());
   }
 
   protected alarmWord(d: Device, on: boolean): string {

@@ -121,9 +121,10 @@ builder.Services.AddScoped<ISensorPayloadProcessor, IoTendra.Infrastructure.Serv
 builder.Services.AddScoped<ISensorPayloadProcessor, IoTendra.Infrastructure.Services.PayloadProcessors.WaterLeakProcessor>();
 builder.Services.AddScoped<ISensorPayloadProcessor, IoTendra.Infrastructure.Services.PayloadProcessors.CurtainProcessor>();
 builder.Services.AddScoped<ISensorPayloadProcessor, IoTendra.Infrastructure.Services.PayloadProcessors.DistanceProcessor>();
-builder.Services.AddScoped<ISmartSceneExecutor, IoTendra.Infrastructure.Services.SmartSceneExecutorService>();
+
 
 // MQTT Arka Plan Servisi - Fiziksel sensör bağlantısı için
+builder.Services.AddSingleton<IoTendra.Application.Common.Interfaces.IDeviceCommands, IoTendra.Infrastructure.Services.DeviceCommandService>();
 builder.Services.AddHostedService<IoTendra.Infrastructure.Services.MqttWorkerService>();
 builder.Services.AddHostedService<IoTendra.Infrastructure.Services.SceneSchedulerService>();
 
@@ -277,24 +278,28 @@ using (var scope = app.Services.CreateScope())
             logger.LogWarning(ex, "Failed to seed admin user");
         }
 
-        // Seed Devices and Mock Readings
-        try {
-            await DatabaseSeeder.SeedDevicesAsync(context);
-        } catch (Exception ex) {
-            logger.LogWarning(ex, "Failed to seed devices");
-        }
+        // Demo rooms, devices, readings and scenes (the 3D-model home). A real home starts empty.
+        if (app.Configuration.GetValue<bool>("DemoData"))
+        {
+            // Seed Devices and Mock Readings
+            try {
+                await DatabaseSeeder.SeedDevicesAsync(context);
+            } catch (Exception ex) {
+                logger.LogWarning(ex, "Failed to seed devices");
+            }
 
-        try {
-            var sensorRepo = services.GetRequiredService<ISensorReadingRepository>();
-            await DatabaseSeeder.SeedReadingsAsync(context, sensorRepo);
-        } catch (Exception ex) {
-            logger.LogWarning(ex, "Failed to seed readings");
-        }
+            try {
+                var sensorRepo = services.GetRequiredService<ISensorReadingRepository>();
+                await DatabaseSeeder.SeedReadingsAsync(context, sensorRepo);
+            } catch (Exception ex) {
+                logger.LogWarning(ex, "Failed to seed readings");
+            }
 
-        try {
-            await DatabaseSeeder.SeedSmartScenesAsync(context);
-        } catch (Exception ex) {
-            logger.LogWarning(ex, "Failed to seed smart scenes");
+            try {
+                await DatabaseSeeder.SeedSmartScenesAsync(context);
+            } catch (Exception ex) {
+                logger.LogWarning(ex, "Failed to seed smart scenes");
+            }
         }
     }
     catch (Exception ex)

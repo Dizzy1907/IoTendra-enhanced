@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, computed, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { environment } from '../../environments/environment';
@@ -119,6 +119,7 @@ interface UserRow { id: string; userName: string; email: string; role: string; s
 export class SettingsUsersComponent {
   private readonly http = inject(HttpClient);
   private readonly toast = inject(ToastService);
+  private readonly view = inject(ChangeDetectorRef);
   private readonly roleApi = inject(RoleService);
   private readonly api = `${environment.apiUrl || 'http://localhost:5083/api'}`;
 
@@ -176,7 +177,10 @@ export class SettingsUsersComponent {
       next: d => {
         let ids: string[] = d.allowedRoomIds ?? [];
         if (!ids.length && d.preferences) { try { ids = JSON.parse(d.preferences).allowedRoomIds ?? []; } catch { /* ignore bad preferences */ } }
-        if (this.editing()?.id === u.id && !this.roomsTouched) this.form.rooms = [...ids];
+        if (this.editing()?.id === u.id && !this.roomsTouched) {
+          this.form.rooms = [...ids];
+          this.view.markForCheck(); // `form` is not a signal
+        }
       },
       error: () => {},
     });
@@ -202,7 +206,8 @@ export class SettingsUsersComponent {
     if (errors.userName || errors.email || errors.role) return;
     this.busy.set(true);
     const name = f.userName.trim(), email = f.email.trim();
-    this.http.post(`${this.api}/Security/user`, { userName: name, email, roleId: f.roleId }).subscribe({
+    const preferences = this.isChild() ? JSON.stringify({ allowedRoomIds: f.rooms }) : undefined;
+    this.http.post(`${this.api}/Security/user`, { userName: name, email, roleId: f.roleId, preferences }).subscribe({
       next: () => { this.busy.set(false); this.closeSheet(); this.created.set({ name, email }); this.loadUsers(); },
       error: err => {
         this.busy.set(false);

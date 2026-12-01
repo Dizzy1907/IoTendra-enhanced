@@ -50,6 +50,16 @@ npm start          # ng serve on http://localhost:4200
 ```
 Tests and build: `npm test` (plan and theme logic, `node --test`) and `npx ng build`.
 
+**Email (activation codes and alerts).** No email password is stored in the project. Without one, new users cannot receive their activation code. Before starting the API, set it in the same terminal (the API does not read `.env` files):
+```powershell
+$env:Email__FromPassword = Read-Host 'Gmail app password'
+```
+Use the app password of the account in `Email:FromEmail`. Never put it in `appsettings*.json`.
+
+A new home starts empty: add rooms, then devices under Settings > Devices. To load the 3D-model demo home (for a presentation), set `"DemoData": true` in `appsettings.json`, or `$env:DemoData = 'true'` before starting the API.
+
+Scene times use the home's time zone: `HomeTimeZone` in `appsettings.json` (empty means the server's own zone).
+
 Backend tests: `dotnet test` from the repo root. With only the ASP.NET 11 runtime installed, set `$env:DOTNET_ROLL_FORWARD = 'Major'` first.
 
 ## What Happens on First Run?

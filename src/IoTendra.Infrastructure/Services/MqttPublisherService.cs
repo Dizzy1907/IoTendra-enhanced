@@ -17,6 +17,7 @@ namespace IoTendra.Infrastructure.Services
         private readonly ILogger<MqttPublisherService> _logger;
         private readonly IConfiguration _configuration;
         private bool _isConnected = false;
+        private readonly SemaphoreSlim _connecting = new(1, 1);
 
         public MqttPublisherService(ILogger<MqttPublisherService> logger, IConfiguration configuration)
         {
@@ -26,6 +27,14 @@ namespace IoTendra.Infrastructure.Services
         }
 
         private async Task EnsureConnectedAsync()
+        {
+            // Several commands can start at once; MQTTnet throws if two of them connect together.
+            await _connecting.WaitAsync();
+            try { await ConnectIfNeededAsync(); }
+            finally { _connecting.Release(); }
+        }
+
+        private async Task ConnectIfNeededAsync()
         {
             if (_isConnected && _mqttClient.IsConnected) return;
 
@@ -53,17 +62,16 @@ namespace IoTendra.Infrastructure.Services
             }
         }
 
-        public async Task PublishCommandAsync(string topic, string command, object? value = null)
+        public async Task PublishCommandAsync(string deviceTopic, string command, string commandId)
         {
             await EnsureConnectedAsync();
 
-            // Convert device topic (e.g., "hall/door/1") to command topic (e.g., "home/commands/hall/door/1")
-            var commandTopic = $"home/commands/{topic}";
+            var commandTopic = $"home/commands/{deviceTopic}";
 
             var payload = new
             {
                 Command = command.ToUpper(),
-                Value = value,
+                CommandId = commandId,
                 Timestamp = DateTime.UtcNow
             };
 

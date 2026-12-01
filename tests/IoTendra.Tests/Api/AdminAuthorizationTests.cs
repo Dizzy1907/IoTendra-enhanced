@@ -25,10 +25,18 @@ namespace IoTendra.Tests.Api
             { typeof(SubAccountController), nameof(SubAccountController.DeleteSubAccount) },
             { typeof(SubAccountController), nameof(SubAccountController.SaveLayout) },
             { typeof(DevicesController), nameof(DevicesController.Register) },
+            { typeof(DevicesController), nameof(DevicesController.Usage) },
+            { typeof(DevicesController), nameof(DevicesController.Remove) },
             { typeof(DevicesController), nameof(DevicesController.Assign) },
             { typeof(DevicesController), nameof(DevicesController.Unassign) },
             { typeof(DevicesController), nameof(DevicesController.Rename) },
             { typeof(DevicesController), nameof(DevicesController.UpdateSensorType) },
+            { typeof(RoleController), nameof(RoleController.Update) },
+            { typeof(RoleController), nameof(RoleController.Delete) },
+            { typeof(RulesController), nameof(RulesController.Create) },
+            { typeof(RulesController), nameof(RulesController.Update) },
+            { typeof(RulesController), nameof(RulesController.Delete) },
+            { typeof(SmartScenesController), nameof(SmartScenesController.UpdateRoleAccess) },
         };
 
         private static IEnumerable<string?> Roles(Type controller, string action) =>
@@ -40,6 +48,14 @@ namespace IoTendra.Tests.Api
             Roles(controller, action).Should().Contain("Admin");
 
         [Theory]
+        [InlineData(nameof(SmartScenesController.Create))]
+        [InlineData(nameof(SmartScenesController.Update))]
+        [InlineData(nameof(SmartScenesController.Delete))]
+        public void Scene_changes_require_Admin_or_Adult(string action) =>
+            Roles(typeof(SmartScenesController), action).Should().Contain("Admin,Adult");
+
+        [Theory]
+        [InlineData(typeof(SmartScenesController), nameof(SmartScenesController.Toggle))]
         [InlineData(typeof(DevicesController), nameof(DevicesController.Control))]
         [InlineData(typeof(DevicesController), nameof(DevicesController.GetAll))]
         [InlineData(typeof(SubAccountController), nameof(SubAccountController.GetSubAccounts))]

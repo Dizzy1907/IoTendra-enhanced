@@ -183,3 +183,24 @@ if (strcmp(topic, TOPIC_NEW_DEVICE) == 0) {
 ```
 
 4. Make sure the device exists in IoTendra database with matching MQTT topic
+
+## Command protocol (every board must follow this)
+
+`<path>` is the device's MQTT topic in IoTendra, for example `hall/door/1`.
+
+| Direction | Topic | Message |
+|---|---|---|
+| Server to board | `home/commands/<path>` | `{"Command":"ON","CommandId":"9f1c...","Timestamp":"..."}` |
+| Board to server | `home/status/<path>` | `{"State":"ON","CommandId":"9f1c..."}` |
+
+- `ON` means on, open or **unlocked**. `OFF` means off, closed or **locked**.
+- Act first, then report the state the device is **really** in, with the same `CommandId`. Reply even if nothing had to change.
+- The server waits 5 seconds (`Mqtt:ReplyTimeoutSeconds`). With no reply, the app says the device did not answer and keeps the old state.
+- When a device changes on its own (a wall button), and every 30 seconds or so, report without a `CommandId`.
+- Never retain command messages, and connect with a clean session, so an old command cannot run later.
+- A reply means the board ran the command. Without a position sensor it does not prove that a door moved.
+- Rules and timed scenes never unlock a door. Only a person can.
+
+These sketches handle two devices: `hall/door/1` and `parent_bedroom/light/3`. Every other device needs a board that follows the table above,
+otherwise the app shows that it did not answer. After a restart the sketches assume the door is closed and the light is off.
+

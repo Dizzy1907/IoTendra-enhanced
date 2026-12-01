@@ -20,6 +20,7 @@ namespace IoTendra.Application.Common.Services
         private readonly IWebPushService _webPushService;
         private readonly IMqttPublisher _mqttPublisher;
         private readonly IConfiguration _configuration;
+        private readonly IDeviceCommands _devices;
 
         public RuleEngineService(
             IApplicationDbContext context,
@@ -30,8 +31,10 @@ namespace IoTendra.Application.Common.Services
             ISmsService smsService,
             IWebPushService webPushService,
             IMqttPublisher mqttPublisher,
-            IConfiguration configuration)
+            IConfiguration configuration,
+            IDeviceCommands devices)
         {
+            _devices = devices;
             _context = context;
             _sensorRepository = sensorRepository;
             _logger = logger;
@@ -87,6 +90,22 @@ namespace IoTendra.Application.Common.Services
 
                     if (isTriggered)
                     {
+                        if (RuleActions.Wanted(rule.Action) is bool turnOn && device != null)
+                        {
+                            var recent = await _sensorRepository.GetByDeviceAsync(device.Id, 2, cancellationToken);
+                            var previous = recent.Skip(1).FirstOrDefault()?.Value; // newest first; [0] is this reading
+                            if (RuleActions.JustBecameTrue(compiledRule, currentValue, previous))
+                            {
+                                var target = await _context.Devices
+                                    .FirstOrDefaultAsync(d => d.Name == rule.ActionDevice, cancellationToken);
+                                if (target == null)
+                                    _logger.LogWarning("Rule {Rule}: device {Device} not found", rule.Name, rule.ActionDevice);
+                                else
+                                    // Not awaited: rules run inside the MQTT listener, which must stay free to receive the reply.
+                                    _ = _devices.RunAutomationAsync(target.Id, turnOn, rule.Name);
+                            }
+                        }
+
                         // Update last triggered time
                         rule.MarkAsTriggered();
                         

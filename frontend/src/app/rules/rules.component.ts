@@ -64,13 +64,13 @@ export class RulesComponent implements OnInit {
   protected readonly draft = signal<RuleDraft>(emptyDraft());
 
   protected readonly sensors = computed(() => {
-    const names = this.devices().filter(d => d.isActive && (d.type ?? '').toLowerCase() !== 'actuator').map(d => d.name);
+    const names = this.devices().filter(d => (d.type ?? '').toLowerCase() !== 'actuator').map(d => d.name);
     const current = this.draft().triggerDevice;
     if (current && !names.includes(current)) names.push(current);
     return names.sort((a, b) => a.localeCompare(b));
   });
   protected readonly actuators = computed(() => {
-    const names = this.devices().filter(d => d.isActive && (d.type ?? '').toLowerCase() === 'actuator').map(d => d.name);
+    const names = this.devices().filter(d => (d.type ?? '').toLowerCase() === 'actuator').map(d => d.name);
     const current = this.draft().actionDevice;
     if (current && !names.includes(current)) names.push(current);
     return names.sort((a, b) => a.localeCompare(b));

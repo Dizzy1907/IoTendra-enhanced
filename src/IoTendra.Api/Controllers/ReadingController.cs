@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Authorization;
 using MediatR;
 using IoTendra.Application.Features.Readings.Commands;
+using IoTendra.Application.Common;
 using IoTendra.Application.Common.Interfaces;
 using Microsoft.EntityFrameworkCore;
 
@@ -84,18 +85,15 @@ namespace IoTendra.Api.Controllers
             if (device == null)
                 return NotFound($"Device '{deviceName}' not found");
 
+            hours = Math.Clamp(hours, 1, 168);
             var since = DateTime.UtcNow.AddHours(-hours);
+            // shortcut: averaged here, enough for one reading per 2 s over 24 h; group in MongoDB if that gets slow.
             var readings = await _sensorRepository.GetByDeviceAndTimeRangeAsync(
-                device.Id, since, DateTime.UtcNow, 2000); // Increased limit for 24h data
-            
-            var result = readings.Select(r => new {
-                r.Id,
-                r.Value,
-                r.Unit,
-                r.Timestamp
-            });
+                device.Id, since, DateTime.UtcNow, 100_000);
 
-            return Ok(result);
+            // About 300 points whatever the time range.
+            return Ok(ReadingBuckets.Group(
+                readings.Select(r => (r.Timestamp, r.Value, r.Unit)), TimeSpan.FromHours(hours / 288)));
         }
 
         /// <summary>

@@ -32,8 +32,12 @@ namespace IoTendra.Application.Features.Readings.Commands
         public async Task<Guid> Handle(CreateReadingCommand request, CancellationToken cancellationToken)
         {
             // 1. Cihazı Bul veya Oluştur (SQLite - reference data)
+            // The board keeps sending its first name, so match that fixed address before the (renamable) name.
+            var address = $"home/{request.DeviceName}";
             var device = await _context.Devices
-                .FirstOrDefaultAsync(d => d.Name == request.DeviceName, cancellationToken);
+                    .FirstOrDefaultAsync(d => d.Type == DeviceType.Sensor && d.MqttTopic == address, cancellationToken)
+                ?? await _context.Devices
+                    .FirstOrDefaultAsync(d => d.Name == request.DeviceName, cancellationToken);
 
             bool isNewDevice = false;
             if (device == null)
@@ -47,7 +51,7 @@ namespace IoTendra.Application.Features.Readings.Commands
                 isNewDevice = true;
             }
             
-            device.UpdateLastSeen();
+            if (device.Type == DeviceType.Sensor) device.UpdateLastSeen(); // an actuator's state comes only from its board
             
             // Save device changes to SQLite
             await _context.SaveChangesAsync(cancellationToken);
@@ -63,10 +67,10 @@ namespace IoTendra.Application.Features.Readings.Commands
             }
 
             // 4. SignalR ile Frontend'e Bildir (Canlı Veri)
-            await _notifier.SendSensorUpdate(request.DeviceName, request.Value, request.Unit);
+            await _notifier.SendSensorUpdate(device.Name, request.Value, request.Unit);
 
             // 5. Kural Motorunu Çalıştır
-            await _ruleEngine.EvaluateRulesAsync(request.DeviceName, request.Value, cancellationToken);
+            await _ruleEngine.EvaluateRulesAsync(device.Name, request.Value, cancellationToken);
 
             // Oluşan ID'yi döndür
             return reading.Id;

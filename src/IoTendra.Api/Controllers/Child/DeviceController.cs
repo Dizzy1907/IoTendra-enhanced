@@ -72,7 +72,7 @@ namespace IoTendra.Api.Controllers.Child
                 return Forbid();
 
             // Validate safe commands only
-            var safeCommands = new[] { "toggle", "on", "off", "open", "close" };
+            var safeCommands = new[] { "on", "off", "open", "close" };
             if (!safeCommands.Contains(request.Command.ToLower()))
                 return BadRequest("Command not allowed for child users");
 
@@ -80,8 +80,8 @@ namespace IoTendra.Api.Controllers.Child
             if (!await _authorizationService.CanControlDeviceAsync(userId, deviceId))
                 return Forbid("You can only control devices in your assigned room");
 
-            var success = await _mediator.Send(new ControlDeviceCommand(deviceId, request.Command, request.Value));
-            if (!success) return BadRequest("Control command failed");
+            var result = await _mediator.Send(new ControlDeviceCommand(deviceId, request.Command));
+            if (result != IoTendra.Application.Common.Interfaces.CommandResult.Done) return StatusCode(502, new { message = "The device did not change." });
 
             return Ok(new { 
                 success = true, 

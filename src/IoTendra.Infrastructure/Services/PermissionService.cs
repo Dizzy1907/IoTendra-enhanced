@@ -108,53 +108,11 @@ namespace IoTendra.Infrastructure.Services
             return Domain.Constants.PermissionConstants.RoleHasPermission(roleType.Value, permissionName);
         }
 
-        public async Task<bool> CanAccessRoomAsync(Guid userId, Guid roomId)
-        {
-            var user = await _context.Users
-                .Include(u => u.UserRole)
-                .FirstOrDefaultAsync(u => u.Id == userId);
+        public async Task<bool> CanAccessRoomAsync(Guid userId, Guid roomId) =>
+            (await GetAccessibleRoomIdsAsync(userId)).Contains(roomId);
 
-            if (user?.UserRole == null) return false;
-
-            // Admin has access to all rooms
-            if (user.UserRole.Type == RoleType.Admin)
-                return true;
-
-            // Check if room is in the allowed list
-            var allowedRoomIds = user.UserRole.GetAllowedRoomIds();
-            if (allowedRoomIds.Length == 0) return false; // No rooms assigned
-
-            return allowedRoomIds.Contains(roomId.ToString());
-        }
-
-        public async Task<bool> CanAccessDeviceAsync(Guid userId, Guid deviceId)
-        {
-            var user = await _context.Users
-                .Include(u => u.UserRole)
-                .FirstOrDefaultAsync(u => u.Id == userId);
-
-            if (user?.UserRole == null) return false;
-
-            // Admin has access to all devices
-            if (user.UserRole.Type == RoleType.Admin)
-                return true;
-
-            // Check if device is in the allowed device list
-            var allowedDeviceIds = user.UserRole.GetAllowedDeviceIds();
-            if (allowedDeviceIds.Contains(deviceId.ToString()))
-                return true;
-
-            // Check if device's room (SubAccount) is in the allowed rooms list
-            var allowedRoomIds = user.UserRole.GetAllowedRoomIds();
-            if (allowedRoomIds.Length > 0)
-            {
-                var device = await _context.Devices.FirstOrDefaultAsync(d => d.Id == deviceId);
-                if (device?.SubAccountId != null && allowedRoomIds.Contains(device.SubAccountId.ToString()))
-                    return true;
-            }
-
-            return false;
-        }
+        public async Task<bool> CanAccessDeviceAsync(Guid userId, Guid deviceId) =>
+            (await GetAccessibleDeviceIdsAsync(userId)).Contains(deviceId);
 
         public async Task<bool> CanAccessSceneAsync(Guid userId, Guid sceneId)
         {
@@ -171,6 +129,7 @@ namespace IoTendra.Infrastructure.Services
             return scene.CanBeAccessedByRole(user.RoleId);
         }
 
+        // Admin and Adult see the whole home; a Child sees only the rooms an admin picked for them.
         public async Task<List<Guid>> GetAccessibleRoomIdsAsync(Guid userId)
         {
             var user = await _context.Users
@@ -179,20 +138,10 @@ namespace IoTendra.Infrastructure.Services
 
             if (user?.UserRole == null) return new List<Guid>();
 
-            // Admin has access to all rooms
-            if (user.UserRole.Type == RoleType.Admin)
-            {
-                return await _context.SubAccounts
-                    .Select(s => s.Id)
-                    .ToListAsync();
-            }
+            if (user.UserRole.Type != RoleType.Child)
+                return await _context.SubAccounts.Select(s => s.Id).ToListAsync();
 
-            // Parse allowed room IDs from role
-            var allowedRoomIds = user.UserRole.GetAllowedRoomIds();
-            return allowedRoomIds
-                .Select(id => Guid.TryParse(id, out var guid) ? guid : Guid.Empty)
-                .Where(id => id != Guid.Empty)
-                .ToList();
+            return user.GetAllowedRoomIds().ToList();
         }
 
         public async Task<List<Guid>> GetAccessibleDeviceIdsAsync(Guid userId)
@@ -203,43 +152,14 @@ namespace IoTendra.Infrastructure.Services
 
             if (user?.UserRole == null) return new List<Guid>();
 
-            // Admin has access to all devices
-            if (user.UserRole.Type == RoleType.Admin)
-            {
-                return await _context.Devices
-                    .Select(d => d.Id)
-                    .ToListAsync();
-            }
+            if (user.UserRole.Type != RoleType.Child)
+                return await _context.Devices.Select(d => d.Id).ToListAsync();
 
-            // Get allowed device IDs (specific devices)
-            var allowedDeviceIds = user.UserRole.GetAllowedDeviceIds();
-            var deviceIds = allowedDeviceIds
-                .Select(id => Guid.TryParse(id, out var guid) ? guid : Guid.Empty)
-                .Where(id => id != Guid.Empty)
-                .ToList();
-
-            // Get allowed room IDs (SubAccount IDs)
-            var allowedRoomIds = user.UserRole.GetAllowedRoomIds();
-
-            // If user has allowed rooms, get all devices in those rooms
-            if (allowedRoomIds.Length > 0)
-            {
-                // Parse room IDs to GUIDs for comparison
-                var allowedRoomGuids = allowedRoomIds
-                    .Select(id => Guid.TryParse(id, out var guid) ? guid : Guid.Empty)
-                    .Where(id => id != Guid.Empty)
-                    .ToList();
-
-                var devicesInAllowedRooms = await _context.Devices
-                    .Where(d => d.SubAccountId != null && allowedRoomGuids.Contains(d.SubAccountId.Value))
-                    .Select(d => d.Id)
-                    .ToListAsync();
-
-                // Combine specific device IDs with devices from allowed rooms
-                deviceIds = deviceIds.Union(devicesInAllowedRooms).ToList();
-            }
-
-            return deviceIds;
+            var rooms = user.GetAllowedRoomIds();
+            return await _context.Devices
+                .Where(d => d.SubAccountId != null && rooms.Contains(d.SubAccountId.Value))
+                .Select(d => d.Id)
+                .ToListAsync();
         }
 
         public async Task<RoleType?> GetUserRoleTypeAsync(Guid userId)

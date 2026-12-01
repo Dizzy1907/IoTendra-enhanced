@@ -39,6 +39,12 @@ namespace IoTendra.Infrastructure.Services
 
             try
             {
+                if (topic.StartsWith(StatusPrefix, StringComparison.Ordinal))
+                {
+                    await HandleStateReport(topic[StatusPrefix.Length..], payload);
+                    return;
+                }
+
                 using (var scope = _scopeFactory.CreateScope())
                 {
                     var processors = scope.ServiceProvider.GetServices<ISensorPayloadProcessor>();
@@ -74,17 +80,6 @@ namespace IoTendra.Infrastructure.Services
                     {
                         var id = await mediator.Send(command);
                         _logger.LogInformation($"✅ Veritabanına Yazıldı. ID: {id}, Cihaz: {command.DeviceName}, Değer: {command.Value} {command.Unit}");
-
-                        // Trigger Smart Scenes / Automations
-                        try 
-                        {
-                            var executor = scope.ServiceProvider.GetRequiredService<ISmartSceneExecutor>();
-                            await executor.EvaluateSensorReadingAsync(command.DeviceName, command.Value, command.Unit);
-                        }
-                        catch (Exception ex)
-                        {
-                            _logger.LogError($"Smart Scene Execution Failed: {ex.Message}");
-                        }
                     }
                 }
             }
@@ -94,6 +89,23 @@ namespace IoTendra.Infrastructure.Services
             }
         }
         
+        private const string StatusPrefix = "home/status/";
+
+        /// <summary>{"State":"ON"|"OFF","CommandId":"..."} on home/status/{deviceTopic}. CommandId is absent for unasked reports.</summary>
+        private async Task HandleStateReport(string deviceTopic, string payload)
+        {
+            using var json = JsonDocument.Parse(payload);
+            var state = json.RootElement.TryGetProperty("State", out var s) ? s.GetString()?.ToUpperInvariant() : null;
+            if (state != "ON" && state != "OFF")
+            {
+                _logger.LogWarning("Ignored report without ON/OFF state on {Topic}", deviceTopic);
+                return;
+            }
+            var commandId = json.RootElement.TryGetProperty("CommandId", out var c) ? c.GetString() : null;
+            using var scope = _scopeFactory.CreateScope();
+            await scope.ServiceProvider.GetRequiredService<IDeviceCommands>().ReportAsync(deviceTopic, state == "ON", commandId);
+        }
+
         // MQTT mesajı için DTO sınıfı - ARTIK KULLANILMIYOR
         // private class SensorDataDto ...
 
@@ -114,6 +126,10 @@ namespace IoTendra.Infrastructure.Services
                 {
                     new MqttTopicFilterBuilder()
                         .WithTopic("home/sensors/#")
+                        .WithQualityOfServiceLevel(MQTTnet.Protocol.MqttQualityOfServiceLevel.AtLeastOnce)
+                        .Build(),
+                    new MqttTopicFilterBuilder()
+                        .WithTopic(StatusPrefix + "#")
                         .WithQualityOfServiceLevel(MQTTnet.Protocol.MqttQualityOfServiceLevel.AtLeastOnce)
                         .Build()
                 });

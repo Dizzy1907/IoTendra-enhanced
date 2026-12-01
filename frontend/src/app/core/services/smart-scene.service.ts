@@ -16,10 +16,6 @@ export class SmartSceneService {
         return this.http.get<SmartScene[]>(this.apiUrl);
     }
 
-    getRooms(): Observable<string[]> {
-        return this.http.get<string[]>(`${this.apiUrl}/rooms`);
-    }
-
     getTemplates(): Observable<SceneTemplate[]> {
         return this.http.get<SceneTemplate[]>(`${this.apiUrl}/templates`);
     }

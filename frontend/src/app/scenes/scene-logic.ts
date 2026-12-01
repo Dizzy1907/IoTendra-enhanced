@@ -4,15 +4,26 @@ import type { SceneAction, SmartSceneConfig } from '../core/models/smart-scene.m
 
 export type ActionKind = 'light' | 'curtain' | 'window' | 'door' | 'temperature' | 'alert' | 'other';
 
-export function actionKind(a: Pick<SceneAction, 'actionType' | 'deviceName'>): ActionKind {
-    if (a.actionType === 'SET_TEMPERATURE') return 'temperature';
-    if (a.actionType === 'NOTIFY') return 'alert';
-    const n = (a.deviceName ?? '').toLowerCase();
+type Controllable = 'light' | 'curtain' | 'window' | 'door';
+interface KindSource { name: string; type?: unknown; sensorType?: string }
+
+/** What a scene can switch: the chosen kind, else a guess from the name. Sensors never. */
+export function controlKind(d: KindSource): Controllable | null {
+    if (d.type === 'Sensor') return null;
+    const chosen = (d.sensorType ?? '').toLowerCase();
+    if (chosen === 'light' || chosen === 'curtain' || chosen === 'window' || chosen === 'door') return chosen;
+    const n = (d.name ?? '').toLowerCase();
     if (n.includes('light') || n.includes('chandelier')) return 'light';
     if (n.includes('curtain')) return 'curtain';
     if (n.includes('window')) return 'window';
     if (n.includes('door')) return 'door';
-    return 'other';
+    return null;
+}
+
+export function actionKind(a: Pick<SceneAction, 'actionType' | 'deviceName'>, device?: KindSource): ActionKind {
+    if (a.actionType === 'SET_TEMPERATURE') return 'temperature';
+    if (a.actionType === 'NOTIFY') return 'alert';
+    return controlKind(device ?? { name: a.deviceName ?? '' }) ?? 'other';
 }
 
 const NOUN: Record<'light' | 'curtain' | 'window' | 'door', [string, string]> = {
@@ -33,11 +44,11 @@ function joinList(parts: string[]): string {
 }
 
 /** "Turns off 6 lights, closes 1 window and opens 1 curtain." Empty string when there are no actions. */
-export function describeActions(actions: SceneAction[]): string {
+export function describeActions(actions: SceneAction[], devices: SceneDevice[] = []): string {
     const groups = new Map<string, { kind: ActionKind; on: boolean; n: number }>();
     const extra: string[] = [];
     for (const a of actions) {
-        const kind = actionKind(a);
+        const kind = actionKind(a, devices.find(d => d.id === a.deviceId));
         if (kind === 'temperature') {
             extra.push(`sets the temperature to ${a.targetTemperature ?? 22}°${a.tempUnit ?? 'C'}`);
         } else if (kind === 'alert') {
@@ -138,11 +149,12 @@ export const TEMPLATE_NAMES: Record<number, string> = {
     4: 'Custom scene',
 };
 
-export interface SceneDevice { id: string; name: string; room?: string }
+export interface SceneDevice { id: string; name: string; room?: string; type?: unknown; sensorType?: string }
 
 /** Devices a template acts on by default (the old wizard's rules). */
 export function devicesForTemplate<T extends SceneDevice>(devices: T[], type: number, room: string): T[] {
-    const has = (d: T, ...w: string[]) => w.every(x => d.name.toLowerCase().includes(x));
+    // First word is the kind; any further words must be in the name.
+    const has = (d: T, kind: Controllable, ...w: string[]) => controlKind(d) === kind && w.every(x => d.name.toLowerCase().includes(x));
     switch (type) {
         case 0: return devices.filter(d => has(d, 'curtain'));
         case 1: return devices.filter(d => has(d, 'curtain') || has(d, 'light'));
@@ -168,26 +180,56 @@ export function defaultRoomNames(type: number, all: string[]): string[] {
 
 /** The action a device gets by default for a template; null for devices a scene cannot control. */
 export function defaultAction(device: SceneDevice, room: string, type: number): SceneAction | null {
+    const kind = controlKind(device);
     const n = device.name.toLowerCase();
     const base = { room, deviceId: device.id, deviceName: device.name };
-    if (n.includes('light')) {
+    if (kind === 'light') {
         let s: 'ON' | 'OFF' = 'ON';
         if (type === 1 || type === 2) s = 'OFF';
         else if (type === 3 && room === 'Parent Bedroom' && n.includes('ceiling')) s = 'OFF';
         return { ...base, actionType: 'SET_STATE', targetState: s, dimPercentage: 100 };
     }
-    if (n.includes('curtain')) {
+    if (kind === 'curtain') {
         return { ...base, actionType: 'SET_STATE', targetState: type === 1 || type === 2 ? 'OFF' : 'ON', dimPercentage: 100 };
     }
-    if (n.includes('window') || n.includes('door')) {
-        const open = type === 3 && room === 'Parent Bedroom' && n.includes('window') && n.includes('left');
+    if (kind === 'window' || kind === 'door') {
+        const open = type === 3 && room === 'Parent Bedroom' && kind === 'window' && n.includes('left');
         return { ...base, actionType: 'SET_STATE', targetState: open ? 'ON' : 'OFF', dimPercentage: 100 };
     }
     return null;
 }
 
 /** Wording for the per-device choice in the form. */
-export function stateLabel(deviceName: string, state: 'ON' | 'OFF' | undefined): string {
-    if (/light|chandelier/i.test(deviceName)) return state === 'OFF' ? 'Turn off' : 'Turn on';
+export function stateLabel(device: KindSource, state: 'ON' | 'OFF' | undefined): string {
+    if (controlKind(device) === 'light') return state === 'OFF' ? 'Turn off' : 'Turn on';
     return state === 'OFF' ? 'Close' : 'Open';
+}
+
+/** Devices with `room` set to the name of the room they are assigned to now (none when unassigned). */
+export function withRoomNames<T extends { subAccountId?: string; room?: string }>(devices: T[], rooms: { id: string; name: string }[]): T[] {
+    const names = new Map(rooms.map(r => [r.id, r.name]));
+    return devices.map(d => ({ ...d, room: names.get(d.subAccountId ?? '') }));
+}
+
+/**
+ * Moves a saved scene's rooms to where its devices are now (moved device, renamed room).
+ * An action whose device has no room keeps its saved room name, so it can still be unticked.
+ */
+export function rebaseScene(savedRooms: string[], actions: SceneAction[], devices: SceneDevice[]) {
+    const now = new Map(devices.map(d => [d.id, d.room]));
+    const next = actions.map(a => ({ ...a, room: now.get(a.deviceId ?? '') || a.room }));
+    const left = new Set(actions.filter((a, i) => a.room !== next[i].room).map(a => a.room));
+    const kept = savedRooms.filter(r => !left.has(r) || next.some(a => a.room === r));
+    const rooms = [...new Set([...kept, ...next.map(a => a.room)].filter((r): r is string => !!r))];
+    return { rooms, actions: next };
+}
+
+/** Roles to tick when editing: a scene with no limit is visible to every role. */
+export function editRoles(saved: string[] | undefined | null, all: string[]): string[] {
+    return saved?.length ? saved : all;
+}
+
+/** Roles to save: Admin is always in, so "only Admin" never turns into the empty "everyone" list. */
+export function savedRoles(selected: string[], adminId: string | undefined): string[] {
+    return adminId && !selected.includes(adminId) ? [...selected, adminId] : selected;
 }

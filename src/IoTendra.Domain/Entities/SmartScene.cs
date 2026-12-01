@@ -88,6 +88,8 @@ namespace IoTendra.Domain.Entities
         /// Check if a specific role can access this scene.
         /// If no roles are specified, all roles can access.
         /// </summary>
+        public bool IsVisibleTo(Role role) => role.Type == RoleType.Admin || CanBeAccessedByRole(role.Id);
+
         public bool CanBeAccessedByRole(Guid roleId)
         {
             if (string.IsNullOrEmpty(AllowedRoleIds)) return true; // No restriction

@@ -86,7 +86,7 @@ namespace IoTendra.Api.Controllers
                 // Update preferences json blob
                 if (request.Preferences != null)
                 {
-                    user.UpdatePreferences(request.Preferences);
+                    user.UpdateOwnPreferences(request.Preferences);
                 }
 
                 // Explicitly mark entity as modified (using DIP-compliant interface method)
@@ -167,7 +167,7 @@ namespace IoTendra.Api.Controllers
 
             // Serialize the incoming object back to string storage
             var json = System.Text.Json.JsonSerializer.Serialize(preferences);
-            user.Preferences = json;
+            user.UpdateOwnPreferences(json);
 
             await _context.SaveChangesAsync(CancellationToken.None);
             return Ok(new { message = "Preferences updated" });

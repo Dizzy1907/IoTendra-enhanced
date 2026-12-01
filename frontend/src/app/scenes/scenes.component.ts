@@ -5,6 +5,7 @@ import { CreateSmartSceneRequest, SceneAction, SceneTemplate, SmartScene, SmartS
 import { AuthService } from '../services/auth.service';
 import { Device, DeviceService } from '../services/device.service';
 import { Role, RoleService } from '../services/role.service';
+import { SubAccount, SubAccountService } from '../services/sub-account.service';
 import { UI, ToastService } from '../ui';
 import {
   TEMPLATE_NAMES,
@@ -18,6 +19,10 @@ import {
   scheduleText,
   stateLabel,
   timeToCron, editedCron,
+  rebaseScene,
+  editRoles,
+  savedRoles,
+  withRoomNames,
 } from './scene-logic';
 
 interface SceneRow {
@@ -42,6 +47,7 @@ export class ScenesComponent implements OnInit {
   private readonly api = inject(SmartSceneService);
   private readonly devicesApi = inject(DeviceService);
   private readonly rolesApi = inject(RoleService);
+  private readonly roomsApi = inject(SubAccountService);
   private readonly auth = inject(AuthService);
   private readonly toast = inject(ToastService);
 
@@ -53,26 +59,27 @@ export class ScenesComponent implements OnInit {
   protected readonly loadFailed = signal(false);
   private readonly scenes = signal<SmartScene[]>([]);
   protected readonly templates = signal<SceneTemplate[]>([]);
-  private readonly devices = signal<Device[]>([]);
+  private readonly deviceList = signal<Device[]>([]);
+  private readonly roomList = signal<SubAccount[]>([]);
+  private readonly devices = computed(() => withRoomNames(this.deviceList(), this.roomList()));
   protected readonly roles = signal<Role[]>([]);
-  private readonly roomFallback = signal<string[]>([]);
 
   protected readonly rows = computed<SceneRow[]>(() =>
     this.scenes()
       .filter(s => this.canView(s))
       .map(scene => {
         const config = parseConfig(scene.configJson);
-        const summary = describeActions(actionsOf(config)) || scene.description || 'No actions yet.';
-        const rooms = config?.roomNames?.length ? config.roomNames : scene.roomName ? [scene.roomName] : [];
+        const summary = describeActions(actionsOf(config), this.devices()) || scene.description || 'No actions yet.';
+        const { rooms } = this.currentScene(scene);
         const meta = [rooms.join(', '), scheduleText(scene.cronExpression)].filter(Boolean).join(' · ');
         return { scene, summary, meta };
       }),
   );
 
-  protected readonly roomNames = computed(() => {
-    const names = [...new Set(this.devices().map(d => d.room).filter((r): r is string => !!r))].sort();
-    return names.length ? names : this.roomFallback();
-  });
+  /** Rooms that have devices. */
+  private readonly knownRooms = computed(() => [...new Set(this.devices().map(d => d.room).filter((r): r is string => !!r))].sort());
+  /** Room checkboxes: also any room the open scene still names, so it can be unticked. */
+  protected readonly roomNames = computed(() => [...new Set([...this.knownRooms(), ...this.selectedRooms()])]);
 
   // Sheet state
   protected readonly sheetOpen = signal(false);
@@ -98,7 +105,6 @@ export class ScenesComponent implements OnInit {
   protected readonly actionsError = computed(() =>
     this.submitted() && this.selectedRooms().length > 0 && this.actions().length === 0 ? 'Choose at least one device for this scene to control.' : '',
   );
-  protected readonly rolesError = computed(() => (this.submitted() && this.selectedRoles().length === 0 ? 'Choose at least one role.' : ''));
 
   /** Controllable devices in the chosen rooms, grouped by room. */
   protected readonly deviceGroups = computed(() => {
@@ -117,12 +123,12 @@ export class ScenesComponent implements OnInit {
 
   ngOnInit(): void {
     this.api.getTemplates().subscribe({ next: t => this.templates.set(t), error: () => {} });
-    this.api.getRooms().subscribe({ next: r => this.roomFallback.set(r), error: () => {} });
+    this.roomsApi.getAll().subscribe({ next: r => this.roomList.set(r), error: () => this.toast.show("Rooms couldn't be loaded. Refresh to try again.", 'error') });
     this.rolesApi.getRoles().subscribe({
       next: r => { this.roles.set(r); },
       error: () => {},
     });
-    this.devicesApi.getMyDevices().subscribe({ next: d => this.devices.set(d), error: () => {} });
+    this.devicesApi.getMyDevices().subscribe({ next: d => this.deviceList.set(d), error: () => {} });
     this.refresh();
   }
 
@@ -142,8 +148,8 @@ export class ScenesComponent implements OnInit {
 
   private canView(scene: SmartScene): boolean {
     const allowed = scene.allowedRoleIds;
-    if (!allowed || allowed.length === 0) return true;
-    const mine = this.roles().find(r => r.name === this.auth.getUserRole());
+    if (this.isAdmin || !allowed || allowed.length === 0) return true;
+    const mine = this.roles().find(r => r.name === this.auth.currentUser?.role);
     // Roles may not load for every user; the server already filters by role, so show what it sent.
     return mine ? allowed.includes(mine.id) : true;
   }
@@ -181,12 +187,18 @@ export class ScenesComponent implements OnInit {
     this.name.set(scene.name);
     this.templateType.set(Number(scene.templateType));
     this.time.set(cronToTime(scene.cronExpression));
-    this.selectedRoles.set(scene.allowedRoleIds ?? this.roles().map(r => r.id));
+    this.selectedRoles.set(editRoles(scene.allowedRoleIds, this.roles().map(r => r.id)));
+    const { rooms, actions } = this.currentScene(scene);
+    this.selectedRooms.set(rooms);
+    this.actions.set(actions);
+    this.sheetOpen.set(true);
+  }
+
+  /** The scene's rooms and actions as the home is set up now. */
+  private currentScene(scene: SmartScene) {
     const config = parseConfig(scene.configJson);
     const rooms = config?.roomNames?.length ? config.roomNames : scene.roomName ? [scene.roomName] : [];
-    this.selectedRooms.set(rooms);
-    this.actions.set(actionsOf(config));
-    this.sheetOpen.set(true);
+    return rebaseScene(rooms, actionsOf(config), this.devices());
   }
 
   protected closeSheet(): void {
@@ -207,7 +219,7 @@ export class ScenesComponent implements OnInit {
       this.name.set(type === 4 ? '' : `${TEMPLATE_NAMES[type]} routine`);
     }
     this.time.set(type === 0 ? '08:00' : '');
-    const rooms = defaultRoomNames(type, this.roomNames());
+    const rooms = defaultRoomNames(type, this.knownRooms());
     this.selectedRooms.set(rooms);
     this.actions.set(rooms.flatMap(r => this.defaultActionsFor(r, type)));
   }
@@ -266,9 +278,9 @@ export class ScenesComponent implements OnInit {
   protected save(): void {
     this.submitted.set(true);
     if (this.nameError() || this.roomsError() || this.actionsError()) return;
-    if (this.isAdmin && this.rolesError()) return;
 
     const editing = this.editing();
+    const roleIds = savedRoles(this.selectedRoles(), this.roles().find(r => this.isAdminRole(r))?.id);
     const cron = editing ? editedCron(editing.cronExpression, this.time()) : timeToCron(this.time());
     const oldSchedule = editing && cron === editing.cronExpression ? parseConfig(editing.configJson)?.schedule : undefined;
     const config: SmartSceneConfig = {
@@ -298,7 +310,7 @@ export class ScenesComponent implements OnInit {
         isEnabled: editing.isEnabled,
         config,
         // Only an admin edits who can see a scene; others keep the current setting.
-        allowedRoleIds: this.isAdmin ? this.selectedRoles() : editing.allowedRoleIds,
+        allowedRoleIds: this.isAdmin ? roleIds : editing.allowedRoleIds,
       };
       this.api.update(editing.id, req).subscribe({
         next: () => done('Changes saved'),
@@ -312,7 +324,7 @@ export class ScenesComponent implements OnInit {
         templateType: this.templateType(),
         cronExpression: cron,
         description: tpl?.description,
-        allowedRoleIds: this.selectedRoles(),
+        allowedRoleIds: roleIds,
         config,
       };
       this.api.create(req).subscribe({

@@ -20,10 +20,6 @@ export interface CreateSubAccountRequest {
     description?: string;
 }
 
-export interface AssignUserRequest {
-    username: string;
-}
-
 @Injectable({
     providedIn: 'root'
 })
@@ -55,10 +51,5 @@ export class SubAccountService {
 
     delete(id: string): Observable<any> {
         return this.http.delete(`${this.apiUrl}/${id}`);
-    }
-
-    assignUser(id: string, username: string): Observable<any> {
-        const payload: AssignUserRequest = { username };
-        return this.http.post(`${this.apiUrl}/${id}/users`, payload);
     }
 }

@@ -91,11 +91,16 @@ namespace IoTendra.Api.Controllers
         /// Updates a role's details and access settings.
         /// </summary>
         [HttpPut("{id:guid}")]
+        [Authorize(Roles = "Admin")]
         public async Task<ActionResult> Update(Guid id, [FromBody] UpdateRoleRequest request)
         {
             var role = await _roleService.GetRoleByIdAsync(id);
             if (role == null)
                 return NotFound(new { message = $"Role with ID {id} not found" });
+
+            // The role name is the JWT role claim, so a rename would grant or remove access.
+            if (request.Name != role.Name)
+                return BadRequest(new { message = "Roles cannot be renamed" });
 
             var success = await _roleService.UpdateRoleAsync(
                 id,
@@ -116,6 +121,7 @@ namespace IoTendra.Api.Controllers
         /// Deletes a role. Only non-system roles can be deleted.
         /// </summary>
         [HttpDelete("{id:guid}")]
+        [Authorize(Roles = "Admin")]
         public async Task<ActionResult> Delete(Guid id)
         {
             var role = await _roleService.GetRoleByIdAsync(id);

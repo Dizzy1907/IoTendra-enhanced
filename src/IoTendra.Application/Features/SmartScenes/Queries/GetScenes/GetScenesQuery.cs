@@ -41,7 +41,7 @@ namespace IoTendra.Application.Features.SmartScenes.Queries.GetScenes
             
             // Filter scenes based on role access
             var result = allScenes
-                .Where(scene => scene.CanBeAccessedByRole(user.RoleId))
+                .Where(scene => scene.IsVisibleTo(user.UserRole))
                 .Select(s => new SmartSceneDto
                 {
                     Id = s.Id,

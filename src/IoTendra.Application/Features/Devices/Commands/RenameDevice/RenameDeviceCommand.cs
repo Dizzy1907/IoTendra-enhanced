@@ -34,6 +34,10 @@ namespace IoTendra.Application.Features.Devices.Commands.RenameDevice
             var device = await _context.Devices.FirstOrDefaultAsync(d => d.Id == request.DeviceId, cancellationToken);
             if (device == null) return false;
 
+            var wanted = request.NewName.Trim().ToLower();
+            if (wanted.Length == 0 || await _context.Devices.AnyAsync(d => d.Id != device.Id && d.Name.ToLower() == wanted, cancellationToken))
+                return false;
+
             var oldName = device.Name;
             device.Rename(request.NewName);
 

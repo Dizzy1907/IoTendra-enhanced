@@ -62,21 +62,27 @@ namespace IoTendra.Api.Controllers
         }
 
         [HttpPost]
+        [Authorize(Roles = "Admin,Adult")]
         public async Task<ActionResult<List<Guid>>> Create([FromBody] CreateSmartSceneCommandDto request)
         {
+            // Only an admin decides who can see a scene.
+            if (!User.IsInRole("Admin")) request.AllowedRoleIds = null;
             var result = await _mediator.Send(new IoTendra.Application.Features.SmartScenes.Commands.CreateScene.CreateSceneCommand(request));
             return Ok(result);
         }
 
         [HttpPut("{id}")]
+        [Authorize(Roles = "Admin,Adult")]
         public async Task<ActionResult> Update(Guid id, [FromBody] UpdateSmartSceneCommandDto request)
         {
+            if (!User.IsInRole("Admin")) request.AllowedRoleIds = null;
             var success = await _mediator.Send(new IoTendra.Application.Features.SmartScenes.Commands.UpdateScene.UpdateSceneCommand(id, request));
             if (!success) return NotFound();
             return NoContent();
         }
 
         [HttpDelete("{id}")]
+        [Authorize(Roles = "Admin,Adult")]
         public async Task<ActionResult> Delete(Guid id)
         {
             var success = await _mediator.Send(new IoTendra.Application.Features.SmartScenes.Commands.DeleteScene.DeleteSceneCommand(id));
@@ -93,6 +99,7 @@ namespace IoTendra.Api.Controllers
         }
 
         [HttpPatch("{id}/role-access")]
+        [Authorize(Roles = "Admin")]
         public async Task<ActionResult> UpdateRoleAccess(Guid id, [FromBody] UpdateSceneRoleAccessRequestDto request)
         {
             var success = await _mediator.Send(new IoTendra.Application.Features.SmartScenes.Commands.UpdateSceneRoleAccess.UpdateSceneRoleAccessCommand(id, request.AllowedRoleIds));

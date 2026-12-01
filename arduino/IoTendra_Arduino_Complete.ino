@@ -258,6 +258,22 @@ void reconnectMQTT() {
   }
 }
 
+// ==================== STATE REPORTS ====================
+// The server changes a device only after the board reports it. See README "Command protocol".
+// commandId is empty for reports nobody asked for.
+void reportState(const char* devicePath, bool on, const char* commandId) {
+  if (!mqttClient.connected()) return;
+
+  StaticJsonDocument<128> doc;
+  doc["State"] = on ? "ON" : "OFF";
+  if (commandId[0] != '\0') doc["CommandId"] = commandId;
+
+  char buffer[128];
+  serializeJson(doc, buffer);
+  String topic = String("home/status/") + devicePath;
+  mqttClient.publish(topic.c_str(), buffer);
+}
+
 // ==================== MQTT CALLBACK ====================
 void mqttCallback(char* topic, byte* payload, unsigned int length) {
   // Convert payload to string
@@ -275,7 +291,7 @@ void mqttCallback(char* topic, byte* payload, unsigned int length) {
   Serial.println("└─────────────────────────────────────┘");
 
   // Parse JSON
-  StaticJsonDocument<256> doc;
+  StaticJsonDocument<384> doc;
   DeserializationError error = deserializeJson(doc, message);
 
   if (error) {
@@ -285,6 +301,7 @@ void mqttCallback(char* topic, byte* payload, unsigned int length) {
   }
 
   const char* command = doc["Command"] | "";
+  const char* commandId = doc["CommandId"] | "";
 
   // Handle alert buzzer
   if (strcmp(topic, TOPIC_ALERTS) == 0) {
@@ -296,12 +313,14 @@ void mqttCallback(char* topic, byte* payload, unsigned int length) {
   // Handle Hall Front Door
   if (strstr(topic, "hall/door/1") != NULL) {
     handleDoorCommand(command);
+    reportState("hall/door/1", doorOpen, commandId);
     return;
   }
 
   // Handle Parent Bedroom Night Light
   if (strstr(topic, "parent_bedroom/light/3") != NULL) {
     handleNightLightCommand(command);
+    reportState("parent_bedroom/light/3", nightLightOn, commandId);
     return;
   }
 }
@@ -403,6 +422,9 @@ void publishMotionEvent(bool detected) {
 
 void publishStatus() {
   if (!mqttClient.connected()) return;
+
+  reportState("hall/door/1", doorOpen, "");
+  reportState("parent_bedroom/light/3", nightLightOn, "");
 
   StaticJsonDocument<384> doc;
 

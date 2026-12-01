@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Device, Role, RoleService, Room } from '../services/role.service';
+import { Role, RoleService } from '../services/role.service';
 import { UI, ToastService } from '../ui';
 
 type Perms = NonNullable<Role['permissions']>;
@@ -14,7 +14,7 @@ const PERM_LABELS: [keyof Perms, string][] = [
 ];
 const NO_PERMS: Perms = { canManageUsers: false, canManageRoles: false, canManageDevices: false, canManageRules: false, canManageScenes: false, canManageSystem: false };
 
-/** Roles tab: system roles are read-only; custom roles can be edited and deleted (the API has no create call yet). */
+/** Roles tab: system roles are read-only; others can change their description or be deleted. Names are fixed. */
 @Component({
   selector: 'app-settings-roles',
   standalone: true,
@@ -22,7 +22,7 @@ const NO_PERMS: Perms = { canManageUsers: false, canManageRoles: false, canManag
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="head">
-      <p class="note">System roles are built in and can't be changed. A custom role chooses which rooms and devices a person can use. Permissions can't be changed yet.</p>
+      <p class="note">Admins and adults can use the whole home. Choose a child's rooms on the Users tab. Role names and permissions are fixed.</p>
     </div>
 
     @if (!loaded()) {
@@ -49,7 +49,7 @@ const NO_PERMS: Perms = { canManageUsers: false, canManageRoles: false, canManag
       <form class="form" (ngSubmit)="save()">
         @if (readOnly()) { <div class="notice"><ui-icon name="info" /><p>This is a system role. It can be viewed but not changed.</p></div> }
 
-        <ui-field label="Name" [error]="errors().name"><input name="n" [(ngModel)]="form.name" [readOnly]="readOnly()" /></ui-field>
+        <ui-field label="Name"><input name="n" [value]="form.name" readonly /></ui-field>
         <ui-field label="Description"><input name="d" [(ngModel)]="form.description" [readOnly]="readOnly()" /></ui-field>
 
         <fieldset>
@@ -59,20 +59,6 @@ const NO_PERMS: Perms = { canManageUsers: false, canManageRoles: false, canManag
               <li><ui-icon [name]="form.permissions[p[0]] ? 'check' : 'close'" /> {{ p[1] }}: {{ form.permissions[p[0]] ? 'allowed' : 'not allowed' }}</li>
             }
           </ul>
-        </fieldset>
-
-        <fieldset>
-          <legend>Rooms</legend>
-          @for (room of rooms(); track room.id) {
-            <label class="check"><input type="checkbox" [disabled]="readOnly()" [checked]="form.allowedRooms.includes(room.id)" (change)="toggle('allowedRooms', room.id)" /> {{ room.name }}</label>
-          } @empty { <p class="note">No rooms yet.</p> }
-        </fieldset>
-
-        <fieldset>
-          <legend>Devices</legend>
-          @for (d of devices(); track d.id) {
-            <label class="check"><input type="checkbox" [disabled]="readOnly()" [checked]="form.allowedDevices.includes(d.id)" (change)="toggle('allowedDevices', d.id)" /> {{ d.name }} <span class="meta">{{ d.room }}</span></label>
-          } @empty { <p class="note">No devices yet.</p> }
         </fieldset>
 
         <div class="buttons">
@@ -110,8 +96,6 @@ const NO_PERMS: Perms = { canManageUsers: false, canManageRoles: false, canManag
     legend { font-weight: var(--weight-medium); margin-bottom: 8px; padding: 0; }
     .perms { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
     .perms li { display: flex; align-items: center; gap: 8px; }
-    .check { display: flex; align-items: center; gap: 8px; min-height: 32px; }
-    .check input { accent-color: var(--focus); width: 18px; height: 18px; }
     .buttons { display: flex; flex-wrap: wrap; gap: 8px; }
     .del { margin-left: auto; }
   `,
@@ -122,23 +106,18 @@ export class SettingsRolesComponent {
 
   protected readonly permLabels = PERM_LABELS;
   protected readonly roles = signal<Role[]>([]);
-  protected readonly rooms = signal<Room[]>([]);
-  protected readonly devices = signal<Device[]>([]);
   protected readonly loaded = signal(false);
   protected readonly failed = signal(false);
   protected readonly mode = signal<'edit' | null>(null);
   protected readonly current = signal<Role | null>(null);
   protected readonly confirmDelete = signal(false);
   protected readonly busy = signal(false);
-  protected readonly errors = signal<{ name?: string }>({});
   protected readonly readOnly = computed(() => !!this.current()?.isSystemRole);
   protected readonly heading = computed(() => `${this.current()?.name ?? ''} role`);
   protected form = { name: '', description: '', isActive: true, permissions: { ...NO_PERMS } as Perms, allowedRooms: [] as string[], allowedDevices: [] as string[] };
 
   constructor() {
     this.load();
-    this.api.getAvailableRooms().subscribe({ next: r => this.rooms.set(r), error: () => this.toast.show("Rooms couldn't be loaded, so room access can't be shown. Refresh to try again.", 'error') });
-    this.api.getAvailableDevices().subscribe({ next: d => this.devices.set(d), error: () => this.toast.show("Devices couldn't be loaded, so device access can't be shown. Refresh to try again.", 'error') });
   }
 
   private load(): void {
@@ -158,27 +137,17 @@ export class SettingsRolesComponent {
 
   protected open(r: Role): void {
     this.current.set(r);
-    this.errors.set({});
     this.fill(r);
     this.mode.set('edit');
-    // Details (rooms, devices) come from the single-role endpoint.
+    // The stored role comes from the single-role endpoint.
     this.api.getRoleById(r.id).subscribe({ next: d => { if (this.current()?.id === r.id) this.fill(d); }, error: () => {} });
   }
 
   protected close(): void { this.mode.set(null); }
 
-  protected toggle(key: 'allowedRooms' | 'allowedDevices', id: string): void {
-    const l = this.form[key];
-    this.form[key] = l.includes(id) ? l.filter(x => x !== id) : [...l, id];
-  }
-
   protected save(): void {
-    const name = this.form.name.trim();
-    const errors = {
-      name: name ? undefined : 'Enter a role name.',
-    };
-    this.errors.set(errors);
-    if (errors.name || this.readOnly()) return;
+    const name = this.form.name;
+    if (this.readOnly()) return;
     this.busy.set(true);
     const body = { ...this.form, name };
     const call = this.api.updateRole(this.current()!.id, body);

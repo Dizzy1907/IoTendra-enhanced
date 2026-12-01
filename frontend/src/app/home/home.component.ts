@@ -6,29 +6,25 @@ import { DashboardApiService } from '../services/dashboard-api.service';
 import { Device, DeviceService } from '../services/device.service';
 import { SubAccount, SubAccountService } from '../services/sub-account.service';
 import { HttpErrorResponse } from '@angular/common/http';
-import { ButtonComponent, EmptyComponent, IconComponent, SheetComponent, ToastService } from '../ui';
+import { ButtonComponent, EmptyComponent, IconComponent, SheetComponent, StatusComponent, ToastService } from '../ui';
 import { AlertStripComponent, HomeAlert } from './alert-strip/alert-strip.component';
 import { isFreshAlarm } from './alerts';
-import { applyPending, revert } from './control-state';
 import { PlanComponent } from './plan/plan.component';
 import { PlanRoom, Rect, layoutBody, resolveLayout, withRect } from './plan/plan-layout';
 import { RoomPanelComponent } from './room-panel/room-panel.component';
-import { deviceKind, houseSentence, roomSummary, shortName } from './room-devices';
+import { LoadState, commandFailure, deviceKind, homeStatus, roomSummary, shortName, waitingWord } from './room-devices';
 import { StatusLineComponent } from './status-line/status-line.component';
 
 const POLL_MS = 5000;
-/** A confirmed toggle waits this long for the device list to catch up before the server value wins. */
-const SETTLE_MS = 3000;
 
 /**
  * Home: status line, alerts, the floor plan and the room panel beside it (bottom sheet on phones).
- * Owns device state for the page: the server list from DeviceService plus optimistic
- * `pending` values while a control request is in flight (see control-state.ts).
+ * A switch keeps showing the last confirmed state, with a "Locking…" style note, until the board answers.
  */
 @Component({
   selector: 'app-home',
   standalone: true,
-  imports: [AlertStripComponent, ButtonComponent, EmptyComponent, IconComponent, PlanComponent, RoomPanelComponent, SheetComponent, StatusLineComponent],
+  imports: [AlertStripComponent, ButtonComponent, EmptyComponent, IconComponent, PlanComponent, RoomPanelComponent, SheetComponent, StatusComponent, StatusLineComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './home.component.html',
   styleUrl: './home.component.css',
@@ -49,25 +45,22 @@ export class HomeComponent {
 
   private readonly roomList = signal<SubAccount[] | null>(null);
   private readonly serverDevices = toSignal(this.deviceService.devices$, { initialValue: [] as Device[] });
-  private readonly pending = signal(new Map<string, boolean>());
-  /** Ids whose request succeeded; their pending value stays until the list agrees or SETTLE_MS passes. */
-  private readonly confirmed = new Set<string>();
-  /** Settle timer per device, replaced on re-toggle and cleared on destroy. */
-  private readonly settleTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  /** Device id -> what it is doing, while its command waits for the board. */
+  protected readonly waiting = signal<Record<string, string>>({});
   /** Latest reading value and timestamp per device name. */
   protected readonly readings = signal<Record<string, number>>({});
-  private readonly readingTimes = signal<Record<string, string>>({});
+  protected readonly readingTimes = signal<Record<string, string>>({});
   private readonly dismissed = signal(new Set<string>());
 
   protected readonly selectedId = signal<string | null>(null);
-  protected readonly loaded = computed(() => this.roomList() !== null);
+  private readonly roomsFailed = signal(false);
+  protected readonly roomState = computed<LoadState>(() => (this.roomsFailed() ? 'failed' : this.roomList() ? 'ready' : 'loading'));
+  private readonly readingsFailed = signal(false);
+  /** The latest refresh of devices or sensor readings failed, so what is on screen may be old. */
+  protected readonly stale = computed(() => this.deviceService.state() === 'failed' || this.readingsFailed());
 
-  /** Rooms the user may see. The API already limits Child users; a stored allow-list narrows further. */
-  protected readonly rooms = computed(() => {
-    const list = this.roomList() ?? [];
-    const allowed = this.auth.isChild() ? this.auth.currentUser?.allowedRoomIds : undefined;
-    return allowed?.length ? list.filter(r => allowed.includes(r.id)) : list;
-  });
+  /** The API only returns the rooms this user may see. */
+  protected readonly rooms = computed(() => this.roomList() ?? []);
   protected readonly layout = computed(() => resolveLayout(this.rooms()));
 
   /** Layout being edited (Admin); null when not editing. Cancel just drops it. */
@@ -77,7 +70,7 @@ export class HomeComponent {
   protected readonly planRooms = computed(() => this.draft()?.filter(r => r.rect) ?? this.layout().placed);
   protected readonly draftUnplaced = computed(() => this.draft()?.filter(r => !r.rect) ?? []);
 
-  private readonly devices = computed(() => applyPending(this.serverDevices(), this.pending()));
+  private readonly devices = computed(() => this.serverDevices());
 
   /** Room id -> its devices (by room id, else by room name). */
   protected readonly byRoom = computed(() => {
@@ -90,9 +83,8 @@ export class HomeComponent {
     return map;
   });
 
-  /** Devices that count for this user: everything the API returned, or only their rooms' devices under a Child allow-list. */
-  private readonly ownDevices = computed(() =>
-    this.auth.isChild() && this.auth.currentUser?.allowedRoomIds?.length ? Object.values(this.byRoom()).flat() : this.devices());
+  /** Devices that count for this user: a Child only gets the ones in their rooms. */
+  private readonly ownDevices = computed(() => (this.auth.isChild() ? Object.values(this.byRoom()).flat() : this.devices()));
 
   protected readonly summaries = computed(() => {
     const out: Record<string, string> = {};
@@ -102,7 +94,7 @@ export class HomeComponent {
   protected readonly lit = computed(() =>
     new Set(Object.entries(this.byRoom()).filter(([, ds]) => ds.some(d => d.isActive && deviceKind(d) === 'light')).map(([id]) => id)));
   protected readonly sentence = computed(() =>
-    houseSentence(this.rooms().map(r => ({ name: r.name, devices: this.byRoom()[r.id] ?? [] }))));
+    homeStatus(this.roomState(), this.deviceService.state(), this.rooms().map(r => ({ name: r.name, devices: this.byRoom()[r.id] ?? [] }))));
 
   protected readonly inside = computed(() => {
     const temps = this.ownDevices().filter(d => deviceKind(d) === 'temperature').map(d => this.readings()[d.name]).filter((v): v is number => v !== undefined);
@@ -125,6 +117,21 @@ export class HomeComponent {
   protected readonly selectedDevices = computed(() => (this.selectedId() ? this.byRoom()[this.selectedId()!] ?? [] : []));
 
   constructor() {
+    this.loadRooms();
+    this.deviceService.loadDevices();
+    this.loadReadings();
+    const timer = setInterval(() => {
+      this.deviceService.loadDevices();
+      this.loadReadings();
+    }, POLL_MS);
+
+    inject(DestroyRef).onDestroy(() => {
+      clearInterval(timer);
+    });
+  }
+
+  protected loadRooms(): void {
+    this.roomsFailed.set(false);
     this.subAccounts.getAll().subscribe({
       next: rooms => {
         this.roomList.set(rooms);
@@ -134,36 +141,7 @@ export class HomeComponent {
           void this.router.navigate([], { relativeTo: this.route, queryParams: { edit: null }, queryParamsHandling: 'merge', replaceUrl: true });
         }
       },
-      error: () => {
-        this.roomList.set([]);
-        this.toast.show("Couldn't load the rooms. Reload the page to try again.", 'error');
-      },
-    });
-    this.deviceService.loadDevices();
-    this.loadReadings();
-    const timer = setInterval(() => {
-      this.deviceService.loadDevices();
-      this.loadReadings();
-    }, POLL_MS);
-
-    // When the list catches up with a confirmed toggle, the pending value is no longer needed.
-    const sub = this.deviceService.devices$.subscribe(list => {
-      if (!this.confirmed.size) return;
-      let next = this.pending();
-      for (const d of list) {
-        if (this.confirmed.has(d.id) && next.get(d.id) === d.isActive) {
-          next = revert(next, d.id);
-          this.confirmed.delete(d.id);
-        }
-      }
-      if (next !== this.pending()) this.pending.set(next);
-    });
-
-    inject(DestroyRef).onDestroy(() => {
-      clearInterval(timer);
-      sub.unsubscribe();
-      for (const t of this.settleTimers.values()) clearTimeout(t);
-      this.settleTimers.clear();
+      error: () => this.roomsFailed.set(true),
     });
   }
 
@@ -233,28 +211,21 @@ export class HomeComponent {
   }
 
   protected toggle(d: Device): void {
-    const room = this.selectedRoom()?.name ?? '';
-    const name = shortName(d, room);
+    if (this.waiting()[d.id]) return;
+    const name = shortName(d, this.selectedRoom()?.name ?? '');
     const want = !d.isActive;
-    this.confirmed.delete(d.id);
-    clearTimeout(this.settleTimers.get(d.id));
-    this.settleTimers.delete(d.id);
-    this.pending.update(p => new Map(p).set(d.id, want));
+    this.waiting.update(w => ({ ...w, [d.id]: waitingWord(deviceKind(d), want) }));
+    const done = () => this.waiting.update(({ [d.id]: _, ...rest }) => rest);
 
-    this.deviceService.controlDevice(d.id, 'toggle').subscribe({
+    this.deviceService.controlDevice(d.id, want).subscribe({
       next: () => {
+        done();
         this.toast.show(`${name} ${this.verb(d, want)}`);
-        this.confirmed.add(d.id);
-        clearTimeout(this.settleTimers.get(d.id));
-        this.settleTimers.set(d.id, setTimeout(() => {
-          this.settleTimers.delete(d.id);
-          if (!this.confirmed.delete(d.id)) return;
-          this.pending.update(p => revert(p, d.id));
-        }, SETTLE_MS));
       },
-      error: () => {
-        this.pending.update(p => revert(p, d.id));
-        this.toast.show(`Couldn't change ${name}. Try again.`, 'error');
+      error: (err: HttpErrorResponse) => {
+        done();
+        this.deviceService.loadDevices();
+        this.toast.show(commandFailure(err.status, name), 'error');
       },
     });
   }
@@ -278,6 +249,7 @@ export class HomeComponent {
           map[r.deviceName] = r.value;
           times[r.deviceName] = r.timestamp;
         }
+        this.readingsFailed.set(false);
         this.readings.set(map);
         this.readingTimes.set(times);
         // A dismissed alert comes back the next time its sensor triggers.
@@ -288,8 +260,8 @@ export class HomeComponent {
         });
         if (quiet.length) this.dismissed.update(s => new Set([...s].filter(id => !quiet.includes(id))));
       },
-      // Keep the last readings; the plan and controls still work without them.
-      error: () => {},
+      // Keep the last readings, but say they may be old.
+      error: () => this.readingsFailed.set(true),
     });
   }
 

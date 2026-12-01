@@ -1,4 +1,6 @@
-﻿using System;
+﻿using System.Text.Json;
+using System.Text.Json.Nodes;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -133,6 +135,36 @@ namespace IoTendra.Domain.Entities
         public void UpdatePreferences(string preferences)
         {
             Preferences = preferences;
+        }
+
+        // Room access lives in the preferences JSON. Only an admin may change it.
+        private const string RoomsKey = "allowedRoomIds";
+
+        public Guid[] GetAllowedRoomIds() =>
+            ParseObject(Preferences)[RoomsKey] is JsonArray ids
+                ? ids.Select(i => Guid.TryParse(i?.ToString(), out var g) ? g : Guid.Empty).Where(g => g != Guid.Empty).ToArray()
+                : Array.Empty<Guid>();
+
+        public void SetAllowedRoomIds(string[] roomIds)
+        {
+            var prefs = ParseObject(Preferences);
+            prefs[RoomsKey] = new JsonArray(roomIds.Select(i => (JsonNode?)JsonValue.Create(i)).ToArray());
+            Preferences = prefs.ToJsonString();
+        }
+
+        /// <summary>For the user's own saves: takes everything sent except room access, which stays as stored.</summary>
+        public void UpdateOwnPreferences(string preferences)
+        {
+            var next = ParseObject(preferences);
+            next.Remove(RoomsKey);
+            if (ParseObject(Preferences)[RoomsKey] is JsonNode rooms) next[RoomsKey] = rooms.DeepClone();
+            Preferences = next.ToJsonString();
+        }
+
+        private static JsonObject ParseObject(string? json)
+        {
+            try { return JsonNode.Parse(json ?? "{}") as JsonObject ?? new JsonObject(); }
+            catch (JsonException) { return new JsonObject(); }
         }
 
         public void UpdateRole(Guid newRoleId)
