@@ -111,24 +111,6 @@ namespace IoTendra.Api.Controllers
             return Ok(new { message = result.Message });
         }
 
-        [HttpPut("user/{id}/preferences")]
-        public async Task<IActionResult> UpdateUserPreferences(Guid id, [FromBody] UpdateUserPreferencesRequest request)
-        {
-            var command = new IoTendra.Application.Features.Users.Commands.UpdateUserPreferences.UpdateUserPreferencesCommand(
-                id,
-                request.Preferences
-            );
-            
-            var result = await _mediator.Send(command);
-            
-            if (!result.Success)
-            {
-                return BadRequest(new { message = result.Message });
-            }
-            
-            return Ok(new { message = result.Message });
-        }
-
         [HttpPut("user/{id}")]
         [Authorize(Roles = "Admin")]
         public async Task<IActionResult> UpdateUser(Guid id, [FromBody] UpdateUserRequest request)

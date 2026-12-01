@@ -50,6 +50,8 @@ npm start          # ng serve on http://localhost:4200
 ```
 Tests and build: `npm test` (plan and theme logic, `node --test`) and `npx ng build`.
 
+Backend tests: `dotnet test` from the repo root. With only the ASP.NET 11 runtime installed, set `$env:DOTNET_ROLL_FORWARD = 'Major'` first.
+
 ## What Happens on First Run?
 
 1. ✅ SQLite database file `IoTendra_Local.db` is created automatically

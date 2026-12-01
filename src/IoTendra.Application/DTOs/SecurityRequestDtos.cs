@@ -30,14 +30,6 @@ namespace IoTendra.Application.DTOs
     }
 
     /// <summary>
-    /// Request DTO for updating user preferences
-    /// </summary>
-    public class UpdateUserPreferencesRequest
-    {
-        public string Preferences { get; set; } = string.Empty;
-    }
-
-    /// <summary>
     /// Request DTO for updating a user
     /// </summary>
     public class UpdateUserRequest
