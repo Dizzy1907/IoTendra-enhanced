@@ -3,6 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { environment } from '../../environments/environment';
 import { Room, Role, RoleService } from '../services/role.service';
+import { AuthService } from '../services/auth.service';
 import { UI, ToastService } from '../ui';
 import { SettingsRolesComponent } from './roles.component';
 
@@ -21,7 +22,7 @@ interface UserRow { id: string; userName: string; email: string; role: string; s
       <app-settings-roles />
     } @else {
       <div class="head">
-        <p class="note">Change a person's role or remove them. Admin accounts can't be edited here.</p>
+        <p class="note">Change a person's role or remove them. You can't change your own account or the built-in admin.</p>
         <button ui-button variant="primary" type="button" (click)="startAdd()"><ui-icon name="plus" /> Add user</button>
       </div>
 
@@ -49,7 +50,7 @@ interface UserRow { id: string; userName: string; email: string; role: string; s
               <ui-status [kind]="u.status === 'Active' ? 'ok' : 'info'">
                 {{ u.status === 'Pending' ? 'Not activated yet' : u.status }}
               </ui-status>
-              @if (u.role !== 'Admin') {
+              @if (canEdit(u)) {
                 <div class="actions">
                   <button ui-button variant="ghost" icon-only type="button" [attr.aria-label]="'Change role for ' + u.userName" (click)="startEdit(u)"><ui-icon name="edit" /></button>
                   <button ui-button variant="ghost" icon-only type="button" [attr.aria-label]="'Delete ' + u.userName" (click)="deleting.set(u)"><ui-icon name="trash" /></button>
@@ -69,7 +70,7 @@ interface UserRow { id: string; userName: string; email: string; role: string; s
           <ui-field label="Username" [error]="errors().userName"><input name="un" [(ngModel)]="form.userName" autocomplete="off" /></ui-field>
           <ui-field label="Email address" [error]="errors().email" hint="The activation code is sent here."><input name="em" type="email" [(ngModel)]="form.email" autocomplete="off" /></ui-field>
         }
-        <ui-field label="Role" [error]="errors().role">
+        <ui-field label="Role" [error]="errors().role" [hint]="isAdminRole() ? 'An admin can change everything, including other accounts.' : ''">
           <select name="role" [ngModel]="form.roleId" (ngModelChange)="setRole($event)">
             @for (r of roles(); track r.id) { <option [value]="r.id">{{ r.name }}</option> }
           </select>
@@ -139,11 +140,17 @@ export class SettingsUsersComponent {
   protected form = { userName: '', email: '', roleId: '', rooms: [] as string[] };
   private readonly formRoleId = signal('');
   protected readonly isChild = computed(() => this.roles().find(r => r.id === this.formRoleId())?.name === 'Child');
+  protected readonly isAdminRole = computed(() => this.roles().find(r => r.id === this.formRoleId())?.name === 'Admin');
+  private readonly me = inject(AuthService).currentUser?.id;
+
+  protected canEdit(u: UserRow): boolean {
+    return u.id !== this.me && u.userName !== 'admin';
+  }
 
   constructor() {
     this.loadUsers();
     this.http.get<Role[]>(`${this.api}/Role?assignableOnly=true`).subscribe({
-      next: r => this.roles.set(r.filter(x => x.name !== 'Admin')),
+      next: r => this.roles.set(r),
       error: () => this.toast.show("Roles couldn't be loaded, so you can't add or change users yet. Refresh to try again.", 'error'),
     });
     this.roleApi.getAvailableRooms().subscribe({ next: r => this.rooms.set(r), error: () => this.toast.show("Rooms couldn't be loaded, so room access can't be set. Refresh to try again.", 'error') });
@@ -161,7 +168,8 @@ export class SettingsUsersComponent {
 
   protected startAdd(): void {
     this.form = { userName: '', email: '', roleId: '', rooms: [] };
-    this.setRole(this.roles()[0]?.id ?? '');
+    // Never start on Admin: that should be a deliberate choice.
+    this.setRole(this.roles().find(r => r.name !== 'Admin')?.id ?? '');
     this.errors.set({});
     this.sheet.set('add');
   }
@@ -227,7 +235,7 @@ export class SettingsUsersComponent {
     this.busy.set(true);
     this.http.put(`${this.api}/Security/user/${u.id}`, payload).subscribe({
       next: () => { this.busy.set(false); this.closeSheet(); this.toast.show(`${u.userName} updated`); this.loadUsers(); },
-      error: () => { this.busy.set(false); this.toast.show(`Couldn't update ${u.userName}. Try again.`, 'error'); },
+      error: err => { this.busy.set(false); this.toast.show(err.error?.message ?? `Couldn't update ${u.userName}. Try again.`, 'error'); },
     });
   }
 

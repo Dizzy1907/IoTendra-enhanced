@@ -31,6 +31,7 @@ namespace IoTendra.Api.Controllers
         }
 
         [HttpGet("{id}/debug")]
+        [Authorize(Roles = "Admin")]
         public async Task<ActionResult> GetDebug(Guid id)
         {
             var context = HttpContext.RequestServices.GetRequiredService<IoTendra.Application.Common.Interfaces.IApplicationDbContext>();
@@ -93,7 +94,8 @@ namespace IoTendra.Api.Controllers
         [HttpPatch("{id}/toggle")]
         public async Task<ActionResult> Toggle(Guid id, [FromBody] ToggleSmartSceneRequestDto request)
         {
-            var success = await _mediator.Send(new IoTendra.Application.Features.SmartScenes.Commands.ToggleScene.ToggleSceneCommand(id, request.IsEnabled));
+            var success = await _mediator.Send(new IoTendra.Application.Features.SmartScenes.Commands.ToggleScene.ToggleSceneCommand(id, request.IsEnabled,
+                Guid.Parse(User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)!.Value)));
             if (!success) return NotFound();
             return Ok(new { id, isEnabled = request.IsEnabled });
         }

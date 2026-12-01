@@ -37,6 +37,11 @@ namespace IoTendra.Tests.Api
             { typeof(RulesController), nameof(RulesController.Update) },
             { typeof(RulesController), nameof(RulesController.Delete) },
             { typeof(SmartScenesController), nameof(SmartScenesController.UpdateRoleAccess) },
+            { typeof(SmartScenesController), nameof(SmartScenesController.GetDebug) },
+            { typeof(RulesController), nameof(RulesController.GetAll) },
+            { typeof(RoleController), nameof(RoleController.GetRooms) },
+            { typeof(RoleController), nameof(RoleController.GetDevices) },
+            { typeof(ReadingsController), nameof(ReadingsController.Create) },
         };
 
         private static IEnumerable<string?> Roles(Type controller, string action) =>
@@ -53,6 +58,10 @@ namespace IoTendra.Tests.Api
         [InlineData(nameof(SmartScenesController.Delete))]
         public void Scene_changes_require_Admin_or_Adult(string action) =>
             Roles(typeof(SmartScenesController), action).Should().Contain("Admin,Adult");
+
+        [Fact]
+        public void Only_Admin_or_Adult_can_silence_the_buzzer() =>
+            Roles(typeof(DashboardController), nameof(DashboardController.ClearBuzzer)).Should().Contain("Admin,Adult");
 
         [Theory]
         [InlineData(typeof(SmartScenesController), nameof(SmartScenesController.Toggle))]

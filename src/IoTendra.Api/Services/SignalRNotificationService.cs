@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.SignalR;
+using Microsoft.EntityFrameworkCore;
 using IoTendra.Api.Hubs;
+using IoTendra.Application.Common;
 using IoTendra.Application.Common.Interfaces;
 using IoTendra.Domain.Entities;
 
@@ -21,30 +23,29 @@ namespace IoTendra.Api.Services
             _context = context;
         }
 
-        public async Task SendSensorUpdate(string deviceName, double value, string unit)
+        public async Task SendAlarm(string ruleName, string message, Device? device)
         {
-            // Frontend'de "ReceiveSensorData" fonksiyonunu tetikler
-            await _hubContext.Clients.All.SendAsync("ReceiveSensorData", new { deviceName, value, unit });
-        }
+            var users = await _context.Users.Include(u => u.UserRole)
+                .Where(u => u.State == UserState.Active)
+                .ToListAsync();
+            var recipients = users.Where(u => AlarmAudience.CanReceive(u, device)).Select(u => u.Id.ToString()).ToList();
 
-        public async Task SendAlarm(string ruleName, string message)
-        {
-            // Frontend'de "ReceiveAlarm" fonksiyonunu tetikler
-            await _hubContext.Clients.All.SendAsync("ReceiveAlarm", new { ruleName, message });
+            await _hubContext.Clients.Users(recipients).SendAsync("ReceiveAlarm", new { ruleName, message });
 
-            // Persist notification to database so it survives page refresh
-            var notification = new Notification
+            // One copy each, so reading or clearing affects only that person. Kept so it survives a page refresh.
+            foreach (var userId in recipients)
             {
-                Id = Guid.NewGuid().ToString(),
-                UserId = "system", // System-wide notification
-                Title = ruleName,
-                Message = message,
-                Type = "alert",
-                CreatedAt = DateTime.UtcNow,
-                IsRead = false
-            };
-
-            _context.Notifications.Add(notification);
+                _context.Notifications.Add(new Notification
+                {
+                    Id = Guid.NewGuid().ToString(),
+                    UserId = userId,
+                    Title = ruleName,
+                    Message = message,
+                    Type = "alert",
+                    CreatedAt = DateTime.UtcNow,
+                    IsRead = false
+                });
+            }
             await _context.SaveChangesAsync(default);
 
             await _auditLog.InsertAsync(new AuditLog(

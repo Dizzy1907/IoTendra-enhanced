@@ -111,8 +111,7 @@ namespace IoTendra.Tests.Application
 
             _db.Devices.Should().ContainSingle();
             _db.Devices.Single().LastSeen.Should().NotBeNull();
-            _alerts.Verify(a => a.SendAlarm("seen", It.IsAny<string>()), Times.Once);
-            _alerts.Verify(a => a.SendSensorUpdate("Door watcher", 1, "bool"), Times.Once);
+            _alerts.Verify(a => a.SendAlarm("seen", It.IsAny<string>(), It.Is<Device>(d => d.Name == "Door watcher")), Times.Once);
         }
 
         [Fact]

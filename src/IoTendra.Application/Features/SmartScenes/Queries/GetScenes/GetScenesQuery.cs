@@ -1,5 +1,6 @@
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using IoTendra.Application.Common;
 using IoTendra.Application.Common.Interfaces;
 using IoTendra.Application.DTOs;
 using System;
@@ -24,8 +25,11 @@ namespace IoTendra.Application.Features.SmartScenes.Queries.GetScenes
     {
         private readonly IApplicationDbContext _context;
 
-        public GetScenesQueryHandler(IApplicationDbContext context)
+        private readonly IPermissionService _permissions;
+
+        public GetScenesQueryHandler(IApplicationDbContext context, IPermissionService permissions)
         {
+            _permissions = permissions;
             _context = context;
         }
 
@@ -39,9 +43,10 @@ namespace IoTendra.Application.Features.SmartScenes.Queries.GetScenes
 
             var allScenes = await _context.SmartScenes.ToListAsync(cancellationToken);
             
-            // Filter scenes based on role access
+            var devices = await _context.Devices.ToListAsync(cancellationToken);
+            var accessible = await _permissions.GetAccessibleDeviceIdsAsync(request.UserId);
             var result = allScenes
-                .Where(scene => scene.IsVisibleTo(user.UserRole))
+                .Where(scene => SceneAccess.CanUse(scene, user.UserRole, devices, accessible))
                 .Select(s => new SmartSceneDto
                 {
                     Id = s.Id,

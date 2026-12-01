@@ -27,10 +27,14 @@ namespace IoTendra.Api.Controllers
         private readonly IMediator _mediator;
         private readonly IoTendra.Application.Interfaces.ICurrentUserService _currentUser;
 
+        private readonly IoTendra.Application.Common.Interfaces.IPermissionService _permissions;
+
         public DevicesController(
-            IMediator mediator, 
-            IoTendra.Application.Interfaces.ICurrentUserService currentUser)
+            IMediator mediator,
+            IoTendra.Application.Interfaces.ICurrentUserService currentUser,
+            IoTendra.Application.Common.Interfaces.IPermissionService permissions)
         {
+            _permissions = permissions;
             _mediator = mediator;
             _currentUser = currentUser;
         }
@@ -110,6 +114,8 @@ namespace IoTendra.Api.Controllers
         public async Task<ActionResult> Control(Guid id, [FromBody] DeviceControlRequestDto request)
         {
             if (ControlDeviceCommand.Wanted(request.Command) == null) return BadRequest(new { message = "Command must be on or off." });
+            if (!await _permissions.CanAccessDeviceAsync(_currentUser.UserId, id))
+                return StatusCode(403, new { message = "This device is not in your rooms." });
             return ToResponse(await _mediator.Send(new ControlDeviceCommand(id, request.Command)), request.Command);
         }
 

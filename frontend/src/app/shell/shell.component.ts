@@ -502,7 +502,7 @@ export class ShellComponent {
   }
 
   protected clearAll(): void {
-    this.dashboard.clearAllNotifications().subscribe({
+    this.dashboard.clearAllNotifications(!this.auth.isChild()).subscribe({
       error: () => this.toast.show('Could not clear notifications. Try again.', 'error'),
     });
   }

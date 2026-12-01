@@ -17,11 +17,18 @@ namespace IoTendra.Api.Controllers
         private readonly ISensorReadingRepository _sensorRepository;
         private readonly IApplicationDbContext _context;
 
+        private readonly IPermissionService _permissions;
+        private readonly IoTendra.Application.Interfaces.ICurrentUserService _currentUser;
+
         public ReadingsController(
-            IMediator mediator, 
+            IMediator mediator,
             ISensorReadingRepository sensorRepository,
-            IApplicationDbContext context)
+            IApplicationDbContext context,
+            IPermissionService permissions,
+            IoTendra.Application.Interfaces.ICurrentUserService currentUser)
         {
+            _permissions = permissions;
+            _currentUser = currentUser;
             _mediator = mediator;
             _sensorRepository = sensorRepository;
             _context = context;
@@ -31,6 +38,7 @@ namespace IoTendra.Api.Controllers
         /// Yeni sensör verisi ekle
         /// </summary>
         [HttpPost]
+        [Authorize(Roles = "Admin")]
         public async Task<ActionResult<Guid>> Create(CreateReadingCommand command)
         {
             var id = await _mediator.Send(command);
@@ -60,7 +68,8 @@ namespace IoTendra.Api.Controllers
             
             var readings = await _sensorRepository.GetByTimeRangeAsync(from, to, calculatedLimit);
             
-            var result = readings.Select(r => new {
+            var mine = await _permissions.GetAccessibleDeviceIdsAsync(_currentUser.UserId);
+            var result = readings.Where(r => mine.Contains(r.DeviceId)).Select(r => new {
                 r.Id,
                 r.Value,
                 r.Unit,
@@ -82,7 +91,8 @@ namespace IoTendra.Api.Controllers
                 .Where(d => d.Name == deviceName)
                 .FirstOrDefaultAsync();
             
-            if (device == null)
+            // Someone else's sensor looks the same as a missing one.
+            if (device == null || !await _permissions.CanAccessDeviceAsync(_currentUser.UserId, device.Id))
                 return NotFound($"Device '{deviceName}' not found");
 
             hours = Math.Clamp(hours, 1, 168);
@@ -102,7 +112,8 @@ namespace IoTendra.Api.Controllers
         [HttpGet("latest")]
         public async Task<ActionResult> GetLatest()
         {
-            var devices = await _context.Devices.ToListAsync();
+            var mine = await _permissions.GetAccessibleDeviceIdsAsync(_currentUser.UserId);
+            var devices = await _context.Devices.Where(d => mine.Contains(d.Id)).ToListAsync();
             var latestReadings = new List<object>();
             
             foreach (var device in devices)

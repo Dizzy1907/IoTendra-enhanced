@@ -92,6 +92,7 @@ namespace IoTendra.Api.Controllers
         /// Clears the buzzer alert on all connected physical devices
         /// </summary>
         [HttpPost("clear-buzzer")]
+        [Authorize(Roles = "Admin,Adult")]
         public async Task<IActionResult> ClearBuzzer()
         {
             try

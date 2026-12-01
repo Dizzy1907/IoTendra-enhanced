@@ -95,25 +95,6 @@ namespace IoTendra.Infrastructure.Services
             return false;
         }
 
-        public async Task<bool> CanControlDeviceAsync(Guid userId, Guid deviceId)
-        {
-            // Check if user has device control permission
-            if (!await HasPermissionAsync(userId, "device:control")) return false;
-
-            var user = await _context.Users.FindAsync(userId);
-            var device = await _context.Devices.FindAsync(deviceId);
-
-            if (user == null || device == null) return false;
-
-            // If user has SubAccount, check if device is assigned to same SubAccount
-            if (user.SubAccountId.HasValue)
-            {
-                return device.SubAccountId == user.SubAccountId;
-            }
-
-            return true;
-        }
-
         public async Task<List<Guid>> GetAccessibleSubAccountsAsync(Guid userId)
         {
             var user = await _context.Users

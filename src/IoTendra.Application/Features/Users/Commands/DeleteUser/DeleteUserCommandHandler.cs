@@ -31,10 +31,20 @@ namespace IoTendra.Application.Features.Users.Commands.DeleteUser
                     return new DeleteUserCommandResponse(false, "User not found");
                 }
 
+                if (user.Id == request.ActorId)
+                {
+                    return new DeleteUserCommandResponse(false, "You can't delete your own account");
+                }
+
                 // Prevent deleting system admin
-                if (user.UserRole?.Name == "Admin" && user.UserName == "admin")
+                if (user.UserName == "admin")
                 {
                     return new DeleteUserCommandResponse(false, "Cannot delete the system admin user");
+                }
+
+                if (await AdminRules.IsLastActiveAdmin(_context, user, cancellationToken))
+                {
+                    return new DeleteUserCommandResponse(false, "The last admin can't be deleted");
                 }
 
                 var userName = user.UserName;

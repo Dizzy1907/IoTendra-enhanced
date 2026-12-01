@@ -2,6 +2,9 @@ import { Injectable, signal, OnDestroy, inject } from '@angular/core';
 import * as signalR from '@microsoft/signalr';
 import { environment } from '../../environments/environment';
 import { DashboardApiService } from './dashboard-api.service';
+import { AuthService } from './auth.service';
+import { ToastService } from '../ui';
+import { distinctUntilChanged, map } from 'rxjs';
 
 export interface AlarmData {
   ruleName: string;
@@ -14,19 +17,34 @@ export interface AlarmData {
 export class SignalRService implements OnDestroy {
   private hubConnection: signalR.HubConnection | null = null;
   private dashboardApi = inject(DashboardApiService);
+  private auth = inject(AuthService);
+  private toast = inject(ToastService);
+  private switching: Promise<unknown> = Promise.resolve();
 
   // Expose latest alarm as a signal for reactive UI
   latestAlarm = signal<AlarmData | null>(null);
 
   constructor() {
-    this.startConnection();
+    // The connection belongs to one signed-in user: on a shared browser the next person must not keep it.
+    this.auth.currentUser$
+      .pipe(map(user => user?.id ?? null), distinctUntilChanged())
+      .subscribe(id => {
+        this.latestAlarm.set(null);
+        this.dashboardApi.resetNotifications();
+        this.toast.toasts.set([]);
+        this.switching = this.switching.then(async () => {
+          await this.hubConnection?.stop();
+          this.hubConnection = null;
+          if (id) this.startConnection();
+        });
+      });
   }
 
   private startConnection(): void {
     const hubUrl = `${environment.apiUrl?.replace('/api', '') || 'http://localhost:5083'}/hubs/iot`;
 
     this.hubConnection = new signalR.HubConnectionBuilder()
-      .withUrl(hubUrl)
+      .withUrl(hubUrl, { accessTokenFactory: () => this.auth.token ?? '' })
       .withAutomaticReconnect()
       .build();
 
@@ -49,11 +67,6 @@ export class SignalRService implements OnDestroy {
 
       // Also refresh from server after a short delay to sync with persisted data
       setTimeout(() => this.dashboardApi.refreshNotifications(), 500);
-    });
-
-    // Listen for sensor updates
-    this.hubConnection.on('ReceiveSensorData', () => {
-      // Sensor data received - handled by UI
     });
   }
 

@@ -163,7 +163,7 @@ namespace IoTendra.Tests.Application
             var id = Add("Garage Main Entry", "garage/door/1");
             (await _commands.RunAutomationAsync(id, true, "Morning")).Should().Be(CommandResult.Blocked);
             _board.Sent.Should().BeEmpty();
-            _alerts.Verify(a => a.SendAlarm("Morning", It.Is<string>(m => m.Contains("stays locked"))), Times.Once);
+            _alerts.Verify(a => a.SendAlarm("Morning", It.Is<string>(m => m.Contains("stays locked")), It.IsAny<Device>()), Times.Once);
 
             (await _commands.RunAutomationAsync(id, false, "Night")).Should().Be(CommandResult.Done);
         }
@@ -187,7 +187,7 @@ namespace IoTendra.Tests.Application
             var id = Add("Kitchen Curtain 1", "kitchen/curtain/1");
             _board.Answer = (_, _) => null;
             await _commands.RunAutomationAsync(id, true, "Good morning");
-            _alerts.Verify(a => a.SendAlarm("Good morning", "Kitchen Curtain 1 did not answer."), Times.Once);
+            _alerts.Verify(a => a.SendAlarm("Good morning", "Kitchen Curtain 1 did not answer.", It.Is<Device>(d => d.Name == "Kitchen Curtain 1")), Times.Once);
         }
     }
 }

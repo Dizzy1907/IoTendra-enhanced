@@ -74,6 +74,11 @@ export class DashboardApiService {
     this.refreshNotifications();
   }
 
+  /** Forgets the previous user's notifications. */
+  resetNotifications() {
+    this._notifications.next([]);
+  }
+
   refreshNotifications() {
     this.http.get<NotificationDto[]>(`${this.apiRoot}/Notification`).subscribe({
       next: (data) => {
@@ -125,10 +130,11 @@ export class DashboardApiService {
     return of<void>(undefined);
   }
 
-  clearAllNotifications(): Observable<void> {
+  /** Clears this user's own list. Only an Admin or Adult may also silence the buzzer. */
+  clearAllNotifications(silenceBuzzer: boolean): Observable<void> {
     this._notifications.next([]);
     // Also clear the buzzer on physical devices
-    this.clearBuzzer().subscribe();
+    if (silenceBuzzer) this.clearBuzzer().subscribe({ error: () => console.warn('Failed to silence the buzzer') });
     return this.http.post<void>(`${this.apiRoot}/Notification/clear-all`, {});
   }
 

@@ -1,11 +1,13 @@
+using IoTendra.Domain.Entities;
+
 namespace IoTendra.Application.Common.Interfaces
 {
     public interface INotificationService
     {
-        // Frontend'e "Yeni veri geldi, grafiği güncelle" demek için
-        Task SendSensorUpdate(string deviceName, double value, string unit);
-        
-        // Frontend'e "Alarm var! Kırmızı ışığı yak" demek için
-        Task SendAlarm(string ruleName, string message);
+        /// <summary>
+        /// Sends an alarm live and stores it, for the people AlarmAudience picks.
+        /// device is what the alarm is about; null when unknown.
+        /// </summary>
+        Task SendAlarm(string ruleName, string message, Device? device);
     }
 }

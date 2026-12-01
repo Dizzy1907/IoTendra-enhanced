@@ -66,9 +66,6 @@ namespace IoTendra.Application.Features.Readings.Commands
                 await _healthRuleService.CreateHealthRulesForDeviceAsync(device, _context);
             }
 
-            // 4. SignalR ile Frontend'e Bildir (Canlı Veri)
-            await _notifier.SendSensorUpdate(device.Name, request.Value, request.Unit);
-
             // 5. Kural Motorunu Çalıştır
             await _ruleEngine.EvaluateRulesAsync(device.Name, request.Value, cancellationToken);
 

@@ -139,14 +139,14 @@ namespace IoTendra.Infrastructure.Services
 
         private async Task<CommandResult> AutomateAsync(Guid deviceId, bool on, string source)
         {
-            string name;
+            Device? target;
             CommandResult result;
             using (var scope = _scopes.CreateScope())
             {
                 var db = scope.ServiceProvider.GetRequiredService<IApplicationDbContext>();
                 var device = await db.Devices.AsNoTracking().FirstOrDefaultAsync(d => d.Id == deviceId);
                 if (device == null) return CommandResult.NotFound;
-                name = device.Name;
+                target = device;
                 // Safety: only a person may unlock a door (ON = unlocked).
                 // The chosen kind decides; only old devices without one are guessed from name and address.
                 var isDoor = device.SensorType != null
@@ -158,7 +158,7 @@ namespace IoTendra.Infrastructure.Services
             }
 
             if (result == CommandResult.Done) result = await SetAsync(deviceId, on);
-            if (result != CommandResult.Done) await AlertAsync(source, Explain(name, result));
+            if (result != CommandResult.Done) await AlertAsync(source, Explain(target.Name, result), target);
             return result;
         }
 
@@ -171,12 +171,12 @@ namespace IoTendra.Infrastructure.Services
             _ => $"{device} could not be changed."
         };
 
-        private async Task AlertAsync(string title, string message)
+        private async Task AlertAsync(string title, string message, Device device)
         {
             try
             {
                 using var scope = _scopes.CreateScope();
-                await scope.ServiceProvider.GetRequiredService<INotificationService>().SendAlarm(title, message);
+                await scope.ServiceProvider.GetRequiredService<INotificationService>().SendAlarm(title, message, device);
             }
             catch (Exception ex)
             {

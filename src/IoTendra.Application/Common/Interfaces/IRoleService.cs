@@ -13,7 +13,6 @@ namespace IoTendra.Application.Common.Interfaces
         Task<List<string>> GetUserPermissionsAsync(Guid userId);
         Task<Role?> GetUserRoleAsync(Guid userId);
         Task<bool> CanManageUserAsync(Guid managerId, Guid targetUserId);
-        Task<bool> CanControlDeviceAsync(Guid userId, Guid deviceId);
         Task<List<Guid>> GetAccessibleSubAccountsAsync(Guid userId);
     }
 

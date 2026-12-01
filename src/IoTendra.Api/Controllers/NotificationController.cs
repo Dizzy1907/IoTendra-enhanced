@@ -19,11 +19,13 @@ namespace IoTendra.Api.Controllers
             _context = context;
         }
 
+        private string CurrentUserId => User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? "";
+
         [HttpGet]
         public async Task<IActionResult> GetNotifications()
         {
             var notifications = await _context.Notifications
-                .Where(n => !n.IsRead)
+                .Where(n => n.UserId == CurrentUserId && !n.IsRead)
                 .OrderByDescending(n => n.CreatedAt)
                 .Take(50)
                 .ToListAsync();
@@ -42,7 +44,7 @@ namespace IoTendra.Api.Controllers
         public async Task<IActionResult> MarkAsRead(string id)
         {
             var notification = await _context.Notifications.FindAsync(id);
-            if (notification == null) return NotFound();
+            if (notification == null || notification.UserId != CurrentUserId) return NotFound();
 
             notification.IsRead = true;
             await _context.SaveChangesAsync(default);
@@ -53,7 +55,7 @@ namespace IoTendra.Api.Controllers
         public async Task<IActionResult> ClearAll()
         {
             var notifications = await _context.Notifications
-                .Where(n => !n.IsRead)
+                .Where(n => n.UserId == CurrentUserId && !n.IsRead)
                 .ToListAsync();
 
             foreach (var n in notifications)

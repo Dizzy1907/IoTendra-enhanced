@@ -58,6 +58,7 @@ namespace IoTendra.Api.Controllers
         /// Gets all rooms for role assignment.
         /// </summary>
         [HttpGet("rooms")]
+        [Authorize(Roles = "Admin")]
         public async Task<ActionResult<IEnumerable<RoomDto>>> GetRooms()
         {
             var rooms = await _roleService.GetAllRoomsAsync();
@@ -74,6 +75,7 @@ namespace IoTendra.Api.Controllers
         /// Gets all devices for role assignment.
         /// </summary>
         [HttpGet("devices")]
+        [Authorize(Roles = "Admin")]
         public async Task<ActionResult<IEnumerable<DeviceDto>>> GetDevices()
         {
             var devices = await _roleService.GetAllDevicesAsync();

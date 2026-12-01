@@ -190,7 +190,7 @@ namespace IoTendra.Application.Common.Services
                             // Send SignalR notification to frontend (Bell)
                             if (allowedMethods.Contains("web"))
                             {
-                                await _notifier.SendAlarm(rule.Name, message);
+                                await _notifier.SendAlarm(rule.Name, message, device);
                             }
 
                             // Activate buzzer on physical devices via MQTT
@@ -205,7 +205,7 @@ namespace IoTendra.Application.Common.Services
                             }
 
                             // Send SMS/Email notifications
-                            await SendNotificationsToAllUsersAsync(rule.Name, message, currentValue, notificationType, true, allowedMethods, cancellationToken);
+                            await SendNotificationsAsync(device, rule.Name, message, currentValue, notificationType, true, allowedMethods, cancellationToken);
                         }
                     }
                 }
@@ -329,10 +329,10 @@ namespace IoTendra.Application.Common.Services
                 var message = GenerateAnomalyMessage(device.SensorType, deviceName, device.Room, lastReading.Value, currentValue, jump);
                 _logger.LogWarning("ANOMALY DETECTED! Device: {DeviceName} | Type: {SensorType} | Jump: {Jump:F2} | Last: {Last} | Current: {Current}",
                     deviceName, device.SensorType, jump, lastReading.Value, currentValue);
-                await _notifier.SendAlarm("Unusual Activity", message);
+                await _notifier.SendAlarm("Unusual Activity", message, device);
 
-                // Send notifications to all users for anomaly alert (always send SMS/Email)
-                await SendNotificationsToAllUsersAsync("Unusual Activity", message, currentValue, "warning", true, new List<string> { "web", "email", "sms" }, cancellationToken);
+                // Anomaly alerts always try SMS and email
+                await SendNotificationsAsync(device, "Unusual Activity", message, currentValue, "warning", true, new List<string> { "web", "email", "sms" }, cancellationToken);
             }
         }
 
@@ -365,11 +365,11 @@ namespace IoTendra.Application.Common.Services
             };
         }
 
-        private async Task SendNotificationsToAllUsersAsync(string ruleName, string message, double value, string notificationType, bool sendSmsEmail, List<string> allowedMethods, CancellationToken cancellationToken)
+        private async Task SendNotificationsAsync(Device? device, string ruleName, string message, double value, string notificationType, bool sendSmsEmail, List<string> allowedMethods, CancellationToken cancellationToken)
         {
-            var users = await _context.Users.ToListAsync(cancellationToken);
+            var users = await _context.Users.Include(u => u.UserRole).ToListAsync(cancellationToken);
 
-            foreach (var user in users)
+            foreach (var user in users.Where(u => AlarmAudience.CanReceive(u, device)))
             {
                 var prefs = GetUserNotificationPreferences(user.Preferences);
 

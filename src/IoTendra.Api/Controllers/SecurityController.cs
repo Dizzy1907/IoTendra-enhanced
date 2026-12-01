@@ -96,11 +96,13 @@ namespace IoTendra.Api.Controllers
             return Ok(new List<object>());
         }
 
+        private Guid CurrentUserId => Guid.Parse(User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)!.Value);
+
         [HttpDelete("user/{id}")]
         [Authorize(Roles = "Admin")]
         public async Task<IActionResult> DeleteUser(Guid id)
         {
-            var command = new IoTendra.Application.Features.Users.Commands.DeleteUser.DeleteUserCommand(id);
+            var command = new IoTendra.Application.Features.Users.Commands.DeleteUser.DeleteUserCommand(id, CurrentUserId);
             var result = await _mediator.Send(command);
 
             if (!result.Success)
@@ -118,7 +120,8 @@ namespace IoTendra.Api.Controllers
             var command = new IoTendra.Application.Features.Users.Commands.UpdateUser.UpdateUserCommand(
                 id,
                 request.RoleId,
-                request.AllowedRoomIds
+                request.AllowedRoomIds,
+                CurrentUserId
             );
             
             var result = await _mediator.Send(command);
