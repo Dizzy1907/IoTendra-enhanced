@@ -47,7 +47,6 @@ Ayrıntılı belgeler İngilizcedir.
 - [Kurulum rehberi](SETUP.md): kurma, ayarlama, çalıştırma ve test
 - [MQTT ve kural referansı](docs/MQTT.md): mesaj biçimleri, alarmlar, cihaz komutları
 - [Arduino rehberi](arduino/README.md): kodlar ve kablolama
-- Projenin [bitirme raporu](docs/IoTendra_Final-Report.docx)
 
 ## Klasör yapısı
 

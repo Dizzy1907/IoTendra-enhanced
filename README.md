@@ -45,7 +45,6 @@ You need the .NET 8 SDK, Node.js and Docker Desktop. The broker passwords and th
 - [Setup guide](SETUP.md): install, configure, run and test
 - [MQTT and rules reference](docs/MQTT.md): message formats, alarms, device commands
 - [Arduino guide](arduino/README.md): sketches and wiring
-- [Final report](docs/IoTendra_Final-Report.docx) of the project
 
 ## Project layout
 
