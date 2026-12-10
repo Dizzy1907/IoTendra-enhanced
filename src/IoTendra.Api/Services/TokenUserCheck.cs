@@ -15,7 +15,8 @@ namespace IoTendra.Api.Services
         {
             if (!Guid.TryParse(token.FindFirstValue(ClaimTypes.NameIdentifier), out var id)) return false;
             var user = await db.Users.Include(u => u.UserRole).FirstOrDefaultAsync(u => u.Id == id, cancellationToken);
-            return user is { State: UserState.Active, UserRole: not null } && user.UserRole.Type.ToString() == token.FindFirstValue(ClaimTypes.Role);
+            return user is { State: UserState.Active, UserRole: not null } && user.UserRole.Type.ToString() == token.FindFirstValue(ClaimTypes.Role)
+                && IoTendra.Application.Common.PasswordStamp.Of(user.PasswordHash) == token.FindFirstValue(IoTendra.Application.Common.PasswordStamp.Claim);
         }
     }
 }

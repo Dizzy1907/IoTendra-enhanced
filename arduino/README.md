@@ -38,9 +38,9 @@ const char* TOPIC_DOOR_COMMAND = "home/commands/hall/door/1";
 const char* TOPIC_NIGHTLIGHT_COMMAND = "home/commands/parent_bedroom/light/3";
 ```
 
-(The complete sketch calls them `TOPIC_DOOR_CMD` and `TOPIC_NIGHTLIGHT_CMD`.) Add the two devices in the app, then replace the part after `home/commands/` with each device's **Board address** from Settings > Devices. The night light address above exists only in the demo home.
+(The complete sketch calls them `TOPIC_DOOR_CMD` and `TOPIC_NIGHTLIGHT_CMD`.) Add the two devices in the app, then replace the part after `home/commands/` with each device's **Board address** from Settings > Devices.
 
-**Sensors** (complete sketch). Add sensors named exactly `Temperature Sensor`, `Humidity Sensor`, `Light Sensor`, `Motion Sensor` and `Garage Motion Sensor`, or change the names in the sketch.
+**Sensors** (complete sketch). Add sensors named exactly `Temperature Sensor`, `Humidity Sensor`, `Light Sensor` and `Motion Sensor`, or change the names in the sketch.
 
 Smoke and water leak sensors are not in these sketches. The [MQTT reference](../docs/MQTT.md) gives the message format and how often to send it.
 

@@ -1,11 +1,10 @@
 // Pure helpers for the profile's notification settings. No imports: `npm test` runs this file directly in Node.
 
-/** Keys the old profile page stored; the server's RuleEngineService reads `notifications`, so names must not change. */
+/** The server's RuleEngineService reads `notifications`, `notifyByEmail` and `notifyBySms` by name. */
 export interface NotificationPrefs {
   notifications: boolean;
   notifyByEmail: boolean;
   notifyBySms: boolean;
-  notifyByWeb: boolean;
   tempUnit: 'C' | 'F';
 }
 
@@ -13,7 +12,6 @@ export const DEFAULT_NOTIFICATIONS: NotificationPrefs = {
   notifications: true,
   notifyByEmail: true,
   notifyBySms: false,
-  notifyByWeb: true,
   tempUnit: 'C',
 };
 
@@ -29,13 +27,12 @@ function parseObject(raw: string | null | undefined): Record<string, unknown> {
 
 export function parseNotificationPrefs(raw: string | null | undefined): NotificationPrefs {
   const p = parseObject(raw);
-  const flag = (k: 'notifications' | 'notifyByEmail' | 'notifyBySms' | 'notifyByWeb') =>
+  const flag = (k: 'notifications' | 'notifyByEmail' | 'notifyBySms') =>
     typeof p[k] === 'boolean' ? (p[k] as boolean) : DEFAULT_NOTIFICATIONS[k];
   return {
     notifications: flag('notifications'),
     notifyByEmail: flag('notifyByEmail'),
     notifyBySms: flag('notifyBySms'),
-    notifyByWeb: flag('notifyByWeb'),
     tempUnit: p['tempUnit'] === 'F' ? 'F' : 'C',
   };
 }

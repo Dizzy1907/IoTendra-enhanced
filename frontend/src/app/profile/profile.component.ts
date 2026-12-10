@@ -7,6 +7,7 @@ import { ThemeService } from '../services/theme.service';
 import { ACCENTS, Accent, ThemeMode } from '../theme/theme-prefs';
 import { UI, ToastService } from '../ui';
 import { NotificationPrefs, parseNotificationPrefs } from './notification-prefs';
+import { environment } from '../../environments/environment';
 
 const MODES = [
   { value: 'light', label: 'Light' },
@@ -33,7 +34,7 @@ const ACCENT_NAMES: Record<Accent, string> = { amber: 'Amber', sage: 'Sage', sky
         <h2 id="h-account">Account</h2>
         <div class="photo">
           @if (user()?.profilePictureUrl) {
-            <img class="avatar" [src]="user()?.profilePictureUrl" alt="Your profile photo" />
+            <img class="avatar" [src]="photoSrc(user()?.profilePictureUrl)" alt="Your profile photo" />
           } @else {
             <span class="avatar initial" aria-hidden="true">{{ initial() }}</span>
           }
@@ -85,7 +86,7 @@ const ACCENT_NAMES: Record<Accent, string> = { amber: 'Amber', sage: 'Sage', sky
           <ui-switch [checked]="notify().notifications" (checkedChange)="saveNotify({ notifications: $event })">
             <span class="master-title">Send me alerts</span>
           </ui-switch>
-          <p class="master-hint">{{ notify().notifications ? 'Choose how you want to hear about them.' : 'Alerts are off. Turn this on to choose how you hear about them.' }}</p>
+          <p class="master-hint">{{ notify().notifications ? 'Alarms always show in the app.' : 'No email or texts. Alarms still show in the app.' }}</p>
         </div>
         @if (!isChild()) {
           <div class="ways" [class.is-open]="notify().notifications" [attr.inert]="notify().notifications ? null : ''">
@@ -96,9 +97,6 @@ const ACCENT_NAMES: Record<Accent, string> = { amber: 'Amber', sage: 'Sage', sky
                 </div>
                 <div class="row">
                   <ui-switch [checked]="notify().notifyBySms" (checkedChange)="saveNotify({ notifyBySms: $event })">By text message</ui-switch>
-                </div>
-                <div class="row">
-                  <ui-switch [checked]="notify().notifyByWeb" (checkedChange)="saveNotify({ notifyByWeb: $event })">In the browser</ui-switch>
                 </div>
               </div>
             </div>
@@ -245,6 +243,11 @@ export class ProfileComponent {
 
   protected userName = this.auth.currentUser?.userName ?? '';
   protected phone = this.auth.currentUser?.phoneNumber ?? '';
+
+  /** Uploaded photos are saved as a path on the API server. */
+  protected photoSrc(url?: string): string | undefined {
+    return url?.startsWith('/') ? new URL(url, environment.apiUrl).href : url;
+  }
   protected nameError = signal('');
   protected saving = signal(false);
   protected uploading = signal(false);

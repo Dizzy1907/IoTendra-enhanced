@@ -26,7 +26,7 @@ export interface CreateSubAccountRequest {
     providedIn: 'root'
 })
 export class SubAccountService {
-    private apiUrl = `${environment.apiUrl || 'http://localhost:5083/api'}/SubAccount`;
+    private apiUrl = `${environment.apiUrl}/SubAccount`;
 
     constructor(private http: HttpClient) { }
 

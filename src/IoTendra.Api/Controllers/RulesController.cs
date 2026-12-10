@@ -29,9 +29,9 @@ namespace IoTendra.Api.Controllers
         /// </summary>
         [HttpGet]
         [Authorize(Roles = "Admin")]
-        public async Task<ActionResult<IEnumerable<AutomationRuleDto>>> GetAll([FromQuery] int page = 1, [FromQuery] int pageSize = 50)
+        public async Task<ActionResult<IEnumerable<AutomationRuleDto>>> GetAll()
         {
-            var result = await _mediator.Send(new GetRulesQuery(page, pageSize));
+            var result = await _mediator.Send(new GetRulesQuery());
             return Ok(result);
         }
 

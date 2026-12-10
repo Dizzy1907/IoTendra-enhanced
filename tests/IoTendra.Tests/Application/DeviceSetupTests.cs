@@ -1,7 +1,6 @@
 using System.Text.Json;
 using IoTendra.Application.Common.Interfaces;
 using IoTendra.Application.Common.Services;
-using IoTendra.Application.Services;
 using IoTendra.Application.DTOs;
 using IoTendra.Application.Features.Devices.Commands.RegisterDevice;
 using IoTendra.Application.Features.Devices.Commands.RemoveDevice;
@@ -51,9 +50,8 @@ namespace IoTendra.Tests.Application
         {
             var readings = new Mock<ISensorReadingRepository>();
             var engine = new RuleEngineService(_db, readings.Object, NullLogger<RuleEngineService>.Instance, _alerts.Object,
-                Mock.Of<IEmailService>(), Mock.Of<ISmsService>(), Mock.Of<IServiceScopeFactory>(), Mock.Of<IMqttPublisher>(),
-                new ConfigurationBuilder().Build(), Mock.Of<IDeviceCommands>());
-            return new CreateReadingCommandHandler(_db, readings.Object, engine, _alerts.Object, Mock.Of<IDeviceHealthRuleService>(), NullLogger<CreateReadingCommandHandler>.Instance)
+                Mock.Of<IEmailService>(), Mock.Of<ISmsService>(), Mock.Of<IMqttPublisher>(), Mock.Of<IDeviceCommands>());
+            return new CreateReadingCommandHandler(_db, readings.Object, engine, _alerts.Object, NullLogger<CreateReadingCommandHandler>.Instance)
                 .Handle(new CreateReadingCommand { DeviceName = sentName, Value = value, Unit = "bool" }, default);
         }
 

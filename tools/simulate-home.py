@@ -13,7 +13,7 @@ import paho.mqtt.client as mqtt
 
 ROOT = Path(__file__).resolve().parent.parent
 API = os.environ.get("IOTENDRA_API", "http://localhost:5083/api")
-ADMIN = (os.environ.get("IOTENDRA_ADMIN_USER", "admin"), os.environ.get("IOTENDRA_ADMIN_PASSWORD", "123456"))
+ADMIN = (os.environ.get("IOTENDRA_ADMIN_USER", "admin"), os.environ.get("IOTENDRA_ADMIN_PASSWORD", ""))
 ROOMS = ["Living Room", "Kitchen", "Bedroom", "Kids Room", "Bathroom"]
 # sensors: suffix, device kind
 KINDS = [("Temp", "Temperature"), ("Humidity", "Humidity"), ("Motion", "Motion"), ("Smoke", "Smoke"),

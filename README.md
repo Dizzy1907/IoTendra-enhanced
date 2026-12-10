@@ -16,7 +16,7 @@ IoTendra started as a final project by three students. The original is at [ahmet
 - **Scenes:** switch several devices at once, by hand or at a set time.
 - **Confirmed control:** a device shows its new state only after its board answers.
 - **Roles:** Admin runs the home, Adult manages scenes, Child sees only the rooms they are allowed to.
-- **Notifications:** in the app, and by email, text message or web push when those are set up.
+- **Notifications:** in the app, and by email or text message when those are set up.
 - **Comfort:** light and dark themes, four accent colours, a colour blindness mode, phone layout, and voice navigation.
 
 ## How it fits together

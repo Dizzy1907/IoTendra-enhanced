@@ -1,4 +1,5 @@
 using IoTendra.Application.Common.Interfaces;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -6,9 +7,9 @@ using Microsoft.Extensions.Logging;
 namespace IoTendra.Infrastructure.Services
 {
     /// <summary>
-    /// Makes the reading index (retrying until MongoDB is there) and once a day deletes old readings and activity-log entries,
-    /// so neither grows without end.
-    /// shortcut: fixed times (readings 90 days, log 180 days); put them in settings if someone needs longer charts.
+    /// Makes the reading index (retrying until MongoDB is there) and once a day deletes old readings, activity-log entries
+    /// and notifications, so none of them grows without end.
+    /// shortcut: fixed times (readings and notifications 90 days, log 180 days); put them in settings if someone needs longer charts.
     /// </summary>
     public class DataMaintenanceService : BackgroundService
     {
@@ -21,6 +22,12 @@ namespace IoTendra.Infrastructure.Services
         {
             _scopes = scopes;
             _logger = logger;
+        }
+
+        public static Task<int> DeleteOldNotificationsAsync(IApplicationDbContext db, DateTime nowUtc, CancellationToken cancellationToken)
+        {
+            var oldest = nowUtc - Readings;
+            return db.Notifications.Where(n => n.CreatedAt < oldest).ExecuteDeleteAsync(cancellationToken);
         }
 
         protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -42,6 +49,7 @@ namespace IoTendra.Infrastructure.Services
                     {
                         var removed = await readings.DeleteOlderThanAsync(DateTime.UtcNow - Readings, stoppingToken);
                         var log = await scope.ServiceProvider.GetRequiredService<IAuditLogRepository>().DeleteOlderThanAsync(DateTime.UtcNow - Log, stoppingToken);
+                        await DeleteOldNotificationsAsync(scope.ServiceProvider.GetRequiredService<IApplicationDbContext>(), DateTime.UtcNow, stoppingToken);
                         lastCleanup = DateTime.UtcNow;
                         _logger.LogInformation("Cleanup: {Readings} old readings and {Log} old log entries deleted", removed, log);
                     }

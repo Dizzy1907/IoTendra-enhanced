@@ -54,14 +54,38 @@ namespace IoTendra.Tests.Application
         [Fact]
         public async Task Seeding_again_does_not_reset_the_admin_password()
         {
-            await DatabaseSeeder.SeedAdminUserAsync(_db);
+            await DatabaseSeeder.SeedAdminUserAsync(_db, "First-pass1");
             var admin = _db.Users.Single(u => u.UserName == "admin");
             admin.SetPassword("changed-by-the-owner");
             await _db.SaveChangesAsync();
 
-            await DatabaseSeeder.SeedAdminUserAsync(_db);
+            await DatabaseSeeder.SeedAdminUserAsync(_db, null);
 
             _db.Users.Single(u => u.UserName == "admin").PasswordHash.Should().Be("changed-by-the-owner");
+        }
+
+        [Fact]
+        public async Task The_first_admin_needs_a_strong_password_from_the_settings()
+        {
+            foreach (var weak in new[] { null, "", "123456" })
+                await FluentActions.Awaiting(() => DatabaseSeeder.SeedAdminUserAsync(_db, weak)).Should().ThrowAsync<InvalidOperationException>();
+            _db.Users.Should().BeEmpty();
+        }
+
+        [Fact]
+        public async Task Someone_who_takes_the_name_admin_is_not_made_an_admin()
+        {
+            await DatabaseSeeder.SeedAdminUserAsync(_db, "First-pass1");
+            var owner = _db.Users.Single(u => u.UserName == "admin");
+            owner.UpdateProfile("owner", null, null);
+            var child = new User("admin", "kid@example.com", _db.Roles.First(r => r.Type == RoleType.Child).Id);
+            _db.Users.Add(child);
+            await _db.SaveChangesAsync();
+
+            await DatabaseSeeder.SeedAdminUserAsync(_db, "First-pass1");
+
+            _db.Users.Single(u => u.Email == "kid@example.com").RoleId.Should().Be(child.RoleId);
+            _db.Users.Should().HaveCount(2);
         }
 
         private LoginCommandHandler Handler(Mock<IPasswordHasher> hasher) =>
@@ -71,6 +95,7 @@ namespace IoTendra.Tests.Application
         {
             new System.Security.Claims.Claim(System.Security.Claims.ClaimTypes.NameIdentifier, user.Id.ToString()),
             new System.Security.Claims.Claim(System.Security.Claims.ClaimTypes.Role, role),
+            new System.Security.Claims.Claim(IoTendra.Application.Common.PasswordStamp.Claim, IoTendra.Application.Common.PasswordStamp.Of(user.PasswordHash)),
         }));
 
         [Fact]
@@ -85,6 +110,11 @@ namespace IoTendra.Tests.Application
 
             (await IoTendra.Api.Services.TokenUserCheck.StillValidAsync(_db, Token(user, "Adult"))).Should().BeTrue();
             (await IoTendra.Api.Services.TokenUserCheck.StillValidAsync(_db, Token(user, "Admin"))).Should().BeFalse("the role changed");
+
+            var before = Token(user, "Adult");
+            user.ChangePassword("another-hash");
+            await _db.SaveChangesAsync();
+            (await IoTendra.Api.Services.TokenUserCheck.StillValidAsync(_db, before)).Should().BeFalse("the password changed");
 
             user.ToggleStatus(false);
             await _db.SaveChangesAsync();
@@ -138,20 +168,6 @@ namespace IoTendra.Tests.Application
             await FluentActions.Awaiting(() => IoTendra.Application.Features.Rules.ActionDeviceCheck.EnsureAsync(_db, "Fn", default))
                 .Should().ThrowAsync<ValidationException>();
         }
-
-        [Theory]
-        [InlineData("https://fcm.googleapis.com/fcm/send/abc", true)]
-        [InlineData("https://updates.push.services.mozilla.com/wpush/v2/abc", true)]
-        [InlineData("https://wns2-par02p.notify.windows.com/w/?token=abc", true)]
-        [InlineData("https://web.push.apple.com/abc", true)]
-        [InlineData("http://fcm.googleapis.com/fcm/send/abc", false)]
-        [InlineData("https://fcm.googleapis.com.evil.example/abc", false)]
-        [InlineData("https://192.168.1.10/abc", false)]
-        [InlineData("https://localhost/abc", false)]
-        [InlineData("https://user@fcm.googleapis.com/abc", false)]
-        [InlineData("not a url", false)]
-        public void Push_endpoints_are_only_the_real_push_services(string endpoint, bool allowed) =>
-            IoTendra.Api.Services.PushEndpoint.IsAllowed(endpoint).Should().Be(allowed);
 
         [Theory]
         [InlineData("Value > 30", true)]
@@ -269,7 +285,7 @@ namespace IoTendra.Tests.Application
             await _db.SaveChangesAsync();
             var profile = Profile(user);
             Task<IActionResult> Change(string current, string next) =>
-                profile.ChangePassword(new ChangePasswordRequest { CurrentPassword = current, NewPassword = next }, hasher, rules);
+                profile.ChangePassword(new ChangePasswordRequest { CurrentPassword = current, NewPassword = next }, hasher, rules, Mock.Of<IJwtTokenGenerator>());
 
             (await Change("123456", "short")).Should().BeOfType<BadRequestObjectResult>("the new one is weak");
             (await Change("wrong", "Better-pass1")).Should().BeOfType<BadRequestObjectResult>("not 401, which would sign the person out");
@@ -280,6 +296,22 @@ namespace IoTendra.Tests.Application
 
             for (var i = 0; i < 5; i++) await Change("wrong", "Other-pass1");
             Body(await Change("Better-pass1", "Other-pass1")).Should().Contain("Too many");
+        }
+
+        [Fact]
+        public async Task A_scene_hidden_from_a_role_cannot_be_deleted_by_it()
+        {
+            var role = new Role("Adult", RoleType.Adult, "adult");
+            var user = new User("sc", "sc@example.com", role.Id);
+            var scene = new SmartScene("Secret", "Hall", SceneTemplateType.Custom, Guid.Empty, "ON", "");
+            scene.UpdateAllowedRoles(new[] { Guid.NewGuid() });
+            _db.Roles.Add(role);
+            _db.Users.Add(user);
+            _db.SmartScenes.Add(scene);
+            await _db.SaveChangesAsync();
+            var controller = new SmartScenesController(Mock.Of<MediatR.IMediator>()) { ControllerContext = Profile(user).ControllerContext };
+
+            (await controller.Delete(scene.Id, _db)).Should().BeOfType<NotFoundResult>();
         }
 
         private ProfileController Profile(User user) => new(_db, Mock.Of<Microsoft.AspNetCore.Hosting.IWebHostEnvironment>())

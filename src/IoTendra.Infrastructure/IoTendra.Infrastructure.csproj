@@ -24,7 +24,6 @@
     <PackageReference Include="MQTTnet.Extensions.ManagedClient" Version="4.3.6" />
     <PackageReference Include="NCrontab" Version="3.4.0" />
     <PackageReference Include="Twilio" Version="7.14.1" />
-    <PackageReference Include="WebPush" Version="1.0.12" />
   </ItemGroup>
 
   <PropertyGroup>

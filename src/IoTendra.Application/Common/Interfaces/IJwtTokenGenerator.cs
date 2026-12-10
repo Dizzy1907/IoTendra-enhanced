@@ -6,6 +6,6 @@ namespace IoTendra.Application.Common.Interfaces
     /// </summary>
     public interface IJwtTokenGenerator
     {
-        string GenerateToken(string userId, string email, string userName, string role, long? signedInAt = null);
+        string GenerateToken(string userId, string email, string userName, string role, string passwordStamp, long? signedInAt = null);
     }
 }

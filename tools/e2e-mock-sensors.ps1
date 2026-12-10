@@ -5,7 +5,7 @@
 param(
   [string]$Api = 'http://localhost:5083/api',
   [string]$AdminUser = 'admin',
-  [string]$AdminPassword = $(if ($env:IOTENDRA_ADMIN_PASSWORD) { $env:IOTENDRA_ADMIN_PASSWORD } else { '123456' })
+  [string]$AdminPassword = $env:IOTENDRA_ADMIN_PASSWORD
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot

@@ -22,7 +22,7 @@ interface UserRow { id: string; userName: string; email: string; role: string; s
       <app-settings-roles />
     } @else {
       <div class="head">
-        <p class="note">Change a person's role or remove them. You can't change your own account or the built-in admin.</p>
+        <p class="note">Change a person's role or remove them. You can't change your own account.</p>
         <button ui-button variant="primary" type="button" (click)="startAdd()"><ui-icon name="plus" /> Add user</button>
       </div>
 
@@ -122,7 +122,7 @@ export class SettingsUsersComponent {
   private readonly toast = inject(ToastService);
   private readonly view = inject(ChangeDetectorRef);
   private readonly roleApi = inject(RoleService);
-  private readonly api = `${environment.apiUrl || 'http://localhost:5083/api'}`;
+  private readonly api = `${environment.apiUrl}`;
 
   protected readonly tabs = [{ value: 'users', label: 'Users' }, { value: 'roles', label: 'Roles' }];
   protected readonly tab = signal(recall<string>('users.tab', 'users'));
@@ -149,7 +149,7 @@ export class SettingsUsersComponent {
   private readonly me = inject(AuthService).currentUser?.id;
 
   protected canEdit(u: UserRow): boolean {
-    return u.id !== this.me && u.userName !== 'admin';
+    return u.id !== this.me;
   }
 
   constructor() {

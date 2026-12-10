@@ -39,7 +39,7 @@ namespace IoTendra.Infrastructure.Services
             var fromEmail = _configuration["Email:FromEmail"];
             var fromPassword = _configuration["Email:FromPassword"];
             var enableSsl = bool.Parse(_configuration["Email:EnableSsl"] ?? "true");
-            var supportRecipient = _configuration["Email:SupportRecipient"] ?? "iotendra@example.com";
+            var supportRecipient = _configuration["Email:SupportRecipient"] ?? "";
 
             if (string.IsNullOrEmpty(fromEmail) || string.IsNullOrEmpty(fromPassword))
             {
@@ -116,23 +116,13 @@ namespace IoTendra.Infrastructure.Services
                     IsBodyHtml = true
                 };
 
-                mailMessage.To.Add(settings.SupportRecipient);
+                // No address set: it goes to the home's own mailbox.
+                mailMessage.To.Add(string.IsNullOrWhiteSpace(settings.SupportRecipient) ? settings.FromEmail : settings.SupportRecipient);
                 mailMessage.ReplyToList.Add(new MailAddress(userEmail));
 
                 await client.SendMailAsync(mailMessage);
                 _logger.LogInformation("Support email sent successfully");
 
-                // 2. Send Confirmation to User
-                var confirmationMessage = new MailMessage
-                {
-                    From = new MailAddress(settings.FromEmail, "IoTendra Support"),
-                    Subject = "We've received your ticket - IoTendra Support",
-                    Body = _templateRenderer.RenderSupportConfirmation(title),
-                    IsBodyHtml = true
-                };
-                confirmationMessage.To.Add(userEmail);
-                await client.SendMailAsync(confirmationMessage);
-                _logger.LogInformation("Confirmation email sent to user");
             }
             catch (Exception ex)
             {

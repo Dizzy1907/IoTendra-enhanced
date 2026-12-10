@@ -1,3 +1,4 @@
+import { environment } from '../../environments/environment';
 import { Injectable, InjectionToken, Optional, Inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Router } from '@angular/router';
@@ -81,7 +82,7 @@ export class AuthService {
     private router: Router,
     @Optional() @Inject(API_BASE_URL) baseUrl?: string
   ) {
-    const normalizedBase = (baseUrl ?? 'http://localhost:5083').replace(/\/+$/, '');
+    const normalizedBase = (baseUrl ?? environment.apiUrl.replace(/\/api$/, '')).replace(/\/+$/, '');
     this.authRoot = `${normalizedBase}/api/auth`;
     this.keepSignedIn();
   }
@@ -139,7 +140,9 @@ export class AuthService {
   }
 
   changePassword(currentPassword: string, newPassword: string): Observable<unknown> {
-    return this.http.post(this.authRoot.replace('/auth', '/profile/password'), { currentPassword, newPassword });
+    // The old token stops working with the old password, so keep the new one the server sends back.
+    return this.http.post<{ token: string }>(this.authRoot.replace('/auth', '/profile/password'), { currentPassword, newPassword })
+      .pipe(tap(r => localStorage.setItem(this.STORAGE_TOKEN, r.token)));
   }
 
   uploadPhoto(file: File): Observable<{ url: string }> {

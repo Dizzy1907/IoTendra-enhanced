@@ -16,7 +16,7 @@ IoTendra, üç öğrencinin bitirme projesi olarak başladı. Orijinal proje: [a
 - **Sahneler:** birkaç cihazı birden, elle veya belirli bir saatte değiştirir.
 - **Onaylı kontrol:** bir cihaz, yeni durumunu ancak kartı cevap verdikten sonra gösterir.
 - **Roller:** Admin evi yönetir, Adult sahneleri yönetir, Child yalnızca izin verilen odaları görür.
-- **Bildirimler:** uygulama içinde; ayarlandıysa e-posta, SMS veya web push ile de.
+- **Bildirimler:** uygulama içinde; ayarlandıysa e-posta veya SMS ile de.
 - **Kolaylık:** açık ve koyu tema, dört vurgu rengi, renk körlüğü modu, telefon görünümü ve sesli gezinme.
 
 ## Parçalar nasıl bağlanır

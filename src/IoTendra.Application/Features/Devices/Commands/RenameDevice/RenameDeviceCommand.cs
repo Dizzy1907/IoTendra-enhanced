@@ -34,12 +34,16 @@ namespace IoTendra.Application.Features.Devices.Commands.RenameDevice
             var device = await _context.Devices.FirstOrDefaultAsync(d => d.Id == request.DeviceId, cancellationToken);
             if (device == null) return false;
 
-            var wanted = request.NewName.Trim().ToLowerInvariant();
-            if (wanted.Length == 0 || await _context.Devices.AnyAsync(d => d.Id != device.Id && d.Name.ToLower() == wanted, cancellationToken))
+            // The same rules as adding a device (RegisterDeviceCommand).
+            var newName = request.NewName.Trim();
+            var lower = newName.ToLowerInvariant();
+            var sensorAddress = "home/" + newName;
+            if (newName.Length is 0 or > 60 || await _context.Devices.AnyAsync(
+                    d => d.Id != device.Id && (d.Name.ToLower() == lower || d.MqttTopic == sensorAddress), cancellationToken))
                 return false;
 
             var oldName = device.Name;
-            device.Rename(request.NewName);
+            device.Rename(newName);
 
             // Update related automation rules to preserve logic
             var relatedRules = await _context.AutomationRules
@@ -49,7 +53,7 @@ namespace IoTendra.Application.Features.Devices.Commands.RenameDevice
 
             foreach (var rule in relatedRules)
             {
-                rule.UpdateDeviceReference(oldName, request.NewName);
+                rule.UpdateDeviceReference(oldName, newName);
             }
 
             await _context.SaveChangesAsync(cancellationToken);

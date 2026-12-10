@@ -23,6 +23,7 @@
  */
 
 #include <WiFi.h>
+#include <Preferences.h>
 #include <PubSubClient.h>
 #include <ESP32Servo.h>
 #include <ArduinoJson.h>
@@ -80,6 +81,7 @@ Adafruit_BME280 bme;  // I2C sensor
 // ==================== STATE VARIABLES ====================
 // Actuator states
 bool doorOpen = false;
+Preferences saved;  // keeps the door state through a power cut
 bool nightLightOn = false;
 bool alertActive = false;
 
@@ -104,6 +106,8 @@ const unsigned long MOTION_HOLD_TIME = 2000;     // Keep motion active for 2 sec
 
 // ==================== SETUP ====================
 void setup() {
+  saved.begin("iotendra");
+  doorOpen = saved.getBool("door", false);
   Serial.begin(115200);
   delay(1000);
 
@@ -411,7 +415,7 @@ void publishMotionEvent(bool detected) {
   if (!mqttClient.connected()) return;
 
   StaticJsonDocument<128> doc;
-  doc["DeviceName"] = "Garage Motion Sensor";  // Match your device name in IoTendra
+  doc["DeviceName"] = "Motion Sensor";  // Match your device name in IoTendra
   doc["motion"] = detected ? 1 : 0;
 
   char buffer[128];
@@ -481,12 +485,15 @@ void handleDoorCommand(const char* command) {
   }
 
   if (shouldChange) {
+    // Saved as open before opening and as closed only after closing, so a power cut halfway reads as open.
+    if (doorOpen) saved.putBool("door", true);
     doorServo.attach(SERVO_PIN);
     doorServo.write(targetSpeed);
     delay(SERVO_ROTATION_TIME);
     doorServo.write(SERVO_STOP);
     delay(50); // Small buffer to ensure stop signal is processed
     doorServo.detach();
+    if (!doorOpen) saved.putBool("door", false);
     Serial.println("   ✓ Movement complete (Servo Detached)");
   }
 

@@ -39,11 +39,12 @@ Create `src/IoTendra.Api/appsettings.Development.local.json` (not stored in git)
 ```json
 {
   "Jwt": { "Key": "at least 32 random characters" },
-  "Mqtt": { "Password": "ADMIN_PASSWORD" }
+  "Mqtt": { "Password": "ADMIN_PASSWORD" },
+  "Admin": { "InitialPassword": "YOUR_FIRST_SIGN_IN_PASSWORD" }
 }
 ```
 
-The API does not start without these two. It does not read `.env` files.
+The API does not start without the first two. A new database also needs `Admin:InitialPassword`: at least 8 characters, with a capital letter, a small letter, a number and a symbol. It is used once, to create the `admin` account. The API does not read `.env` files.
 
 ## 4. Start the broker and the database
 
@@ -81,9 +82,7 @@ npm install
 npm start
 ```
 
-Open http://localhost:4200 and sign in as `admin` with the password `123456`.
-
-**Change this password straight away**, under Profile in the account menu. Anyone who knows the default can sign in until you do. The pretend house and end-to-end check below then need your password in the `IOTENDRA_ADMIN_PASSWORD` environment variable.
+Open http://localhost:4200 and sign in as `admin` with the password you set as `Admin:InitialPassword`. You can change it under Profile in the account menu; that signs out your other devices. The pretend house and end-to-end check below need it in the `IOTENDRA_ADMIN_PASSWORD` environment variable.
 
 A new home is empty. Add rooms, then devices under **Settings > Devices**.
 
@@ -94,14 +93,34 @@ Set these in the secrets file, or as environment variables with `__` in place of
 | Setting | What it does |
 |---|---|
 | `Email:FromEmail`, `Email:FromPassword` | Sends activation codes and alerts. Use a Gmail app password. **Without it, new users cannot activate their account.** |
-| `Email:SupportRecipient` | Where the Support page sends messages |
+| `Email:SupportRecipient` | Where the Support page sends messages (empty: to `Email:FromEmail`) |
 | `Twilio:AccountSid`, `Twilio:AuthToken`, `Twilio:FromNumber` | Text message alerts |
-| `WebPush:PublicKey`, `WebPush:PrivateKey`, `WebPush:Subject` | Browser push notifications |
-| `HomeTimeZone` | Time zone for timed scenes (default `Europe/Istanbul`; empty means the server's own) |
-| `DemoData` | `true` fills an empty home with demo rooms and devices |
+| `HomeTimeZone` | Time zone for timed scenes and alert emails (default `Europe/Istanbul`; empty means the server's own) |
 | `Mqtt:Host`, `Mqtt:Port`, `Mqtt:ReplyTimeoutSeconds` | Broker address, and how long to wait for a board to answer |
-| `CORS:AllowedOrigins` | Web addresses allowed to call the API in production |
+| `CORS:AllowedOrigins` | Extra web addresses allowed to call the API (see below for a phone) |
 | `Proxy:KnownAddresses` | Your reverse proxy's addresses, so the sign-in limit counts the real caller |
+
+## Open it on a phone
+
+This works on your home network only, over plain `http`, so use it on a network you trust. Find this computer's address with `ipconfig` (for example `192.168.1.20`) and add the page's address to the secrets file:
+
+```json
+"CORS": { "AllowedOrigins": [ "http://192.168.1.20:4200" ] }
+```
+
+Start the API so other devices can reach it:
+
+```powershell
+dotnet run --project src/IoTendra.Api --urls http://0.0.0.0:5083
+```
+
+Start the web app the same way, from `frontend`:
+
+```powershell
+npm start -- --host 0.0.0.0
+```
+
+Allow both through the Windows firewall if asked, then open `http://192.168.1.20:4200` on the phone.
 
 ## Test it
 

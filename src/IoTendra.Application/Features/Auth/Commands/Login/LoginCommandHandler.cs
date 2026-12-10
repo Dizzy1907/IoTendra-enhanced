@@ -1,3 +1,4 @@
+using IoTendra.Application.Common;
 using MediatR;
 using IoTendra.Application.Common.Interfaces;
 using IoTendra.Application.Common.Exceptions;
@@ -110,7 +111,8 @@ namespace IoTendra.Application.Features.Auth.Commands.Login
                 user.Id.ToString(),
                 user.Email,
                 user.UserName,
-                user.UserRole.Type.ToString() // Admin, Adult or Child: what the role works like, so a renamed or custom role keeps its access
+                user.UserRole.Type.ToString(), // Admin, Adult or Child: what the role works like, so a renamed or custom role keeps its access
+                PasswordStamp.Of(user.PasswordHash)
             );
 
             // 7. Audit successful login

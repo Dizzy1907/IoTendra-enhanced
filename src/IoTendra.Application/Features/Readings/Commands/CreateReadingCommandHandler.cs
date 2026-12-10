@@ -6,7 +6,6 @@ using IoTendra.Domain.Entities;
 using IoTendra.Application.Common.Interfaces;
 using Microsoft.EntityFrameworkCore;
 using IoTendra.Application.Common.Services;
-using IoTendra.Application.Services;
 
 namespace IoTendra.Application.Features.Readings.Commands
 {
@@ -16,7 +15,6 @@ namespace IoTendra.Application.Features.Readings.Commands
         private readonly ISensorReadingRepository _sensorRepository;
         private readonly RuleEngineService _ruleEngine;
         private readonly INotificationService _notifier;
-        private readonly IDeviceHealthRuleService _healthRuleService;
 
         private readonly ILogger<CreateReadingCommandHandler> _logger;
 
@@ -25,7 +23,6 @@ namespace IoTendra.Application.Features.Readings.Commands
             ISensorReadingRepository sensorRepository,
             RuleEngineService ruleEngine, 
             INotificationService notifier,
-            IDeviceHealthRuleService healthRuleService,
             ILogger<CreateReadingCommandHandler> logger)
         {
             _logger = logger;
@@ -33,7 +30,6 @@ namespace IoTendra.Application.Features.Readings.Commands
             _sensorRepository = sensorRepository;
             _ruleEngine = ruleEngine;
             _notifier = notifier;
-            _healthRuleService = healthRuleService;
         }
 
         // The board keeps sending its first name, so match that fixed address before the (renamable) name.
@@ -100,6 +96,8 @@ namespace IoTendra.Application.Features.Readings.Commands
                 }
                                 
                 _context.Devices.Add(device);
+                // The alert when a sensor goes quiet (see OfflineSensors).
+                _context.AutomationRules.Add(AutomationRule.CreateHealthCheckRule(device.Name, 5));
                 isNewDevice = true;
             }
             
@@ -131,13 +129,7 @@ namespace IoTendra.Application.Features.Readings.Commands
                 _logger.LogError(ex, "Reading of {Device} was not stored", device.Name);
             }
 
-            // 4. Yeni cihaz ise health check rules oluştur
-            if (isNewDevice)
-            {
-                await _healthRuleService.CreateHealthRulesForDeviceAsync(device, _context);
-            }
-
-            // 5. Kural Motorunu Çalıştır
+            // 4. Kural Motorunu Çalıştır
             var alreadyAlarmed = request.SafetyKind != null && request.Value > 0;
             await _ruleEngine.EvaluateRulesAsync(device.Name, request.Value, cancellationToken, alreadyAlarmed);
 

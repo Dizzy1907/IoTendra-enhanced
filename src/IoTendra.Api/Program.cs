@@ -12,13 +12,11 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 using System.Text;
 using Serilog;
-using FluentValidation;
 using MongoDB.Driver;
 using IoTendra.Infrastructure.Persistence.Mongo;
 using IoTendra.Api.Middleware;
 using IoTendra.Domain.Entities;
 using AspNetCoreRateLimit;
-using IoTendra.Infrastructure.Utils;
 using MediatR;
 
 // Serilog Yapılandırması
@@ -52,14 +50,16 @@ builder.Services.AddCors(options =>
             if (builder.Environment.IsDevelopment())
             {
                 // Development: Allow multiple localhost ports for testing
-                corsBuilder.WithOrigins(
-                    "http://localhost:4200", 
-                    "http://localhost:4201", 
-                    "http://localhost:4202", 
+                // CORS:AllowedOrigins adds more, e.g. this computer's address on the home network (see SETUP.md).
+                corsBuilder.WithOrigins(new[]
+                {
+                    "http://localhost:4200",
+                    "http://localhost:4201",
+                    "http://localhost:4202",
                     "http://localhost:41103",
                     "http://localhost:49672",
                     "http://127.0.0.1:5500"
-                )
+                }.Concat(builder.Configuration.GetSection("CORS:AllowedOrigins").Get<string[]>() ?? Array.Empty<string>()).ToArray())
                 .AllowAnyHeader()
                 .AllowAnyMethod()
                 .AllowCredentials();
@@ -85,11 +85,12 @@ builder.Services.AddCors(options =>
 
 // SQLite Veritabanı Bağlantısı (Reference Data: Device, User, AutomationRule)
 // Bağlantı dizesi appsettings.json dosyasından okunmalıdır.
-var connectionString = builder.Configuration.GetConnectionString("DefaultConnection") 
-                      ?? "Data Source=IoTendra_Local.db";
+// Read when first needed, not here: tests replace it after this line has run.
+static string Sqlite(IServiceProvider services) =>
+    services.GetRequiredService<IConfiguration>().GetConnectionString("DefaultConnection") ?? "Data Source=IoTendra_Local.db";
 
-builder.Services.AddDbContext<ApplicationDbContext>(options =>
-    options.UseSqlite(connectionString,
+builder.Services.AddDbContext<ApplicationDbContext>((services, options) =>
+    options.UseSqlite(Sqlite(services),
         b => b.MigrationsAssembly("IoTendra.Infrastructure")));
 
 // --- MongoDB Configuration (High-Frequency Data: SensorReading, AuditLog) ---
@@ -112,10 +113,8 @@ builder.Services.AddScoped<IAuditLogRepository, MongoAuditLogRepository>();
 builder.Services.AddScoped<IApplicationDbContext>(provider => provider.GetRequiredService<ApplicationDbContext>());
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<IoTendra.Application.Interfaces.ICurrentUserService, IoTendra.Infrastructure.Services.CurrentUserService>();
-builder.Services.AddScoped<ISubAccountService, SubAccountService>();
 
 // Role-based authorization services
-builder.Services.AddScoped<IoTendra.Application.Common.Interfaces.IAuthorizationService, IoTendra.Infrastructure.Services.AuthorizationService>();
 builder.Services.AddScoped<IRoleService, IoTendra.Infrastructure.Services.RoleService>();
 builder.Services.AddScoped<IPermissionService, IoTendra.Infrastructure.Services.PermissionService>();
 
@@ -149,31 +148,23 @@ builder.Services.AddMediatR(cfg =>
     
     // Register pipeline behaviors (order matters - they execute in registration order)
     cfg.AddBehavior(typeof(IPipelineBehavior<,>), typeof(IoTendra.Application.Common.Behaviors.PerformanceBehavior<,>));
-    cfg.AddBehavior(typeof(IPipelineBehavior<,>), typeof(IoTendra.Application.Common.Behaviors.ValidationBehavior<,>));
     cfg.AddBehavior(typeof(IPipelineBehavior<,>), typeof(IoTendra.Application.Common.Behaviors.ExceptionHandlingBehavior<,>));
 });
 builder.Services.AddScoped<RuleEngineService>();
-builder.Services.AddScoped<IoTendra.Application.Services.IDeviceHealthRuleService, IoTendra.Application.Services.DeviceHealthRuleService>();
 
-// FluentValidation
-builder.Services.AddValidatorsFromAssemblyContaining<IoTendra.Application.Features.Auth.Validators.RegisterRequestValidator>();
 
 
 // --- 2. JWT Authentication ---
-builder.Services.AddScoped<ISecurityService, SecurityService>();
 builder.Services.AddScoped<JwtService>();
 
 // Email Service
 builder.Services.AddScoped<IEmailService, IoTendra.Infrastructure.Services.EmailService>();
 builder.Services.AddScoped<ISmsService, IoTendra.Infrastructure.Services.TwilioSmsService>();
-builder.Services.AddScoped<IWebPushService, IoTendra.Infrastructure.Services.WebPushService>();
-builder.Services.AddScoped<IoTendra.Infrastructure.Services.UserManagementService>();
 
 // Security Services
 builder.Services.AddScoped<IoTendra.Application.Common.Interfaces.IPasswordHasher, IoTendra.Infrastructure.Services.BcryptPasswordHasher>();
 builder.Services.AddScoped<IoTendra.Application.Common.Interfaces.IPasswordValidator, IoTendra.Infrastructure.Services.PasswordValidator>();
 builder.Services.AddScoped<IoTendra.Application.Common.Interfaces.IJwtTokenGenerator, JwtService>();
-builder.Services.AddScoped<IoTendra.Application.Common.Services.ISecureTokenGenerator, IoTendra.Application.Common.Services.SecureTokenGenerator>();
 builder.Services.AddScoped<IoTendra.Infrastructure.Services.IEmailTemplateRenderer, IoTendra.Infrastructure.Services.EmailTemplateRenderer>();
 
 // --- SECURITY: Validate Critical Environment Variables ---
@@ -271,7 +262,7 @@ builder.Services.AddSwaggerGen(options =>
 
 // Health Checks
 builder.Services.AddHealthChecks()
-    .AddSqlite(connectionString, name: "database");
+    .AddSqlite(builder.Configuration.GetConnectionString("DefaultConnection") ?? "Data Source=IoTendra_Local.db", name: "database");
 
 var app = builder.Build();
 
@@ -286,50 +277,9 @@ using (var scope = app.Services.CreateScope())
         // Builds a new database, or upgrades an old one with the migrations. A file made by an older EnsureCreated build has no history: delete it once.
         context.Database.Migrate();
 
-        // 0. Cleanup Legacy Rooms
-        
-        // Seed Permissions (Critical for Role Editing)
+        // Not caught: a new home without an admin must stop with the reason, not run with nobody able to sign in.
+        await DatabaseSeeder.SeedAdminUserAsync(context, app.Configuration["Admin:InitialPassword"]);
 
-        var logger = services.GetRequiredService<ILogger<Program>>();
-
-        // Seed system roles if none exist
-        try {
-            var roleService = services.GetRequiredService<IRoleService>();
-            await roleService.InitializeSystemRolesAsync();
-        } catch (Exception ex) {
-            logger.LogWarning(ex, "Failed to initialize system roles");
-        }
-
-        // Seed admin user
-        try {
-            await DatabaseSeeder.SeedAdminUserAsync(context);
-        } catch (Exception ex) {
-            logger.LogWarning(ex, "Failed to seed admin user");
-        }
-
-        // Demo rooms, devices, readings and scenes (the 3D-model home). A real home starts empty.
-        if (app.Configuration.GetValue<bool>("DemoData"))
-        {
-            // Seed Devices and Mock Readings
-            try {
-                await DatabaseSeeder.SeedDevicesAsync(context);
-            } catch (Exception ex) {
-                logger.LogWarning(ex, "Failed to seed devices");
-            }
-
-            try {
-                var sensorRepo = services.GetRequiredService<ISensorReadingRepository>();
-                await DatabaseSeeder.SeedReadingsAsync(context, sensorRepo);
-            } catch (Exception ex) {
-                logger.LogWarning(ex, "Failed to seed readings");
-            }
-
-            try {
-                await DatabaseSeeder.SeedSmartScenesAsync(context);
-            } catch (Exception ex) {
-                logger.LogWarning(ex, "Failed to seed smart scenes");
-            }
-        }
     }
     catch (Exception ex)
     {

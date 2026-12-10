@@ -18,7 +18,7 @@ namespace IoTendra.Domain.Entities
         public bool IsActive { get; private set; }
         public bool IsSystemRule { get; private set; }    // System-managed health check rules
         
-        // Motion detection notification throttling
+        // Unused. The columns stay: dropping them needs a migration.
         public DateTime? AlertStartedAt { get; private set; }      // When continuous alert started 
         public int AlertTriggerCount { get; private set; }         // Number of times triggered in current alert session
         public DateTime? LastSmsEmailSentAt { get; private set; } // Last time SMS/Email were sent
@@ -49,6 +49,7 @@ namespace IoTendra.Domain.Entities
             ActionParameters = actionParameters ?? "{}";
             CooldownSeconds = cooldownSeconds;
             ConditionLogic = conditionLogic;
+            LastTriggeredAt = null; // see RuleEngineService: a changed rule starts afresh
         }
 
         public void SetTimeBasedTrigger(string cronExpression)
@@ -98,37 +99,6 @@ namespace IoTendra.Domain.Entities
             IsActive = isActive;
         }
         
-        public void StartAlert()
-        {
-            AlertStartedAt = DateTime.UtcNow;
-            AlertTriggerCount = 1;
-            LastSmsEmailSentAt = DateTime.UtcNow;
-        }
-        
-        public void IncrementAlertCount()
-        {
-            AlertTriggerCount++;
-        }
-        
-        public void ClearAlert()
-        {
-            AlertStartedAt = null;
-            AlertTriggerCount = 0;
-            LastSmsEmailSentAt = null;
-        }
-        
-        public void UpdateLastSmsEmailSent()
-        {
-            LastSmsEmailSentAt = DateTime.UtcNow;
-        }
-        
-        public bool ShouldSendSmsEmail()
-        {
-            // Send if this is the first alert, or if 30 seconds have passed
-            if (LastSmsEmailSentAt == null) return true;
-            return (DateTime.UtcNow - LastSmsEmailSentAt.Value).TotalSeconds >= 30;
-        }
-
         public static AutomationRule CreateHealthCheckRule(string deviceName, int maxInactiveMinutes = 5)
         {
             var rule = new AutomationRule(
@@ -141,23 +111,6 @@ namespace IoTendra.Domain.Entities
             rule.Type = RuleType.HealthCheck;
             rule.ActionParameters = $"{{\"deviceName\": \"{deviceName}\", \"maxInactiveMinutes\": {maxInactiveMinutes}}}";
             rule.CooldownSeconds = 300;
-            rule.IsSystemRule = true;
-            return rule;
-        }
-
-        public static AutomationRule CreateAnomalyDetectionRule(string deviceName, double minValue, double maxValue)
-        {
-            var rule = new AutomationRule(
-                name: $"{deviceName} - Anomaly Detection",
-                triggerDevice: deviceName,
-                condition: $"Value < {minValue} OR Value > {maxValue}",
-                actionDevice: "SystemAlert",
-                action: "sensor_anomaly"
-            );
-            rule.Type = RuleType.HealthCheck;
-            rule.ConditionLogic = ConditionLogic.Or;
-            rule.ActionParameters = $"{{\"deviceName\": \"{deviceName}\", \"minValue\": {minValue}, \"maxValue\": {maxValue}}}";
-            rule.CooldownSeconds = 600;
             rule.IsSystemRule = true;
             return rule;
         }

@@ -35,9 +35,6 @@ namespace IoTendra.Application.Features.Users.Commands.UpdateUser
 
                 if (request.RoleId.HasValue && request.RoleId.Value != user.RoleId)
                 {
-                    // The built-in account is set back to Admin at every start.
-                    if (user.UserName == "admin")
-                        return new UpdateUserCommandResponse(false, "The built-in admin account can't be changed");
                     if (await AdminRules.IsLastActiveAdmin(_context, user, cancellationToken))
                         return new UpdateUserCommandResponse(false, "The last admin can't be changed");
                 }

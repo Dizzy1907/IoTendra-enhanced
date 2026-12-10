@@ -53,7 +53,7 @@ export interface UpdateRoleRequest {
     providedIn: 'root'
 })
 export class RoleService {
-    private apiUrl = `${environment.apiUrl || 'http://localhost:5083/api'}/role`;
+    private apiUrl = `${environment.apiUrl}/role`;
 
     constructor(private http: HttpClient) { }
 

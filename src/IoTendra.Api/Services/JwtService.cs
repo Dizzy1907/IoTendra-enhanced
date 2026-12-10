@@ -15,7 +15,7 @@ namespace IoTendra.Api.Services
             _configuration = configuration;
         }
 
-        public string GenerateToken(string userId, string email, string userName, string role, long? signedInAt = null)
+        public string GenerateToken(string userId, string email, string userName, string role, string passwordStamp, long? signedInAt = null)
         {
             var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_configuration["Jwt:Key"]!));
             var credentials = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
@@ -26,6 +26,7 @@ namespace IoTendra.Api.Services
                 new Claim(ClaimTypes.Email, email),
                 new Claim(ClaimTypes.Name, userName),
                 new Claim(ClaimTypes.Role, role),
+                new Claim(IoTendra.Application.Common.PasswordStamp.Claim, passwordStamp),
                 new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()), // Unique token ID
                 new Claim("sid_iat", (signedInAt ?? DateTimeOffset.UtcNow.ToUnixTimeSeconds()).ToString(), ClaimValueTypes.Integer64), // first sign-in; a refresh keeps it so a session cannot last forever
                 new Claim(JwtRegisteredClaimNames.Iat, DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString(), ClaimValueTypes.Integer64)

@@ -31,9 +31,10 @@ namespace IoTendra.Application.Features.Users.Commands.CreateUser
                     return new CreateUserCommandResponse(false, "Username already exists");
                 }
 
-                // Check if email already exists
+                // Check if email already exists. Activation ignores letter case, so this must too.
+                var email = request.Email.Trim().ToLowerInvariant();
                 var existingEmail = await _context.Users
-                    .FirstOrDefaultAsync(u => u.Email == request.Email, cancellationToken);
+                    .FirstOrDefaultAsync(u => u.Email.ToLower() == email, cancellationToken);
 
                 if (existingEmail != null)
                 {
@@ -56,7 +57,7 @@ namespace IoTendra.Application.Features.Users.Commands.CreateUser
                 // User starts in Pending_Activation state by default
                 var user = new User(
                     request.UserName,
-                    request.Email,
+                    email,
                     request.RoleId.Value
                 );
 

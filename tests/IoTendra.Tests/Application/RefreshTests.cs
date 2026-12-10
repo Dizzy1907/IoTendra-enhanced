@@ -23,7 +23,7 @@ namespace IoTendra.Tests.Application
             var claims = new List<Claim>
             {
                 new(ClaimTypes.NameIdentifier, Guid.NewGuid().ToString()), new(ClaimTypes.Email, "a@b.c"),
-                new(ClaimTypes.Name, "a"), new(ClaimTypes.Role, "Admin"),
+                new(ClaimTypes.Name, "a"), new(ClaimTypes.Role, "Admin"), new("pwd", "stamp"),
             };
             if (signedInAt != null) claims.Add(new("sid_iat", signedInAt.ToString()!));
             var controller = new AuthController(Mock.Of<MediatR.IMediator>(), Mock.Of<IApplicationDbContext>(), Mock.Of<IEmailService>(),

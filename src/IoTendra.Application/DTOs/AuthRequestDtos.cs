@@ -19,15 +19,6 @@ namespace IoTendra.Application.DTOs
     }
 
     /// <summary>
-    /// Request DTO for setting a new password
-    /// </summary>
-    public class SetPasswordRequest
-    {
-        public string Username { get; set; } = string.Empty;
-        public string NewPassword { get; set; } = string.Empty;
-    }
-
-    /// <summary>
     /// Request DTO for initiating account activation
     /// </summary>
     public class InitiateActivationRequest

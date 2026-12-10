@@ -241,15 +241,16 @@ namespace IoTendra.Tests.Application
         }
 
         [Fact]
-        public async Task Own_account_builtin_admin_and_last_admin_are_protected()
+        public async Task Own_account_and_last_admin_are_protected_and_no_name_is_special()
         {
             var builtIn = Person("admin", _adminRole);
             var only = Person("only", _adminRole);
 
             (await ChangeRole(only, only, _adultRole)).Success.Should().BeFalse();
             (await Delete(only, only)).Success.Should().BeFalse();
-            (await ChangeRole(only, builtIn, _adultRole)).Success.Should().BeFalse();
-            (await Delete(only, builtIn)).Success.Should().BeFalse();
+            // Protection goes by what someone is, not by being called "admin".
+            (await ChangeRole(only, builtIn, _adultRole)).Success.Should().BeTrue();
+            (await Delete(only, builtIn)).Success.Should().BeTrue();
         }
 
         [Fact]

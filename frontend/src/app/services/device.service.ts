@@ -38,7 +38,7 @@ export interface DeviceControlRequest {
     providedIn: 'root'
 })
 export class DeviceService {
-    private apiUrl = `${environment.apiUrl || 'http://localhost:5083/api'}/Devices`;
+    private apiUrl = `${environment.apiUrl}/Devices`;
 
     private devicesSubject = new BehaviorSubject<Device[]>([]);
     public devices$ = this.devicesSubject.asObservable();

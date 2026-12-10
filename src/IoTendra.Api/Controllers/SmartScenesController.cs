@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Authorization;
 using MediatR;
@@ -48,13 +49,6 @@ namespace IoTendra.Api.Controllers
             });
         }
 
-        [HttpGet("rooms")]
-        public async Task<ActionResult<List<string>>> GetRooms()
-        {
-            var result = await _mediator.Send(new IoTendra.Application.Features.SmartScenes.Queries.GetRooms.GetRoomsQuery());
-            return Ok(result);
-        }
-
         [HttpGet("templates")]
         public async Task<ActionResult<List<object>>> GetTemplates()
         {
@@ -74,8 +68,10 @@ namespace IoTendra.Api.Controllers
 
         [HttpPut("{id}")]
         [Authorize(Roles = "Admin,Adult")]
-        public async Task<ActionResult> Update(Guid id, [FromBody] UpdateSmartSceneCommandDto request)
+        public async Task<ActionResult> Update(Guid id, [FromBody] UpdateSmartSceneCommandDto request,
+            [FromServices] IoTendra.Application.Common.Interfaces.IApplicationDbContext db)
         {
+            if (await HiddenFromMeAsync(id, db)) return NotFound();
             if (!User.IsInRole("Admin")) request.AllowedRoleIds = null;
             var success = await _mediator.Send(new IoTendra.Application.Features.SmartScenes.Commands.UpdateScene.UpdateSceneCommand(id, request));
             if (!success) return NotFound();
@@ -84,11 +80,22 @@ namespace IoTendra.Api.Controllers
 
         [HttpDelete("{id}")]
         [Authorize(Roles = "Admin,Adult")]
-        public async Task<ActionResult> Delete(Guid id)
+        public async Task<ActionResult> Delete(Guid id, [FromServices] IoTendra.Application.Common.Interfaces.IApplicationDbContext db)
         {
+            if (await HiddenFromMeAsync(id, db)) return NotFound();
             var success = await _mediator.Send(new IoTendra.Application.Features.SmartScenes.Commands.DeleteScene.DeleteSceneCommand(id));
             if (!success) return NotFound();
             return NoContent();
+        }
+
+        // A scene this person's role does not see looks the same as a missing one.
+        private async Task<bool> HiddenFromMeAsync(Guid id, IoTendra.Application.Common.Interfaces.IApplicationDbContext db)
+        {
+            if (User.IsInRole("Admin")) return false;
+            var userId = Guid.Parse(User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)!.Value);
+            var user = await db.Users.Include(u => u.UserRole).FirstOrDefaultAsync(u => u.Id == userId);
+            var scene = await db.SmartScenes.FindAsync(id);
+            return scene != null && (user?.UserRole == null || !scene.IsVisibleTo(user.UserRole));
         }
 
         [HttpPatch("{id}/toggle")]

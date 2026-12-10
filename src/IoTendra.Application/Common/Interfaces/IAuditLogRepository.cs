@@ -14,24 +14,9 @@ namespace IoTendra.Application.Common.Interfaces
         Task InsertAsync(AuditLog auditLog, CancellationToken cancellationToken = default);
         
         /// <summary>
-        /// Gets audit logs for a specific user.
+        /// Newest entries first. Every filter given is applied before the limit; the username matches any part, in any case.
         /// </summary>
-        Task<IEnumerable<AuditLog>> GetByUsernameAsync(string username, int limit = 100, CancellationToken cancellationToken = default);
-        
-        /// <summary>
-        /// Gets audit logs by event type.
-        /// </summary>
-        Task<IEnumerable<AuditLog>> GetByEventTypeAsync(string eventType, int limit = 100, CancellationToken cancellationToken = default);
-        
-        /// <summary>
-        /// Gets audit logs within a time range.
-        /// </summary>
-        Task<IEnumerable<AuditLog>> GetByTimeRangeAsync(DateTime from, DateTime to, int limit = 1000, CancellationToken cancellationToken = default);
-        
-        /// <summary>
-        /// Gets recent audit logs.
-        /// </summary>
-        Task<IEnumerable<AuditLog>> GetRecentAsync(int limit = 50, CancellationToken cancellationToken = default);
+        Task<IEnumerable<AuditLog>> FindAsync(string? eventType = null, string? username = null, DateTime? from = null, DateTime? to = null, int limit = 100, CancellationToken cancellationToken = default);
         
         /// <summary>
         /// Deletes audit logs older than the specified date.

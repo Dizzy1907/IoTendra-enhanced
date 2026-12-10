@@ -74,45 +74,37 @@ namespace IoTendra.Api.Controllers
         [HttpPut]
         public async Task<IActionResult> UpdateProfile([FromBody] UpdateProfileRequest request)
         {
-            try
+            var user = await GetCurrentUserAsync();
+            if (user == null)
             {
-                var user = await GetCurrentUserAsync();
-                if (user == null)
-                {
-                    return Unauthorized("User not found");
-                }
-
-                var newName = request.UserName?.Trim();
-                if (newName?.Length > 100 || request.ProfilePictureUrl?.Length > 300 || request.PhoneNumber?.Length > 30)
-                    return BadRequest(new { message = "Too long." });
-                if (!string.IsNullOrEmpty(newName) && newName != user.UserName
-                    && await _context.Users.AnyAsync(u => u.UserName == newName && u.Id != user.Id))
-                    return Conflict(new { message = "This name is already taken." });
-
-                // Use domain method to update profile
-                user.UpdateProfile(
-                    newName ?? user.UserName,
-                    request.ProfilePictureUrl,
-                    request.PhoneNumber
-                );
-
-                // Update preferences json blob
-                if (request.Preferences != null)
-                {
-                    user.UpdateOwnPreferences(request.Preferences);
-                }
-
-                // Explicitly mark entity as modified (using DIP-compliant interface method)
-                _context.MarkAsModified(user);
-
-                await _context.SaveChangesAsync(CancellationToken.None);
-                return Ok(new { message = "Profile updated successfully" });
+                return Unauthorized("User not found");
             }
-            catch (Exception ex)
+
+            var newName = request.UserName?.Trim();
+            if (newName?.Length > 100 || request.ProfilePictureUrl?.Length > 300 || request.PhoneNumber?.Length > 30)
+                return BadRequest(new { message = "Too long." });
+            if (!string.IsNullOrEmpty(newName) && newName != user.UserName
+                && await _context.Users.AnyAsync(u => u.UserName == newName && u.Id != user.Id))
+                return Conflict(new { message = "This name is already taken." });
+
+            // Use domain method to update profile
+            user.UpdateProfile(
+                newName ?? user.UserName,
+                request.ProfilePictureUrl,
+                request.PhoneNumber
+            );
+
+            // Update preferences json blob
+            if (request.Preferences != null)
             {
-                // SECURITY: Never log stack traces to console
-                return StatusCode(500, "Profile update failed");
+                user.UpdateOwnPreferences(request.Preferences);
             }
+
+            // Explicitly mark entity as modified (using DIP-compliant interface method)
+            _context.MarkAsModified(user);
+
+            await _context.SaveChangesAsync(CancellationToken.None);
+            return Ok(new { message = "Profile updated successfully" });
         }
 
         private static readonly IoTendra.Application.Common.Services.FailedAttempts PasswordFailures = new();
@@ -120,7 +112,7 @@ namespace IoTendra.Api.Controllers
         /// <summary>Wrong current password is a 400, not a 401: the web app signs a person out on 401.</summary>
         [HttpPost("password")]
         public async Task<IActionResult> ChangePassword([FromBody] ChangePasswordRequest request,
-            [FromServices] IPasswordHasher hasher, [FromServices] IPasswordValidator rules)
+            [FromServices] IPasswordHasher hasher, [FromServices] IPasswordValidator rules, [FromServices] IJwtTokenGenerator jwt)
         {
             var user = await GetCurrentUserAsync();
             if (user == null) return Unauthorized();
@@ -139,7 +131,10 @@ namespace IoTendra.Api.Controllers
             user.ChangePassword(hasher.Hash(request.NewPassword));
             PasswordFailures.Clear(key);
             await _context.SaveChangesAsync(CancellationToken.None);
-            return Ok(new { message = "Password changed" });
+            // Every token made with the old password stops working, this one too: hand the person a new one.
+            var token = jwt.GenerateToken(user.Id.ToString(), user.Email, user.UserName, user.UserRole.Type.ToString(),
+                IoTendra.Application.Common.PasswordStamp.Of(user.PasswordHash));
+            return Ok(new { message = "Password changed", token });
         }
 
         [HttpPost("upload")]
@@ -176,10 +171,8 @@ namespace IoTendra.Api.Controllers
                 await file.CopyToAsync(stream);
             }
 
-            // Fix: Return absolute URL to prevent 404 errors on frontend
-            var baseUrl = $"{Request.Scheme}://{Request.Host}{Request.PathBase}";
-            var url = $"{baseUrl}/uploads/{uniqueFileName}";
-            return Ok(new { url });
+            // A path, not a full address: each device reaches this server by a different one.
+            return Ok(new { url = $"/uploads/{uniqueFileName}" });
         }
 
         // --- PREFERENCES ENDPOINTS (Legacy/Alternative) ---

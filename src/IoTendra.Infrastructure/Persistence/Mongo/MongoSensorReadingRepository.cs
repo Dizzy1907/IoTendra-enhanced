@@ -10,7 +10,6 @@ namespace IoTendra.Infrastructure.Persistence.Mongo
 {
     /// <summary>
     /// MongoDB implementation of the sensor reading repository.
-    /// Uses Time-Series collection for optimal high-frequency IoT data (3-second intervals).
     /// </summary>
     public class MongoSensorReadingRepository : ISensorReadingRepository
     {
@@ -25,49 +24,10 @@ namespace IoTendra.Infrastructure.Persistence.Mongo
             _collection = _database.GetCollection<SensorReadingDocument>(CollectionName);
         }
 
-        /// <summary>
-        /// Creates a Time-Series collection optimized for IoT sensor data.
-        /// MongoDB 5.0+ feature that provides:
-        /// - Automatic bucketing of time-series data
-        /// - Improved query performance for time-range queries
-        /// - Reduced storage through compression
-        /// - Automatic TTL-based data expiry
-        /// </summary>
-        private async Task EnsureTimeSeriesCollectionAsync()
-        {
-            // Check if collection already exists
-            var collections = await _database.ListCollectionNamesAsync();
-            var collectionList = await collections.ToListAsync();
-            
-            if (!collectionList.Contains(CollectionName))
-            {
-                try
-                {
-                    // Create Time-Series collection with optimized settings
-                    var options = new CreateCollectionOptions
-                    {
-                        TimeSeriesOptions = new TimeSeriesOptions(
-                            timeField: "timestamp",           // The field containing the timestamp
-                            metaField: "deviceId",            // Field for grouping data (by device)
-                            granularity: TimeSeriesGranularity.Seconds  // 3-second intervals = seconds granularity
-                        ),
-                        ExpireAfter = TimeSpan.FromDays(90)   // Auto-delete data older than 90 days
-                    };
-
-                    await _database.CreateCollectionAsync(CollectionName, options);
-                }
-                catch (MongoCommandException ex) when (ex.Code == 48)
-                {
-                    // Collection already exists (race condition), ignore
-                }
-            }
-        }
-
         // Shared by all instances (one is made per message). Static is enough: the app has one readings database.
         // shortcut: after one timeout every sensor's readings are dropped for this long (a gap in every chart); a sensor
         // that sends once a minute could lose a reading. Shorten it if short outages become common.
         private static readonly TimeSpan DownPause = TimeSpan.FromSeconds(10);
-        private static readonly ConcurrentDictionary<string, bool> Ready = new();
         private static readonly ConcurrentDictionary<string, DateTime> DownUntil = new();
 
         /// <summary>
@@ -93,12 +53,6 @@ namespace IoTendra.Infrastructure.Persistence.Mongo
         /// <summary>The first write also makes the time-series collection.</summary>
         private Task WriteAsync(Func<Task> write) => GuardAsync(async () =>
         {
-            var key = _database.DatabaseNamespace.DatabaseName;
-            if (!Ready.ContainsKey(key))
-            {
-                await EnsureTimeSeriesCollectionAsync();
-                Ready[key] = true;
-            }
             await write();
             return true;
         });

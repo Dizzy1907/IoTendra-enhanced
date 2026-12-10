@@ -85,11 +85,12 @@ namespace IoTendra.Api.Controllers
             var email = User.FindFirst(System.Security.Claims.ClaimTypes.Email)?.Value;
             var name = User.FindFirst(System.Security.Claims.ClaimTypes.Name)?.Value;
             var role = User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value;
-            if (id == null || email == null || name == null || role == null) return Unauthorized();
+            var stamp = User.FindFirst(IoTendra.Application.Common.PasswordStamp.Claim)?.Value;
+            if (id == null || email == null || name == null || role == null || stamp == null) return Unauthorized();
             // A session can be renewed for 30 days after the real sign-in, then the person logs in again.
             var since = long.TryParse((User.FindFirst("sid_iat") ?? User.FindFirst("iat"))?.Value, out var s) ? s : 0;
             if (DateTimeOffset.UtcNow.ToUnixTimeSeconds() - since > 30L * 24 * 3600) return Unauthorized();
-            return Ok(new { token = jwt.GenerateToken(id, email, name, role, since) });
+            return Ok(new { token = jwt.GenerateToken(id, email, name, role, stamp, since) });
         }
 
         [HttpPost("initiate-activation")]
@@ -193,27 +194,5 @@ namespace IoTendra.Api.Controllers
             }
         }
 
-#if DEBUG
-        [HttpPost("test-email")]
-        public async Task<IActionResult> TestEmail([FromBody] TestEmailRequest request)
-        {
-            try
-            {
-                await _emailService.SendActivationCodeAsync(request.Email, "Test User", "123456");
-                return Ok(new { success = true, message = "Test email sent successfully" });
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Test email failed");
-                return StatusCode(500, new { success = false, message = ex.Message });
-            }
-        }
-#endif
-
-    }
-
-    public class TestEmailRequest
-    {
-        public string Email { get; set; } = string.Empty;
     }
 }

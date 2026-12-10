@@ -45,7 +45,7 @@ docker exec mqtt_broker mosquitto_pub -u board -P BOARD_PASSWORD -t home/sensors
 These always raise an alarm (popup, notification list, buzzer, and email or text by each person's settings). No rule is needed, and rules cannot silence the buzzer: a person does, with **Clear all** in notifications.
 
 - Send `1` every 30 seconds while detected, and `0` every 30 seconds or so while clear. Home treats a reading older than 10 minutes as unknown.
-- While `1` keeps arriving, the popup and buzzer repeat every 5 minutes. Email, text and push go out for a new event, then at most every 30 minutes.
+- While `1` keeps arriving, the popup and buzzer repeat every 5 minutes. Email and text go out for a new event, then at most every 30 minutes.
 - After a `0`, a new `1` alarms again (at least 1 minute after the last alarm).
 
 A device has one kind, so mixed messages are split:
@@ -57,6 +57,10 @@ A device has one kind, so mixed messages are split:
 | Smoke or leak under a smoke or leak sensor with no kind yet | That device, which learns its kind |
 
 A rule watching the old name does not see readings that moved to a new device.
+
+## Your own rules
+
+A rule acts when its condition becomes true, not on every reading while it stays true. A rule that notifies sends at most one message a minute. A rule that switches a device sends nothing unless you choose how to be told. A sudden jump in a value is shown in the app only.
 
 ## Offline sensors
 

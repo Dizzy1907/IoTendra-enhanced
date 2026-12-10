@@ -1,4 +1,5 @@
 using System.Net;
+using Microsoft.Extensions.Configuration;
 
 namespace IoTendra.Infrastructure.Services
 {
@@ -10,12 +11,19 @@ namespace IoTendra.Infrastructure.Services
     {
         string RenderActivationEmail(string userName, string activationCode);
         string RenderSupportTicket(string userEmail, string title, string message);
-        string RenderSupportConfirmation(string title);
         string RenderAlarmEmail(string ruleName, string message, double value);
     }
 
     public class EmailTemplateRenderer : IEmailTemplateRenderer
     {
+        private readonly TimeZoneInfo _homeZone;
+
+        public EmailTemplateRenderer(IConfiguration configuration)
+        {
+            var id = configuration["HomeTimeZone"];
+            _homeZone = string.IsNullOrWhiteSpace(id) ? TimeZoneInfo.Local : TimeZoneInfo.FindSystemTimeZoneById(id);
+        }
+
         public string RenderActivationEmail(string userName, string activationCode)
         {
             // HTML encode all user input to prevent XSS
@@ -55,43 +63,11 @@ namespace IoTendra.Infrastructure.Services
             ";
         }
 
-        public string RenderSupportConfirmation(string title)
-        {
-            var safeTitle = WebUtility.HtmlEncode(title);
-
-            return $@"
-                <div style='font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #e2e8f0; padding: 30px; border-radius: 16px; background-color: #ffffff;'>
-                    <div style='text-align: center; margin-bottom: 30px;'>
-                        <h2 style='color: #2563eb; margin-top: 0;'>Ticket Received!</h2>
-                        <p style='color: #64748b; font-size: 16px;'>Hello, we've got your message and we're on it.</p>
-                    </div>
-                    
-                    <div style='background: #f1f5f9; padding: 20px; border-radius: 12px; margin-bottom: 30px;'>
-                        <p style='margin-top: 0; color: #475569; font-weight: bold;'>Ticket Summary:</p>
-                        <p style='color: #1e293b; margin-bottom: 0;'><strong>Subject:</strong> {safeTitle}</p>
-                    </div>
-
-                    <p style='color: #334155; line-height: 1.6;'>
-                        Thank you for reaching out to IoTendra Support. Our technical team has been notified and is currently reviewing your request. 
-                    </p>
-                    <p style='color: #334155; line-height: 1.6;'>
-                        We aim to respond to all inquiries within 24 hours. In the meantime, feel free to check our documentation or community forums for quick answers.
-                    </p>
-
-                    <div style='margin-top: 40px; border-top: 1px solid #f1f5f9; padding-top: 20px;'>
-                        <p style='color: #94a3b8; font-size: 14px; margin-bottom: 5px;'>Best regards,</p>
-                        <p style='color: #2563eb; font-weight: bold; margin-top: 0;'>The IoTendra Team</p>
-                    </div>
-                </div>
-            ";
-        }
-
         public string RenderAlarmEmail(string ruleName, string message, double value)
         {
             var safeRuleName = WebUtility.HtmlEncode(ruleName);
             var safeMessage = WebUtility.HtmlEncode(message);
-            var turkeyTime = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, TimeZoneInfo.FindSystemTimeZoneById("Turkey Standard Time"));
-            var timestamp = turkeyTime.ToString("dd.MM.yyyy HH:mm:ss") + " (Turkey)";
+            var timestamp = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, _homeZone).ToString("dd.MM.yyyy HH:mm:ss");
 
             return $@"
                 <div style='font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #fecaca; padding: 30px; border-radius: 16px; background: linear-gradient(135deg, #fef2f2 0%, #fff 100%);'>

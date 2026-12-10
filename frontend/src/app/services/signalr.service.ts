@@ -41,16 +41,24 @@ export class SignalRService implements OnDestroy {
   }
 
   private startConnection(): void {
-    const hubUrl = `${environment.apiUrl?.replace('/api', '') || 'http://localhost:5083'}/hubs/iot`;
+    const hubUrl = `${environment.apiUrl.replace(/\/api$/, '')}/hubs/iot`;
 
-    this.hubConnection = new signalR.HubConnectionBuilder()
+    // Never give up: a screen that stopped listening looks the same as a quiet home.
+    const connection = new signalR.HubConnectionBuilder()
       .withUrl(hubUrl, { accessTokenFactory: () => this.auth.token ?? '' })
-      .withAutomaticReconnect()
+      .withAutomaticReconnect({ nextRetryDelayInMilliseconds: c => Math.min(2000 * c.previousRetryCount, 30_000) })
       .build();
+    this.hubConnection = connection;
 
-    this.hubConnection
-      .start()
-      .catch(() => { /* Connection failed silently */ });
+    // Alarms raised while we were away are in the notification list.
+    connection.onreconnected(() => this.dashboardApi.refreshNotifications());
+    // The automatic reconnect only covers a connection that once worked.
+    const start = (): void => {
+      connection.start()
+        .then(() => this.dashboardApi.refreshNotifications())
+        .catch(() => setTimeout(() => { if (this.hubConnection === connection) start(); }, 10_000));
+    };
+    start();
 
     // Listen for alarm events from backend
     this.hubConnection.on('ReceiveAlarm', (data: AlarmData) => {

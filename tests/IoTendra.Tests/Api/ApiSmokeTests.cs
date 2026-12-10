@@ -20,15 +20,21 @@ namespace IoTendra.Tests.Api
         public class App : WebApplicationFactory<Program>
         {
             private readonly string _db = Path.Combine(Path.GetTempPath(), $"smoke-{Guid.NewGuid():N}.db");
+            private int _hosts;
 
             protected override void ConfigureWebHost(IWebHostBuilder builder)
             {
                 builder.UseEnvironment("Development");
+                // The app checks these two while starting, before the settings below apply. GitHub has no secrets file.
+                builder.UseSetting("Jwt:Key", "test-key-test-key-test-key-test-key-1234");
+                builder.UseSetting("Mqtt:Password", "unused");
                 builder.ConfigureAppConfiguration((_, c) => c.AddInMemoryCollection(new Dictionary<string, string?>
                 {
-                    ["ConnectionStrings:DefaultConnection"] = $"Data Source={_db}",
+                    // The factory starts the app twice: each start gets its own file, or they create the tables over each other.
+                    ["ConnectionStrings:DefaultConnection"] = $"Data Source={_db}{Interlocked.Increment(ref _hosts)}",
                     ["Jwt:Key"] = "test-key-test-key-test-key-test-key-1234",
                     ["Mqtt:Password"] = "unused",
+                    ["Admin:InitialPassword"] = "Smoke-test1",
                 }));
                 // No broker and no background jobs in a test.
                 builder.ConfigureServices(s => { foreach (var d in s.Where(d => d.ServiceType == typeof(IHostedService)).ToList()) s.Remove(d); });
@@ -54,7 +60,7 @@ namespace IoTendra.Tests.Api
             public async Task<string> TokenAsync(HttpClient http) => _token ??= await SignIn(http);
             private static async Task<string> SignIn(HttpClient http)
             {
-                var r = await http.PostAsJsonAsync("/api/auth/login", new { username = "admin", password = "123456" });
+                var r = await http.PostAsJsonAsync("/api/auth/login", new { username = "admin", password = "Smoke-test1" });
                 var body = await r.Content.ReadAsStringAsync();
                 r.StatusCode.Should().Be(HttpStatusCode.OK, body);
                 return JsonDocument.Parse(body).RootElement.GetProperty("token").GetString()!;
@@ -91,7 +97,7 @@ namespace IoTendra.Tests.Api
         [InlineData("/api/devices")]
         [InlineData("/api/rules")]
         [InlineData("/api/security/users")]
-        [InlineData("/api/auditlogs")]
+        [InlineData("/api/auditlogs/filter")]
         public async Task Protected_pages_need_a_token(string url) =>
             (await _http.GetAsync(url)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
 

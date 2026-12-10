@@ -4,7 +4,6 @@ using IoTendra.Application.Common.Interfaces;
 using IoTendra.Application.Common.Services;
 using IoTendra.Application.Features.Readings;
 using IoTendra.Application.Features.Readings.Commands;
-using IoTendra.Application.Services;
 using IoTendra.Domain.Entities;
 using IoTendra.Infrastructure.Persistence;
 using IoTendra.Infrastructure.Services.PayloadProcessors;
@@ -25,7 +24,6 @@ namespace IoTendra.Tests.Application
         private readonly Mock<INotificationService> _alerts = new();
         private readonly Mock<IMqttPublisher> _mqtt = new();
         private readonly Mock<IEmailService> _email = new();
-        private readonly Mock<IWebPushService> _push = new();
         private readonly Mock<IDeviceCommands> _commands = new();
         private readonly Mock<ISensorReadingRepository> _readings = new();
 
@@ -50,11 +48,9 @@ namespace IoTendra.Tests.Application
             var data = JsonDocument.Parse($"{{\"{processor.SensorDataKey}\": {value}}}").RootElement;
             processor.TryProcess(data, name, out var reading).Should().BeTrue();
             var readings = _readings.Object;
-            var services = new ServiceCollection().AddScoped(_ => _push.Object).BuildServiceProvider();
             var engine = new RuleEngineService(_db, readings, NullLogger<RuleEngineService>.Instance, _alerts.Object,
-                _email.Object, Mock.Of<ISmsService>(), services.GetRequiredService<IServiceScopeFactory>(), _mqtt.Object,
-                new ConfigurationBuilder().Build(), _commands.Object);
-            return new CreateReadingCommandHandler(_db, readings, engine, _alerts.Object, Mock.Of<IDeviceHealthRuleService>(), NullLogger<CreateReadingCommandHandler>.Instance)
+                _email.Object, Mock.Of<ISmsService>(), _mqtt.Object, _commands.Object);
+            return new CreateReadingCommandHandler(_db, readings, engine, _alerts.Object, NullLogger<CreateReadingCommandHandler>.Instance)
                 .Handle(reading!, default);
         }
 
@@ -162,24 +158,6 @@ namespace IoTendra.Tests.Application
         }
 
         [Fact]
-        public async Task A_push_that_never_finishes_does_not_hold_up_the_next_message()
-        {
-            var role = new Role("Admin", RoleType.Admin, "admin");
-            _db.Roles.Add(role);
-            var pushed = new User("pushed", "pushed@example.com", role.Id);
-            pushed.SetPassword("hash");
-            _db.Users.Add(pushed);
-            _db.SaveChanges();
-            var started = new TaskCompletionSource();
-            _push.Setup(p => p.SendNotificationAsync(It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()))
-                .Returns(() => { started.TrySetResult(); return new TaskCompletionSource().Task; });
-
-            await Send(new SmokeProcessor(), "Slow push detector", 1).WaitAsync(TimeSpan.FromSeconds(5));
-
-            await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
-        }
-
-        [Fact]
         public async Task A_rule_with_a_reading_below_one_never_silences_the_buzzer()
         {
             _db.AutomationRules.Add(new AutomationRule("freezing", "Outside", "Value < 0", "System", "SystemAlert"));
@@ -189,6 +167,58 @@ namespace IoTendra.Tests.Application
 
             _alerts.Verify(a => a.SendAlarm("freezing", It.IsAny<string>(), It.IsAny<Device>()), Times.Once);
             _mqtt.Verify(m => m.PublishAlertAsync(false), Times.Never);
+        }
+
+        // Newest first, as the readings database gives them: [this reading, the one before].
+        private void History(double current, double previous) =>
+            _readings.Setup(r => r.GetByDeviceAsync(It.IsAny<Guid>(), 2, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new[] { new SensorReading(Guid.NewGuid(), current, "x"), new SensorReading(Guid.NewGuid(), previous, "x") });
+
+        [Fact]
+        public async Task A_rule_that_stays_true_alerts_only_when_it_becomes_true()
+        {
+            var rule = new AutomationRule("hot", "Attic", "Value > 30", "System", "SystemAlert");
+            _db.AutomationRules.Add(rule);
+            _db.SaveChanges();
+            void Alerted(int times) => _alerts.Verify(a => a.SendAlarm("hot", It.IsAny<string>(), It.IsAny<Device>()), Times.Exactly(times));
+            void LastAlertWasLongAgo() => _db.Entry(rule).Property(r => r.LastTriggeredAt).CurrentValue = DateTime.UtcNow.AddHours(-1);
+
+            History(32, 31); // already hot when the rule was made
+            await Send(new TemperatureProcessor(), "Attic", 32);
+            Alerted(1);
+
+            LastAlertWasLongAgo();
+            await Send(new TemperatureProcessor(), "Attic", 32); // still hot
+            Alerted(1);
+
+            History(32, 29);
+            await Send(new TemperatureProcessor(), "Attic", 32); // hot again
+            await Send(new TemperatureProcessor(), "Attic", 32); // flicker: too soon for a second message
+            Alerted(2);
+        }
+
+        [Fact]
+        public async Task A_rule_that_switches_a_device_neither_alerts_nor_sounds_the_buzzer()
+        {
+            Existing("Lamp", "Light", DeviceType.Actuator);
+            _db.AutomationRules.Add(new AutomationRule("lamp on", "Hall PIR", "Value >= 1", "Lamp", "TurnOn"));
+            _db.SaveChanges();
+
+            await Send(new MotionProcessor(), "Hall PIR", 1);
+
+            _commands.Verify(c => c.RunAutomationAsync(It.IsAny<Guid>(), true, "lamp on"), Times.Once);
+            _alerts.Verify(a => a.SendAlarm(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<Device>()), Times.Never);
+            _mqtt.Verify(m => m.PublishAlertAsync(true), Times.Never);
+        }
+
+        [Fact]
+        public async Task A_sudden_jump_is_shown_in_the_app_once()
+        {
+            History(40, 20);
+            await Send(new TemperatureProcessor(), "Jumpy", 40);
+            await Send(new TemperatureProcessor(), "Jumpy", 40);
+
+            _alerts.Verify(a => a.SendAlarm("Unusual Activity", It.IsAny<string>(), It.IsAny<Device>()), Times.Once);
         }
 
         private Device Existing(string name, string? kind, DeviceType type = DeviceType.Sensor, Guid? room = null)
@@ -260,15 +290,14 @@ namespace IoTendra.Tests.Application
             };
             Existing("Node", "Light");
             foreach (var reading in SafetyReadings.NonSafetyFirst(inMessage))
-                await new CreateReadingCommandHandler(_db, _readings.Object, NewEngine(), _alerts.Object, Mock.Of<IDeviceHealthRuleService>(),
+                await new CreateReadingCommandHandler(_db, _readings.Object, NewEngine(), _alerts.Object,
                     NullLogger<CreateReadingCommandHandler>.Instance).Handle(reading, default);
 
             _db.Devices.Select(d => d.Name + ":" + d.SensorType).Should().BeEquivalentTo("Node:Light", "Node Smoke:Smoke");
         }
 
         private RuleEngineService NewEngine() => new(_db, _readings.Object, NullLogger<RuleEngineService>.Instance, _alerts.Object,
-            _email.Object, Mock.Of<ISmsService>(), new ServiceCollection().AddScoped(_ => _push.Object).BuildServiceProvider().GetRequiredService<IServiceScopeFactory>(),
-            _mqtt.Object, new ConfigurationBuilder().Build(), _commands.Object);
+            _email.Object, Mock.Of<ISmsService>(), _mqtt.Object, _commands.Object);
 
         [Fact]
         public async Task A_disabled_or_waiting_user_gets_no_alarm_email()

@@ -1,4 +1,6 @@
+using System.Text.RegularExpressions;
 using Microsoft.Extensions.Options;
+using MongoDB.Bson;
 using MongoDB.Driver;
 using IoTendra.Application.Common.Interfaces;
 using IoTendra.Domain.Entities;
@@ -71,60 +73,21 @@ namespace IoTendra.Infrastructure.Persistence.Mongo
             }
         }
 
-        public async Task<IEnumerable<AuditLog>> GetByUsernameAsync(string username, int limit = 100, CancellationToken cancellationToken = default)
+        public async Task<IEnumerable<AuditLog>> FindAsync(string? eventType = null, string? username = null, DateTime? from = null, DateTime? to = null, int limit = 100, CancellationToken cancellationToken = default)
         {
-            var filter = Builders<AuditLogDocument>.Filter.Eq(x => x.Username, username);
-            var sort = Builders<AuditLogDocument>.Sort.Descending(x => x.Timestamp);
-            
+            var by = Builders<AuditLogDocument>.Filter;
+            var filter = by.Empty;
+            if (!string.IsNullOrEmpty(eventType)) filter &= by.Eq(x => x.EventType, eventType);
+            if (!string.IsNullOrEmpty(username)) filter &= by.Regex(x => x.Username, new BsonRegularExpression(Regex.Escape(username), "i"));
+            if (from.HasValue) filter &= by.Gte(x => x.Timestamp, from.Value);
+            if (to.HasValue) filter &= by.Lte(x => x.Timestamp, to.Value);
+
             var documents = await _collection
                 .Find(filter)
-                .Sort(sort)
+                .SortByDescending(x => x.Timestamp)
                 .Limit(limit)
                 .ToListAsync(cancellationToken);
-            
-            return documents.Select(d => d.ToEntity());
-        }
 
-        public async Task<IEnumerable<AuditLog>> GetByEventTypeAsync(string eventType, int limit = 100, CancellationToken cancellationToken = default)
-        {
-            var filter = Builders<AuditLogDocument>.Filter.Eq(x => x.EventType, eventType);
-            var sort = Builders<AuditLogDocument>.Sort.Descending(x => x.Timestamp);
-            
-            var documents = await _collection
-                .Find(filter)
-                .Sort(sort)
-                .Limit(limit)
-                .ToListAsync(cancellationToken);
-            
-            return documents.Select(d => d.ToEntity());
-        }
-
-        public async Task<IEnumerable<AuditLog>> GetByTimeRangeAsync(DateTime from, DateTime to, int limit = 1000, CancellationToken cancellationToken = default)
-        {
-            var filter = Builders<AuditLogDocument>.Filter.And(
-                Builders<AuditLogDocument>.Filter.Gte(x => x.Timestamp, from),
-                Builders<AuditLogDocument>.Filter.Lte(x => x.Timestamp, to));
-            var sort = Builders<AuditLogDocument>.Sort.Descending(x => x.Timestamp);
-            
-            var documents = await _collection
-                .Find(filter)
-                .Sort(sort)
-                .Limit(limit)
-                .ToListAsync(cancellationToken);
-            
-            return documents.Select(d => d.ToEntity());
-        }
-
-        public async Task<IEnumerable<AuditLog>> GetRecentAsync(int limit = 50, CancellationToken cancellationToken = default)
-        {
-            var sort = Builders<AuditLogDocument>.Sort.Descending(x => x.Timestamp);
-            
-            var documents = await _collection
-                .Find(Builders<AuditLogDocument>.Filter.Empty)
-                .Sort(sort)
-                .Limit(limit)
-                .ToListAsync(cancellationToken);
-            
             return documents.Select(d => d.ToEntity());
         }
 

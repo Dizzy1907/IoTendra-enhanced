@@ -19,6 +19,7 @@ namespace IoTendra.Domain.Entities
         
         public string CronExpression { get; private set; } // "30 7 * * *"
         public bool IsEnabled { get; private set; }
+        /// <summary>The last run; also set when the scene is made, rescheduled or switched on, so earlier times never run.</summary>
         public DateTime? LastRunAt { get; private set; }
 
         // Role-based access control (JSON array of Role IDs)
@@ -33,6 +34,7 @@ namespace IoTendra.Domain.Entities
             ActionCommand = actionCommand;
             CronExpression = cronExpression;
             IsEnabled = true;
+            LastRunAt = DateTime.UtcNow;
             Description = $"{templateType} scene for {roomName}";
             ImageUrl = "assets/scenes/default.jpg"; // Default
         }
@@ -51,11 +53,13 @@ namespace IoTendra.Domain.Entities
 
         public void UpdateSchedule(string cronExpression)
         {
+            if (cronExpression != CronExpression) LastRunAt = DateTime.UtcNow;
             CronExpression = cronExpression;
         }
 
         public void Toggle(bool isEnabled)
         {
+            if (isEnabled && !IsEnabled) LastRunAt = DateTime.UtcNow;
             IsEnabled = isEnabled;
         }
 

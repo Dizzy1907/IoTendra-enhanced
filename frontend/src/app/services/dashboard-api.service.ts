@@ -1,3 +1,4 @@
+import { environment } from '../../environments/environment';
 import { Injectable, InjectionToken, Optional, Inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable, of, BehaviorSubject } from 'rxjs';
@@ -67,7 +68,7 @@ export class DashboardApiService {
     private http: HttpClient,
     @Optional() @Inject(API_BASE_URL) baseUrl?: string
   ) {
-    const normalizedBase = (baseUrl ?? 'http://localhost:5083').replace(/\/+$/, '');
+    const normalizedBase = (baseUrl ?? environment.apiUrl.replace(/\/api$/, '')).replace(/\/+$/, '');
     this.apiRoot = `${normalizedBase}/api`;
 
     // Initialize with some mock backend data

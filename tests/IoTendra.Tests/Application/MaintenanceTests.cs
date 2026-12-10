@@ -27,6 +27,19 @@ namespace IoTendra.Tests.Application
         public void Dispose() { _db.Dispose(); _connection.Dispose(); }
 
         [Fact]
+        public async Task Notifications_older_than_90_days_are_deleted()
+        {
+            var now = DateTime.UtcNow;
+            foreach (var days in new[] { 1, 91 })
+                _db.Notifications.Add(new Notification { Id = days.ToString(), UserId = "u", Title = "t", Message = "m", Type = "alert", CreatedAt = now.AddDays(-days) });
+            await _db.SaveChangesAsync();
+
+            await IoTendra.Infrastructure.Services.DataMaintenanceService.DeleteOldNotificationsAsync(_db, now, default);
+
+            _db.Notifications.AsNoTracking().Select(n => n.Id).Should().Equal("1");
+        }
+
+        [Fact]
         public async Task A_silent_sensor_is_reported_once_and_again_after_it_has_been_back()
         {
             var sensor = new Device("Hall PIR", "s", "home/Hall PIR", DeviceType.Sensor);
@@ -53,7 +66,7 @@ namespace IoTendra.Tests.Application
         [Fact]
         public async Task An_old_rule_can_still_be_switched_off_but_a_changed_condition_is_checked()
         {
-            var rule = AutomationRule.CreateAnomalyDetectionRule("Hall PIR", 0, 100); // "Value < 0 OR Value > 100": made by the server itself
+            var rule = new AutomationRule("old", "Hall PIR", "Value < 0 OR Value > 100", "SystemAlert", "sensor_anomaly"); // made by an older server
             _db.AutomationRules.Add(rule);
             await _db.SaveChangesAsync();
             var handler = new IoTendra.Application.Features.Rules.Commands.UpdateRule.UpdateRuleCommandHandler(_db, Mock.Of<IAuditLogRepository>(), Mock.Of<IoTendra.Application.Interfaces.ICurrentUserService>());

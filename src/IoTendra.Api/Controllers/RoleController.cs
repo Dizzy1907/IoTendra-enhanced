@@ -176,7 +176,8 @@ namespace IoTendra.Api.Controllers
             if (role.IsSystemRole)
                 return BadRequest(new { message = "System roles cannot be deleted" });
 
-            await _roleService.DeleteRoleAsync(id);
+            if (!await _roleService.DeleteRoleAsync(id))
+                return BadRequest(new { message = "Give its users another role first." });
             return Ok(new { message = "Role deleted successfully" });
         }
 
