@@ -1,4 +1,4 @@
-// Single source of truth for Graphite colour tokens (spec: docs/superpowers/specs/2026-11-30-frontend-redesign-design.md).
+// Single source of truth for Graphite colour tokens.
 // src/styles.css copies these values by hand; contrast.test.ts checks every value there matches this file
 // (see cssBlocks) and that all text pairs pass WCAG AA. Change a colour here first, then in styles.css.
 // No runtime imports: `npm test` runs this file directly in Node.

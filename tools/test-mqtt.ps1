@@ -79,4 +79,4 @@ Write-Host "2. Open Serial Monitor (115200 baud)"
 Write-Host "3. Verify Arduino connects to WiFi and MQTT"
 Write-Host "4. Test LED control from UI"
 Write-Host ""
-Write-Host "For detailed debugging, see: TEST_MQTT.md" -ForegroundColor Cyan
+Write-Host "For detailed debugging, see: docs/MQTT.md" -ForegroundColor Cyan
