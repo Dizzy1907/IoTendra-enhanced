@@ -57,5 +57,5 @@ arduino/    ESP32 kodları
 mosquitto/  broker ayarları
 tools/      sahte ev, uçtan uca kontrol, test betikleri
 tests/      backend testleri
-docs/       referans ve rapor
+docs/       referans
 ```

@@ -55,5 +55,5 @@ arduino/    ESP32 sketches
 mosquitto/  broker configuration
 tools/      pretend house, end-to-end check, test scripts
 tests/      backend tests
-docs/       reference and report
+docs/       reference
 ```
