@@ -32,10 +32,10 @@
 
 // ==================== CONFIGURATION ====================
 // WiFi credentials - CHANGE THESE!
-const char* WIFI_SSID = "REMOVED";        // ← You need to fill this with your home WiFi name
-const char* WIFI_PASSWORD = "REMOVED";    // ← You need to fill this with your WiFi password
+const char* WIFI_SSID = "YOUR_WIFI_SSID";          // your home Wi-Fi name
+const char* WIFI_PASSWORD = "YOUR_WIFI_PASSWORD";  // your Wi-Fi password
 // MQTT Broker Settings
-const char* MQTT_SERVER = "192.168.1.140";       // ← Your computer's IP address
+const char* MQTT_SERVER = "YOUR_MQTT_BROKER_IP";   // the computer running the broker
 const int MQTT_PORT = 1883;                       // ✓ Correct (matches backend)
 const char* MQTT_USERNAME = "board";  // not "admin": this user can only send readings and listen for commands
 const char* MQTT_PASSWORD = "PUT_BOARD_PASSWORD_HERE";  // from mosquitto/config/board-password.txt

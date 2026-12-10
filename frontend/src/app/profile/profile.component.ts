@@ -64,6 +64,21 @@ const ACCENT_NAMES: Record<Accent, string> = { amber: 'Amber', sage: 'Sage', sky
         </form>
       </section>
 
+      <section aria-labelledby="h-password">
+        <h2 id="h-password">Password</h2>
+        <form class="form" (ngSubmit)="changePassword()">
+          <ui-field label="Current password">
+            <input name="current" type="password" autocomplete="current-password" required [(ngModel)]="currentPassword" />
+          </ui-field>
+          <ui-field label="New password" hint="At least 8 characters, with a capital letter, a small letter, a number and a symbol." [error]="passwordError()">
+            <input name="new" type="password" autocomplete="new-password" required [(ngModel)]="newPassword" />
+          </ui-field>
+          <div class="actions">
+            <button ui-button variant="secondary" type="submit" [disabled]="changing()">{{ changing() ? 'Changing' : 'Change password' }}</button>
+          </div>
+        </form>
+      </section>
+
       <section aria-labelledby="h-notify">
         <h2 id="h-notify">Notifications</h2>
         <div class="master" [class.is-on]="notify().notifications">
@@ -233,6 +248,10 @@ export class ProfileComponent {
   protected nameError = signal('');
   protected saving = signal(false);
   protected uploading = signal(false);
+  protected currentPassword = '';
+  protected newPassword = '';
+  protected passwordError = signal('');
+  protected changing = signal(false);
 
   protected notify = signal<NotificationPrefs>(parseNotificationPrefs(this.auth.currentUser?.preferences));
   protected notifyError = signal('');
@@ -274,6 +293,24 @@ export class ProfileComponent {
       this.toast.show('Your changes were not saved. Check your connection and try again.', 'error');
     } finally {
       this.saving.set(false);
+    }
+  }
+
+  protected async changePassword(): Promise<void> {
+    if (!this.currentPassword || !this.newPassword) {
+      this.passwordError.set('Enter your current password and a new one.');
+      return;
+    }
+    this.passwordError.set('');
+    this.changing.set(true);
+    try {
+      await firstValueFrom(this.auth.changePassword(this.currentPassword, this.newPassword));
+      this.currentPassword = this.newPassword = '';
+      this.toast.show('Password changed', 'info');
+    } catch (e) {
+      this.passwordError.set((e as { error?: { message?: string } }).error?.message ?? 'The password was not changed. Try again.');
+    } finally {
+      this.changing.set(false);
     }
   }
 

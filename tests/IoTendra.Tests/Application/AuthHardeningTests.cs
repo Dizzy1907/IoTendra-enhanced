@@ -257,6 +257,40 @@ namespace IoTendra.Tests.Application
         }
 
         [Fact]
+        public async Task You_change_your_password_only_with_the_current_one_and_a_strong_new_one()
+        {
+            var role = new Role("Admin", RoleType.Admin, "admin");
+            var user = new User("pw", "pw@example.com", role.Id);
+            var hasher = new IoTendra.Infrastructure.Services.BcryptPasswordHasher();
+            var rules = new IoTendra.Infrastructure.Services.PasswordValidator();
+            user.SetPassword(hasher.Hash("123456"));
+            _db.Roles.Add(role);
+            _db.Users.Add(user);
+            await _db.SaveChangesAsync();
+            var profile = Profile(user);
+            Task<IActionResult> Change(string current, string next) =>
+                profile.ChangePassword(new ChangePasswordRequest { CurrentPassword = current, NewPassword = next }, hasher, rules);
+
+            (await Change("123456", "short")).Should().BeOfType<BadRequestObjectResult>("the new one is weak");
+            (await Change("wrong", "Better-pass1")).Should().BeOfType<BadRequestObjectResult>("not 401, which would sign the person out");
+            hasher.Verify("123456", user.PasswordHash!).Should().BeTrue();
+
+            (await Change("123456", "Better-pass1")).Should().BeOfType<OkObjectResult>();
+            hasher.Verify("Better-pass1", user.PasswordHash!).Should().BeTrue();
+
+            for (var i = 0; i < 5; i++) await Change("wrong", "Other-pass1");
+            Body(await Change("Better-pass1", "Other-pass1")).Should().Contain("Too many");
+        }
+
+        private ProfileController Profile(User user) => new(_db, Mock.Of<Microsoft.AspNetCore.Hosting.IWebHostEnvironment>())
+        {
+            ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext
+            {
+                User = new System.Security.Claims.ClaimsPrincipal(new System.Security.Claims.ClaimsIdentity(new[] { new System.Security.Claims.Claim(System.Security.Claims.ClaimTypes.NameIdentifier, user.Id.ToString()) }))
+            } }
+        };
+
+        [Fact]
         public async Task Renaming_yourself_to_a_taken_name_is_a_conflict_not_a_server_error()
         {
             var role = new Role("Adult", RoleType.Adult, "adult");
@@ -267,13 +301,7 @@ namespace IoTendra.Tests.Application
             _db.Roles.Add(role);
             _db.Users.AddRange(a, b);
             await _db.SaveChangesAsync();
-            var profile = new ProfileController(_db, Mock.Of<Microsoft.AspNetCore.Hosting.IWebHostEnvironment>())
-            {
-                ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext
-                {
-                    User = new System.Security.Claims.ClaimsPrincipal(new System.Security.Claims.ClaimsIdentity(new[] { new System.Security.Claims.Claim(System.Security.Claims.ClaimTypes.NameIdentifier, b.Id.ToString()) }))
-                } }
-            };
+            var profile = Profile(b);
 
             (await profile.UpdateProfile(new UpdateProfileRequest { UserName = "alice" })).Should().BeOfType<ConflictObjectResult>();
             (await profile.UpdateProfile(new UpdateProfileRequest { UserName = new string('x', 101) })).Should().BeOfType<BadRequestObjectResult>();

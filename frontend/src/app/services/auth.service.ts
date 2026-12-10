@@ -138,6 +138,10 @@ export class AuthService {
     );
   }
 
+  changePassword(currentPassword: string, newPassword: string): Observable<unknown> {
+    return this.http.post(this.authRoot.replace('/auth', '/profile/password'), { currentPassword, newPassword });
+  }
+
   uploadPhoto(file: File): Observable<{ url: string }> {
     const url = this.authRoot.replace('/auth', '/profile/upload');
     const formData = new FormData();

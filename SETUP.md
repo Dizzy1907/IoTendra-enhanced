@@ -83,7 +83,7 @@ npm start
 
 Open http://localhost:4200 and sign in as `admin` with the password `123456`.
 
-**Warning:** this is a default password and the app cannot change it yet. Use the system only on a network you trust, and do not open it to the internet.
+**Change this password straight away**, under Profile in the account menu. Anyone who knows the default can sign in until you do. The pretend house and end-to-end check below then need your password in the `IOTENDRA_ADMIN_PASSWORD` environment variable.
 
 A new home is empty. Add rooms, then devices under **Settings > Devices**.
 

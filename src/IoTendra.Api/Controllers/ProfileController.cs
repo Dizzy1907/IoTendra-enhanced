@@ -24,6 +24,12 @@ namespace IoTendra.Api.Controllers
         public string? Preferences { get; set; } // JSON blob for extended profile data
     }
 
+    public class ChangePasswordRequest
+    {
+        public string CurrentPassword { get; set; } = string.Empty;
+        public string NewPassword { get; set; } = string.Empty;
+    }
+
     [ApiController]
     [Route("api/[controller]")]
     [Authorize]
@@ -107,6 +113,33 @@ namespace IoTendra.Api.Controllers
                 // SECURITY: Never log stack traces to console
                 return StatusCode(500, "Profile update failed");
             }
+        }
+
+        private static readonly IoTendra.Application.Common.Services.FailedAttempts PasswordFailures = new();
+
+        /// <summary>Wrong current password is a 400, not a 401: the web app signs a person out on 401.</summary>
+        [HttpPost("password")]
+        public async Task<IActionResult> ChangePassword([FromBody] ChangePasswordRequest request,
+            [FromServices] IPasswordHasher hasher, [FromServices] IPasswordValidator rules)
+        {
+            var user = await GetCurrentUserAsync();
+            if (user == null) return Unauthorized();
+
+            var key = user.Id.ToString();
+            if (PasswordFailures.IsLocked(key, DateTime.UtcNow))
+                return BadRequest(new { message = "Too many wrong passwords. Try again in 15 minutes." });
+            if (user.PasswordHash == null || !hasher.Verify(request.CurrentPassword, user.PasswordHash))
+            {
+                PasswordFailures.Failed(key, DateTime.UtcNow);
+                return BadRequest(new { message = "The current password is wrong." });
+            }
+            if (!rules.IsStrong(request.NewPassword))
+                return BadRequest(new { message = rules.GetRequirementsMessage() });
+
+            user.ChangePassword(hasher.Hash(request.NewPassword));
+            PasswordFailures.Clear(key);
+            await _context.SaveChangesAsync(CancellationToken.None);
+            return Ok(new { message = "Password changed" });
         }
 
         [HttpPost("upload")]
