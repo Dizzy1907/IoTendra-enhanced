@@ -6,7 +6,7 @@ Bir akıllı ev sistemi: ESP32 kartları sensör verilerini MQTT ile gönderir, 
 
 ## Teşekkür ve kaynak
 
-IoTendra, üç öğrencinin bitirme projesi olarak başladı. Orijinal proje: [ahmetozer06/IoTendra](https://github.com/ahmetozer06/IoTendra). Bu depo, benim geliştirdiğim sürümdür.
+IoTendra, üç öğrencinin bitirme projesi olarak başladı. Bu depo, benim geliştirdiğim sürümdür.
 
 ## Neler yapar
 

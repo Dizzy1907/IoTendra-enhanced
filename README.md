@@ -6,7 +6,7 @@ A smart home system: ESP32 boards send sensor readings over MQTT, a .NET API sto
 
 ## Credits
 
-IoTendra started as a final project by three students. The original is at [ahmetozer06/IoTendra](https://github.com/ahmetozer06/IoTendra). This repository is my own improved version of it.
+IoTendra started as a final project by three students. This repository is my own improved version of it.
 
 ## What it does
 
