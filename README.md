@@ -55,7 +55,7 @@ IoTendra, modern akıllı ev sistemleri için tasarlanmış, **kurumsal düzeyde
                               │ REST API + SignalR WebSocket
                               ▼
 ┌─────────────────────────────────────────────────────────────┐
-│                  BACKEND KATMANI (.NET 9)                    │
+│                  BACKEND KATMANI (.NET 8)                    │
 ├─────────────────────────────────────────────────────────────┤
 │  IoTendra.Api (Web API)                                      │
 │  ├── JWT Authentication                                      │
@@ -161,44 +161,29 @@ IoTendra, modern akıllı ev sistemleri için tasarlanmış, **kurumsal düzeyde
 
 ## 🔌 Desteklenen Sensörler
 
-IoTendra, **9 farklı sensör tipini** desteklemektedir. Her sensör için özel bir `PayloadProcessor` implementasyonu mevcuttur:
+IoTendra, **10 farklı sensör tipini** desteklemektedir. Her sensör için özel bir `PayloadProcessor` vardır. Kartlar `home/sensors/data` (veya `home/sensors/` altındaki herhangi bir konu) üzerine yayın yapar. Mesajda cihazın adı (`DeviceName`) zorunludur; bir mesajda birden fazla değer olabilir. Anahtarlarda büyük/küçük harf fark etmez.
 
-| # | Sensör Tipi | Processor | MQTT Topic | Örnek Payload | Açıklama |
-|---|-------------|-----------|------------|---------------|----------|
-| 1 | 🌡️ **Temperature** | `TemperatureProcessor` | `home/sensors/temperature` | `{"deviceId": 1, "temperature": 23.5}` | Sıcaklık sensörü (DHT22, DS18B20) |
-| 2 | 🚶 **Motion** | `MotionProcessor` | `home/sensors/motion` | `{"deviceId": 2, "motion": 1}` | Hareket sensörü (PIR) |
-| 3 | 💧 **Water Leak** | `WaterLeakProcessor` | `home/sensors/waterleak` | `{"deviceId": 3, "waterDetected": true}` | Su kaçağı sensörü |
-| 4 | 🪟 **Curtain** | `CurtainProcessor` | `home/sensors/curtain` | `{"deviceId": 4, "state": "open"}` | Perde kontrolörü (Servo) |
-| 5 | 💡 **Light** | `LightProcessor` | `home/sensors/light` | `{"deviceId": 5, "light": 80}` | Işık sensörü (LDR) |
-| 6 | 🌫️ **CO2** | `CO2Processor` | `home/sensors/co2smoke` | `{"deviceId": 6, "co2": 450}` | CO2 sensörü (MQ-135) |
-| 7 | 🚪 **Door** | `DoorProcessor` | `home/sensors/door` | `{"deviceId": 7, "state": "closed"}` | Kapı sensörü (Reed Switch) |
-| 8 | 💨 **Smoke** | `SmokeProcessor` | `home/sensors/smoke` | `{"deviceId": 8, "smoke": 0}` | Duman sensörü (MQ-2) |
-| 9 | 💧 **Humidity** | `HumidityProcessor` | `home/sensors/humidity` | `{"deviceId": 9, "humidity": 65}` | Nem sensörü (DHT22) |
+| # | Sensör | Processor | Anahtar ve örnek | Açıklama |
+|---|--------|-----------|------------------|----------|
+| 1 | 🌡️ Sıcaklık | `TemperatureProcessor` | `"temperature": 23.5` | DHT22, DS18B20 |
+| 2 | 💧 Nem | `HumidityProcessor` | `"humidity": 65` | DHT22 |
+| 3 | 🚶 Hareket | `MotionProcessor` | `"motion": true` | PIR |
+| 4 | 💨 Duman | `SmokeProcessor` | `"Smoke": true` | MQ-2, her zaman alarm verir |
+| 5 | 🚰 Su kaçağı | `WaterLeakProcessor` | `"WaterLeak": true` | Her zaman alarm verir |
+| 6 | 💡 Işık | `LightProcessor` | `"lightAnalog": 420` | LDR |
+| 7 | 🌫️ CO2 | `CO2Processor` | `"CO2": 450` | MQ-135 |
+| 8 | 🚪 Kapı | `DoorProcessor` | `"Door": true` | Reed switch |
+| 9 | 🪟 Perde | `CurtainProcessor` | `"Curtain": 40` veya `"open"` / `"closed"` | Konum yüzdesi |
+| 10 | 📏 Mesafe | `DistanceProcessor` | `"distance": 120.5` | cm, negatif değer yok sayılır |
 
 ### 📦 Fiziksel Donanım Entegrasyonu
 
-Sensörler, **ESP32/Arduino** kartlarına bağlanarak MQTT Broker'a (Mosquitto) veri gönderir:
+Sensörler **ESP32/Arduino** kartlarıyla MQTT Broker'a (Mosquitto) veri gönderir. Kartlar `board` kullanıcısıyla bağlanır. Tam örnek kod: [arduino/](arduino/README.md).
 
 ```cpp
-// ESP32 örnek kod (Sıcaklık sensörü)
-#include <WiFi.h>
-#include <PubSubClient.h>
-#include <DHT.h>
-
-#define MQTT_BROKER "192.168.1.100" // Backend IP
-#define MQTT_PORT 1883
-#define MQTT_TOPIC "home/sensors/temperature"
-
-WiFiClient espClient;
-PubSubClient mqtt(espClient);
-DHT dht(4, DHT22); // Pin 4
-
-void loop() {
-  float temp = dht.readTemperature();
-  String payload = "{\"deviceId\": 1, \"temperature\": " + String(temp) + "}";
-  mqtt.publish(MQTT_TOPIC, payload.c_str());
-  delay(3000); // 3 saniyede bir gönder
-}
+mqtt.connect("esp32-salon", "board", BOARD_PASSWORD);
+String payload = "{\"DeviceName\": \"Salon Sicaklik\", \"temperature\": " + String(dht.readTemperature()) + "}";
+mqtt.publish("home/sensors/data", payload.c_str());
 ```
 
 ---
@@ -207,7 +192,7 @@ void loop() {
 
 ### 1️⃣ Gereksinimler
 
-- **Backend**: .NET 9 SDK ([İndirin](https://dotnet.microsoft.com/download/dotnet/9.0))
+- **Backend**: .NET 8 SDK ([İndirin](https://dotnet.microsoft.com/download/dotnet/8.0))
 - **Frontend**: Node.js 18+ ([İndirin](https://nodejs.org/))
 - **Database**: Docker Desktop ([İndirin](https://www.docker.com/products/docker-desktop))
 - **Mobile**: Flutter SDK 3.x ([İndirin](https://flutter.dev/docs/get-started/install))
@@ -222,6 +207,7 @@ cd IoTendra
 ### 3️⃣ MongoDB + MQTT Broker'ı Başlatın
 
 ```bash
+# Önce broker şifre dosyasını oluşturun: SETUP.md, 2. adım
 docker-compose up -d
 ```
 
@@ -274,21 +260,18 @@ flutter run
 
 #### 1. MQTT ile Sensör Verisi Gönder
 
+Sahte ev ve uçtan uca test araçları için [SETUP.md](SETUP.md#test-mqtt) dosyasına bakın.
+
 ```bash
-# Sıcaklık sensörü
-mosquitto_pub -h localhost -p 1883 \
-  -t "home/sensors/temperature" \
-  -m '{"deviceId": 1, "temperature": 25.5}'
+# Önce Ayarlar > Cihazlar altından aynı adlı sensörü ekleyin
+mosquitto_pub -h localhost -p 1883 -u board -P BOARD_PASSWORD \
+  -t "home/sensors/data" \
+  -m '{"DeviceName": "Salon Sicaklik", "temperature": 25.5}'
 
-# Su kaçağı uyarısı
-mosquitto_pub -h localhost -p 1883 \
-  -t "home/sensors/waterleak" \
-  -m '{"deviceId": 3, "waterDetected": true}'
-
-# Perde kontrolü
-mosquitto_pub -h localhost -p 1883 \
-  -t "home/sensors/curtain" \
-  -m '{"deviceId": 4, "state": "open"}'
+# Su kaçağı alarmı
+mosquitto_pub -h localhost -p 1883 -u board -P BOARD_PASSWORD \
+  -t "home/sensors/data" \
+  -m '{"DeviceName": "Banyo Kacak", "WaterLeak": true}'
 ```
 
 #### 2. REST API Kullanımı
@@ -304,7 +287,7 @@ curl -X GET http://localhost:5083/api/devices \
   -H "Authorization: Bearer YOUR_JWT_TOKEN"
 
 # Sensör Verilerini Al
-curl -X GET http://localhost:5083/api/sensors/readings?deviceId=1&hours=24 \
+curl -X GET "http://localhost:5083/api/readings/device/Salon%20Sicaklik?hours=24" \
   -H "Authorization: Bearer YOUR_JWT_TOKEN"
 ```
 
@@ -315,11 +298,11 @@ curl -X GET http://localhost:5083/api/sensors/readings?deviceId=1&hours=24 \
 import * as signalR from '@microsoft/signalr';
 
 const connection = new signalR.HubConnectionBuilder()
-  .withUrl('http://localhost:5083/hubs/iot')
+  .withUrl('http://localhost:5083/hubs/iot', { accessTokenFactory: () => token }) // login'den gelen JWT
   .build();
 
-connection.on('SensorDataReceived', (data) => {
-  console.log('Yeni sensör verisi:', data);
+connection.on('ReceiveAlarm', (data) => {
+  console.log('Yeni alarm:', data.ruleName, data.message);
 });
 
 await connection.start();
@@ -337,7 +320,6 @@ Bu branch, IoTendra projesinin **en güncel ve kararlı** sürümünü içermekt
 
 | Değişiklik | Detay | Dosya |
 |------------|-------|-------|
-| **.NET 9 Yükseltmesi** | Tüm projeler .NET 8'den .NET 9'a yükseltildi | `*.csproj` |
 | **Yeni Sensör Processor'ları** | `WaterLeakProcessor` ve `CurtainProcessor` eklendi | `Infrastructure/Services/PayloadProcessors/` |
 | **DatabaseSeeder Güncellemesi** | 6 fiziksel sensör için seed data eklendi | `DatabaseSeeder.cs` |
 | **MQTT Worker Service** | Aktif duruma getirildi (`enabled: true`) | `Program.cs` |
@@ -399,20 +381,20 @@ Bu branch, IoTendra projesinin **en güncel ve kararlı** sürümünü içermekt
 
 ## 🛠️ Teknoloji Stack
 
-### Backend (.NET 9)
+### Backend (.NET 8)
 
 | Teknoloji | Versiyon | Kullanım Amacı |
 |-----------|----------|----------------|
-| ASP.NET Core | 9.0 | Web API |
-| Entity Framework Core | 9.0 | SQLite ORM |
+| ASP.NET Core | 8.0 | Web API |
+| Entity Framework Core | 8.0 | SQLite ORM |
 | MongoDB.Driver | 2.28.0 | Time-Series Data |
 | MediatR | 12.4.1 | CQRS Pattern |
 | FluentValidation | 11.10.0 | Input Validation |
 | Serilog | 8.0.3 | Structured Logging |
-| MQTTnet | 4.3.7 | MQTT Client |
-| SignalR | 9.0 | WebSocket |
+| MQTTnet | 4.3.6 | MQTT Client |
+| SignalR | 8.0 | WebSocket |
 | Swashbuckle | 6.8.1 | Swagger UI |
-| xUnit | 2.9.2 | Unit Testing |
+| xUnit | 2.5.3 | Unit Testing |
 
 ### Frontend (Angular 19)
 

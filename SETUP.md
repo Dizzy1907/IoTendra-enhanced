@@ -14,10 +14,14 @@ cd IoTendra
 ```
 
 ### 2. Start MongoDB & MQTT Broker
-Create the broker's password file first (it is not in git). Use the same password as `Mqtt__Password`:
+Create the broker's password file first (it is not in git). It needs two users: `admin` for the API (same password as `Mqtt:Password` below) and `board` for the Arduinos. What each may do is set in `mosquitto/config/acl`.
 ```bash
-docker run --rm -v "$PWD/mosquitto/config:/c" eclipse-mosquitto:2.0 mosquitto_passwd -b -c /c/pwfile admin YOUR_PASSWORD
+docker run --rm -v "$PWD/mosquitto/config:/c" eclipse-mosquitto:2.0 mosquitto_passwd -b -c /c/pwfile admin ADMIN_PASSWORD
 ```
+```bash
+docker run --rm -v "$PWD/mosquitto/config:/c" eclipse-mosquitto:2.0 mosquitto_passwd -b /c/pwfile board BOARD_PASSWORD
+```
+Also save the board password alone in `mosquitto/config/board-password.txt` (git-ignored); the tools read it from there.
 ```bash
 docker-compose up -d
 ```
@@ -36,15 +40,7 @@ dotnet run
 - SQLite: `IoTendra_Local.db` (users, devices, rules)
 - MongoDB: `IoTendra` database (sensor readings, audit logs)
 
-**Upgrading an existing `IoTendra_Local.db` (made before multi-tenancy was removed, or before a later schema change such as the room plan layout)?**
-Startup uses `EnsureCreated`, which never changes an existing DB. Stop the API, back up the `.db` file (plus any `-wal`/`-shm` files next to it), then run once from the repo root (PowerShell):
-```powershell
-$env:DOTNET_ROLL_FORWARD = 'Major'   # only needed if the ASP.NET Core 8 runtime is not installed
-dotnet ef database update --project src/IoTendra.Infrastructure --startup-project src/IoTendra.Api --connection "Data Source=$PWD\src\IoTendra.Api\IoTendra_Local.db"
-```
-Pass the full path: a relative `Data Source` resolves from where you run the command, which can silently create a new empty DB.
-This applies all pending migrations. For an old DB that includes dropping `Tenants`/`RoleTemplates` and the `TenantId` columns, and later ones move any HomeOwner user to Admin (`RemoveHomeOwnerRole`) and add the room plan layout columns (`AddRoomPlanLayout`). Users, devices and rooms are kept. It is one-way.
-Before running it on an old multi-tenant DB, make sure usernames are unique across all old tenants: `RemoveMultiTenancy` makes `UserName` unique across the whole DB, so duplicates make the migration fail.
+**Have an `IoTendra_Local.db` from an older copy of this project?** Delete it (with any `-wal`/`-shm` files next to it) before starting. The migrations were replaced by one fresh `Initial` migration, so an old file cannot be upgraded and its data is not kept. From now on the API applies new migrations itself at startup.
 
 ### 4. Run Frontend
 ```bash
@@ -74,7 +70,7 @@ Backend tests: `dotnet test` from the repo root. With only the ASP.NET 11 runtim
 2. ✅ MongoDB collections are created with proper indexes
 3. ✅ WAL mode is enabled for SQLite performance
 4. ✅ Default admin user is seeded (username: `admin`, password: `123456`)
-5. ✅ Health check rules are seeded
+5. ✅ Each sensor you add gets a health-check rule
 
 ## Verify Setup
 
@@ -84,11 +80,18 @@ Backend tests: `dotnet test` from the repo root. With only the ASP.NET 11 runtim
 
 ## Test MQTT
 
+Boards sign in as `board`. They may publish readings and states, and read commands. Add a sensor named `test-sensor` under Settings > Devices first, then:
+
 ```bash
-mosquitto_pub -h localhost -p 1883 -u admin -P 123456 \
-  -t "home/sensors/telemetry" \
-  -m '{"deviceName": "test-sensor", "temperature": 25.5, "humidity": 60}'
+mosquitto_pub -h localhost -p 1883 -u board -P BOARD_PASSWORD \
+  -t "home/sensors/data" \
+  -m '{"DeviceName": "test-sensor", "temperature": 25.5, "humidity": 60}'
 ```
+
+### Pretend house and end-to-end check
+Both need the API running, the broker, `mosquitto/config/board-password.txt` and the local secrets file.
+- `python tools/simulate-home.py` (needs `pip install paho-mqtt`): makes five rooms with sensors and switches and keeps sending readings. `--alarms` adds smoke and leak alarms (real email or SMS if set up). `--cleanup` removes only what it made.
+- `powershell -File tools/e2e-mock-sensors.ps1` (needs Docker): checks every sensor key, alarms, commands and the broker rules, then deletes its test data.
 
 ## Database Configuration
 

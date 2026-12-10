@@ -141,21 +141,21 @@ ipconfig | findstr IPv4
 
 ### Issue 3: Backend MQTT Publisher Not Connected
 **Symptom**: Backend logs show "Failed to connect MQTT Publisher"
-**Solution**: Check `appsettings.json`:
+**Solution**: Check `src/IoTendra.Api/appsettings.Development.local.json` (the password is the broker's `admin` password; host, port and user are in `appsettings.json`):
 ```json
 {
   "Mqtt": {
     "Host": "127.0.0.1",
     "Port": 1883,
     "Username": "admin",
-    "Password": "123456"
+    "Password": "<broker admin password>"
   }
 }
 ```
 
-### Issue 4: Device Not Claimed
+### Issue 4: Device Not Added
 **Symptom**: Control command returns 404
-**Solution**: Claim the device first via UI or API
+**Solution**: Add the device first under Settings > Devices
 
 ### Issue 5: Arduino Not Subscribed
 **Symptom**: Arduino doesn't receive messages
