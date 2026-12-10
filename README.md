@@ -1,52 +1,52 @@
-**Türkçe** | [English](README.en.md)
+**English** | [Türkçe](README.tr.md)
 
-# 🏠 IoTendra - Akıllı Ev IoT Platformu
+# 🏠 IoTendra - Smart Home IoT Platform
 
-**IoTendra**, MQTT tabanlı gerçek zamanlı sensör takip sistemi, otomasyon motoru ve kat planı üzerinden oda kontrolü sunan modern bir **Akıllı Ev Yönetim Platformu**'dur.
+**IoTendra** is a modern **smart home management platform** with real-time sensor monitoring over MQTT, an automation engine, and room control on a floor plan.
 
-> **Proje Durumu**: ✅ Aktif Geliştirme | 🎓 Bitirme Projesi | 📱 Multi-Platform (Web + Mobile)
-
----
-
-## 📑 İçindekiler
-
-- [Genel Bakış](#-genel-bakış)
-- [Mimari](#-mimari)
-- [Özellikler](#-özellikler)
-- [Desteklenen Sensörler](#-desteklenen-sensörler)
-- [Kurulum](#-kurulum)
-- [Kullanım](#-kullanım)
-- [Yapılan Değişiklikler](#-yapılan-değişiklikler)
-- [Gelecek Özellikler](#-gelecek-özellikler)
-- [Teknoloji Stack](#-teknoloji-stack)
-- [Proje Yapısı](#-proje-yapısı)
-- [Katkıda Bulunma](#-katkıda-bulunma)
+> **Project status**: ✅ In active development | 🎓 Graduation project | 📱 Multi-platform (Web + Mobile)
 
 ---
 
-## 🎯 Genel Bakış
+## 📑 Contents
 
-IoTendra, modern akıllı ev sistemleri için tasarlanmış, **kurumsal düzeyde** bir IoT platformudur. Fiziksel sensörlerden veri toplar, gerçek zamanlı analiz yapar, otomasyon kuralları çalıştırır ve kullanıcılara evin **kat planı** üzerinden sade bir kontrol deneyimi sunar.
-
-### ✨ Ne Yapabilirsiniz?
-
-- 🌡️ **Gerçek Zamanlı Sensör Takibi**: Sıcaklık, nem, hareket, kapı, ışık, CO2, su kaçağı ve perde durumu
-- 🤖 **Otomasyon Kuralları**: "Eğer sıcaklık 25°C'nin üzerindeyse, klimayı aç" gibi karmaşık kurallar
-- 🏠 **Kat Planı Ana Sayfası**: Odalar plan üzerinde; odaya tıklayınca ışık, pencere (Sol/Sağ), perde, kapı ve sensörler yan panelde açılır. Admin planı "Düzeni düzenle" ile taşıyıp boyutlandırabilir (klavye ile de)
-- 🎨 **Temalar**: Açık / Koyu / Sistem modu, Amber, Sage, Sky ve Rose vurgu renkleri; kullanıcı başına kaydedilir
-- 👁️ **Renk Körlüğü Modu**: Durumlar renge ek olarak ikon, desen ve kelimeyle gösterilir
-- 🎙️ **Sesli Komutlar**: "Mutfak", "Salon", "Ayarlar" gibi sesli navigasyon
-- 📱 **Çoklu Platform**: Angular Web App + Flutter Mobile App (iOS & Android)
-- 👥 **Rol Tabanlı Erişim (RBAC)**: Admin, Adult ve Child rolleri; Child yalnızca izin verilen odaları görür
-- 🔔 **Gerçek Zamanlı Bildirimler**: SignalR ile anlık uyarılar ve durum değişiklikleri
+- [Overview](#-overview)
+- [Architecture](#-architecture)
+- [Features](#-features)
+- [Supported Sensors](#-supported-sensors)
+- [Installation](#-installation)
+- [Usage](#-usage)
+- [Changes Made](#-changes-made)
+- [Future Features](#-future-features)
+- [Technology Stack](#-technology-stack)
+- [Project Structure](#-project-structure)
+- [Contributing](#-contributing)
 
 ---
 
-## 🏗️ Mimari
+## 🎯 Overview
+
+IoTendra is an **enterprise-grade** IoT platform designed for modern smart home systems. It collects data from physical sensors, analyses it in real time, runs automation rules, and gives users simple control through the home's **floor plan**.
+
+### ✨ What Can You Do?
+
+- 🌡️ **Real-time sensor monitoring**: temperature, humidity, motion, door, light, CO2, water leak and curtain state
+- 🤖 **Automation rules**: rules such as "if the temperature is above 25°C, turn on the air conditioner"
+- 🏠 **Floor plan home page**: rooms are laid out on a plan; clicking a room opens its lights, windows (left/right), curtains, doors and sensors in a side panel. An Admin can move and resize the plan with "Edit layout" (also by keyboard)
+- 🎨 **Themes**: Light / Dark / System mode, with Amber, Sage, Sky and Rose accent colours; saved per user
+- 👁️ **Colour blindness mode**: states are shown with an icon, pattern and word as well as colour
+- 🎙️ **Voice commands**: voice navigation with words such as "Mutfak" (kitchen), "Salon" (hall) and "Ayarlar" (settings); speech recognition is set to Turkish
+- 📱 **Multiple platforms**: Angular web app + Flutter mobile app (iOS and Android)
+- 👥 **Role-based access (RBAC)**: Admin, Adult and Child roles; a Child sees only the rooms they are allowed to
+- 🔔 **Real-time notifications**: instant alerts and state changes through SignalR
+
+---
+
+## 🏗️ Architecture
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
-│                     FRONTEND KATMANI                         │
+│                      FRONTEND LAYER                          │
 ├────────────────────┬────────────────────────────────────────┤
 │  Angular 19 Web    │  Flutter Mobile (iOS/Android)          │
 │  - Floor plan      │  - Real-time Sensor Charts             │
@@ -57,7 +57,7 @@ IoTendra, modern akıllı ev sistemleri için tasarlanmış, **kurumsal düzeyde
                               │ REST API + SignalR WebSocket
                               ▼
 ┌─────────────────────────────────────────────────────────────┐
-│                  BACKEND KATMANI (.NET 8)                    │
+│                  BACKEND LAYER (.NET 8)                      │
 ├─────────────────────────────────────────────────────────────┤
 │  IoTendra.Api (Web API)                                      │
 │  ├── JWT Authentication                                      │
@@ -82,11 +82,11 @@ IoTendra, modern akıllı ev sistemleri için tasarlanmış, **kurumsal düzeyde
                               │ MQTT Messages
                               ▼
 ┌─────────────────────────────────────────────────────────────┐
-│                     IoT KATMANI                              │
+│                        IoT LAYER                             │
 ├─────────────────────────────────────────────────────────────┤
 │  Mosquitto MQTT Broker (Port 1883)                           │
 │  ↓                                                            │
-│  Fiziksel Sensörler (ESP32, Arduino, vb.)                    │
+│  Physical sensors (ESP32, Arduino, etc.)                     │
 │  - Temperature (DHT22)                                        │
 │  - Motion (PIR)                                               │
 │  - Light (LDR)                                                │
@@ -98,16 +98,16 @@ IoTendra, modern akıllı ev sistemleri için tasarlanmış, **kurumsal düzeyde
                               │
                               ▼
 ┌─────────────────────────────────────────────────────────────┐
-│                   VERİTABANI KATMANI                         │
+│                      DATABASE LAYER                          │
 ├────────────────────┬────────────────────────────────────────┤
 │  MongoDB           │  SQLite (EF Core)                       │
 │  - SensorReading   │  - User, Role, Permission              │
-│  - AuditLog        │  - Device, SubAccount (Oda)             │
+│  - AuditLog        │  - Device, SubAccount (Room)            │
 │  (Time-Series)     │  - AutomationRule, Scene               │
 └────────────────────┴────────────────────────────────────────┘
 ```
 
-### 🎨 Mimari Prensipler
+### 🎨 Architecture Principles
 
 - ✅ **Clean Architecture** (Domain-Centric)
 - ✅ **SOLID Principles**
@@ -119,105 +119,105 @@ IoTendra, modern akıllı ev sistemleri için tasarlanmış, **kurumsal düzeyde
 
 ---
 
-## ✨ Özellikler
+## ✨ Features
 
-### 🎛️ Backend Özellikleri
+### 🎛️ Backend Features
 
-| Özellik | Açıklama | Durum |
-|---------|----------|-------|
-| **MQTT Entegrasyonu** | Fiziksel sensörlerden veri toplama | ✅ |
-| **SignalR Hub** | Gerçek zamanlı bildirimler ve durum güncellemeleri | ✅ |
-| **Otomasyon Motoru** | Koşullu kurallar (If-Then-Else) | ✅ |
-| **RBAC** | Rol tabanlı erişim kontrolü (Admin, Adult, Child) | ✅ |
-| **JWT Auth** | Güvenli kimlik doğrulama | ✅ |
+| Feature | Description | Status |
+|---------|-------------|--------|
+| **MQTT integration** | Collects data from physical sensors | ✅ |
+| **SignalR Hub** | Real-time notifications and state updates | ✅ |
+| **Automation engine** | Conditional rules (If-Then-Else) | ✅ |
+| **RBAC** | Role-based access control (Admin, Adult, Child) | ✅ |
+| **JWT Auth** | Secure authentication | ✅ |
 | **Hybrid Database** | MongoDB (sensor data) + SQLite (reference data) | ✅ |
-| **Health Checks** | `/health` endpoint ile sistem sağlığı kontrolü | ✅ |
-| **Swagger UI** | Otomatik API dokümantasyonu | ✅ |
-| **Email Notifications** | Kritik olaylar için e-posta uyarıları | ✅ |
-| **Audit Logging** | Tüm işlemlerin kaydı (MongoDB) | ✅ |
-| **Serilog** | Yapılandırılmış loglama | ✅ |
+| **Health Checks** | System health at the `/health` endpoint | ✅ |
+| **Swagger UI** | Automatic API documentation | ✅ |
+| **Email Notifications** | Email alerts for critical events | ✅ |
+| **Audit Logging** | Record of all actions (MongoDB) | ✅ |
+| **Serilog** | Structured logging | ✅ |
 
-### 🖥️ Frontend Özellikleri
+### 🖥️ Frontend Features
 
-| Özellik | Açıklama | Durum |
-|---------|----------|-------|
-| **Kat Planı** | Odalar plan üzerinde, oda paneli (yan panel / telefonda alt sayfa) | ✅ |
-| **Plan Düzenleme** | Admin: sürükle, boyutlandır, ızgaraya hizala, çakışma engeli; ok tuşları / Shift+ok | ✅ |
-| **Temalar** | Açık / Koyu / Sistem, Amber, Sage, Sky, Rose vurgu | ✅ |
-| **Renk Körlüğü Modu** | Durumlar ikon, desen ve kelimeyle de gösterilir | ✅ |
-| **Sesli Komutlar** | Web Speech API ile navigasyon | ✅ |
-| **Sahneler** | Sahne listesi, oluşturma ve düzenleme | ✅ |
-| **Kurallar ve Etkinlik** | Otomasyon kuralları ve işlem kaydı (Admin) | ✅ |
-| **Ayarlar** | Cihazlar, odalar, kullanıcılar ve roller (Admin) | ✅ |
-| **Responsive ve Erişilebilir** | 375 px'e kadar, klavye ile kullanılabilir, WCAG AA kontrast | ✅ |
+| Feature | Description | Status |
+|---------|-------------|--------|
+| **Floor plan** | Rooms on a plan, with a room panel (side panel / bottom sheet on phones) | ✅ |
+| **Layout editing** | Admin: drag, resize, snap to grid, no overlapping; arrow keys / Shift+arrow | ✅ |
+| **Themes** | Light / Dark / System; Amber, Sage, Sky and Rose accents | ✅ |
+| **Colour blindness mode** | States are also shown with an icon, pattern and word | ✅ |
+| **Voice commands** | Navigation with the Web Speech API | ✅ |
+| **Scenes** | Scene list, creation and editing | ✅ |
+| **Rules and activity** | Automation rules and the action log (Admin) | ✅ |
+| **Settings** | Devices, rooms, users and roles (Admin) | ✅ |
+| **Responsive and accessible** | Works down to 375 px, usable by keyboard, WCAG AA contrast | ✅ |
 
-### 📱 Mobile App Özellikleri (Flutter)
+### 📱 Mobile App Features (Flutter)
 
-- ✅ iOS & Android desteği
-- ✅ Gerçek zamanlı sensör grafikleri (fl_chart)
-- ✅ MQTT bağlantısı (mqtt_client)
-- ✅ Push bildirimleri (firebase_messaging)
+- ✅ iOS and Android support
+- ✅ Real-time sensor charts (fl_chart)
+- ✅ MQTT connection (mqtt_client)
+- ✅ Push notifications (firebase_messaging)
 - ✅ Offline mode (local cache)
 
 ---
 
-## 🔌 Desteklenen Sensörler
+## 🔌 Supported Sensors
 
-IoTendra, **10 farklı sensör tipini** desteklemektedir. Her sensör için özel bir `PayloadProcessor` vardır. Kartlar `home/sensors/data` (veya `home/sensors/` altındaki herhangi bir konu) üzerine yayın yapar. Mesajda cihazın adı (`DeviceName`) zorunludur; bir mesajda birden fazla değer olabilir. Anahtarlarda büyük/küçük harf fark etmez.
+IoTendra supports **10 sensor types**. Each has its own `PayloadProcessor`. Boards publish to `home/sensors/data` (or any topic under `home/sensors/`). A message must include the device name (`DeviceName`) and may carry more than one value. Keys are not case-sensitive.
 
-| # | Sensör | Processor | Anahtar ve örnek | Açıklama |
-|---|--------|-----------|------------------|----------|
-| 1 | 🌡️ Sıcaklık | `TemperatureProcessor` | `"temperature": 23.5` | DHT22, DS18B20 |
-| 2 | 💧 Nem | `HumidityProcessor` | `"humidity": 65` | DHT22 |
-| 3 | 🚶 Hareket | `MotionProcessor` | `"motion": true` | PIR |
-| 4 | 💨 Duman | `SmokeProcessor` | `"Smoke": true` | MQ-2, her zaman alarm verir |
-| 5 | 🚰 Su kaçağı | `WaterLeakProcessor` | `"WaterLeak": true` | Her zaman alarm verir |
-| 6 | 💡 Işık | `LightProcessor` | `"lightAnalog": 420` | LDR |
+| # | Sensor | Processor | Key and example | Notes |
+|---|--------|-----------|-----------------|-------|
+| 1 | 🌡️ Temperature | `TemperatureProcessor` | `"temperature": 23.5` | DHT22, DS18B20 |
+| 2 | 💧 Humidity | `HumidityProcessor` | `"humidity": 65` | DHT22 |
+| 3 | 🚶 Motion | `MotionProcessor` | `"motion": true` | PIR |
+| 4 | 💨 Smoke | `SmokeProcessor` | `"Smoke": true` | MQ-2, always raises an alarm |
+| 5 | 🚰 Water leak | `WaterLeakProcessor` | `"WaterLeak": true` | Always raises an alarm |
+| 6 | 💡 Light | `LightProcessor` | `"lightAnalog": 420` | LDR |
 | 7 | 🌫️ CO2 | `CO2Processor` | `"CO2": 450` | MQ-135 |
-| 8 | 🚪 Kapı | `DoorProcessor` | `"Door": true` | Reed switch |
-| 9 | 🪟 Perde | `CurtainProcessor` | `"Curtain": 40` veya `"open"` / `"closed"` | Konum yüzdesi |
-| 10 | 📏 Mesafe | `DistanceProcessor` | `"distance": 120.5` | cm, negatif değer yok sayılır |
+| 8 | 🚪 Door | `DoorProcessor` | `"Door": true` | Reed switch |
+| 9 | 🪟 Curtain | `CurtainProcessor` | `"Curtain": 40` or `"open"` / `"closed"` | Position in percent |
+| 10 | 📏 Distance | `DistanceProcessor` | `"distance": 120.5` | cm, negative values are ignored |
 
-### 📦 Fiziksel Donanım Entegrasyonu
+### 📦 Physical Hardware Integration
 
-Sensörler **ESP32/Arduino** kartlarıyla MQTT Broker'a (Mosquitto) veri gönderir. Kartlar `board` kullanıcısıyla bağlanır. Tam örnek kod: [arduino/](arduino/README.md).
+Sensors send data to the MQTT broker (Mosquitto) through **ESP32/Arduino** boards. Boards connect as the `board` user. Full example code: [arduino/](arduino/README.md).
 
 ```cpp
-mqtt.connect("esp32-salon", "board", BOARD_PASSWORD);
-String payload = "{\"DeviceName\": \"Salon Sicaklik\", \"temperature\": " + String(dht.readTemperature()) + "}";
+mqtt.connect("esp32-livingroom", "board", BOARD_PASSWORD);
+String payload = "{\"DeviceName\": \"Living Room Temp\", \"temperature\": " + String(dht.readTemperature()) + "}";
 mqtt.publish("home/sensors/data", payload.c_str());
 ```
 
 ---
 
-## 🚀 Kurulum
+## 🚀 Installation
 
-### 1️⃣ Gereksinimler
+### 1️⃣ Requirements
 
-- **Backend**: .NET 8 SDK ([İndirin](https://dotnet.microsoft.com/download/dotnet/8.0))
-- **Frontend**: Node.js 18+ ([İndirin](https://nodejs.org/))
-- **Database**: Docker Desktop ([İndirin](https://www.docker.com/products/docker-desktop))
-- **Mobile**: Flutter SDK 3.x ([İndirin](https://flutter.dev/docs/get-started/install))
+- **Backend**: .NET 8 SDK ([Download](https://dotnet.microsoft.com/download/dotnet/8.0))
+- **Frontend**: Node.js 18+ ([Download](https://nodejs.org/))
+- **Database**: Docker Desktop ([Download](https://www.docker.com/products/docker-desktop))
+- **Mobile**: Flutter SDK 3.x ([Download](https://flutter.dev/docs/get-started/install))
 
-### 2️⃣ Repository'yi Klonlayın
+### 2️⃣ Clone the Repository
 
 ```bash
 git clone https://github.com/ahmetozer06/IoTendra.git
 cd IoTendra
 ```
 
-### 3️⃣ MongoDB + MQTT Broker'ı Başlatın
+### 3️⃣ Start MongoDB and the MQTT Broker
 
 ```bash
-# Önce broker şifre dosyasını oluşturun: SETUP.md, 2. adım
+# First create the broker's password file: SETUP.md, step 2
 docker-compose up -d
 ```
 
-Bu komut şunları başlatır:
-- **MongoDB**: `localhost:27017` (sensor data için)
-- **Mosquitto MQTT Broker**: `localhost:1883` (IoT cihazlar için)
+This starts:
+- **MongoDB**: `localhost:27017` (for sensor data)
+- **Mosquitto MQTT Broker**: `localhost:1883` (for IoT devices)
 
-### 4️⃣ Backend'i Çalıştırın
+### 4️⃣ Run the Backend
 
 ```bash
 cd src/IoTendra.Api
@@ -225,12 +225,12 @@ dotnet restore
 dotnet run
 ```
 
-Backend şu adreslerde çalışacak:
+The backend runs at:
 - **API**: http://localhost:5083
 - **Swagger**: http://localhost:5083/swagger
 - **Health Check**: http://localhost:5083/health
 
-### 5️⃣ Frontend'i Çalıştırın
+### 5️⃣ Run the Frontend
 
 ```bash
 cd frontend
@@ -240,7 +240,7 @@ npm start
 
 Frontend: http://localhost:4200
 
-### 6️⃣ (Opsiyonel) Mobile App
+### 6️⃣ (Optional) Mobile App
 
 ```bash
 cd IoTendra-Mobile
@@ -250,33 +250,33 @@ flutter run
 
 ---
 
-## 📖 Kullanım
+## 📖 Usage
 
-### 🔐 Giriş Bilgileri (Seed Data)
+### 🔐 Login Details (Seed Data)
 
-| Kullanıcı | Şifre | Rol |
-|-----------|-------|-----|
+| User | Password | Role |
+|------|----------|------|
 | `admin` | `123456` | Admin |
 
-### 🧪 Test Senaryoları
+### 🧪 Test Scenarios
 
-#### 1. MQTT ile Sensör Verisi Gönder
+#### 1. Send Sensor Data over MQTT
 
-Sahte ev ve uçtan uca test araçları için [SETUP.md](SETUP.md#test-mqtt) dosyasına bakın.
+For the pretend house and the end-to-end test tools, see [SETUP.md](SETUP.md#test-mqtt).
 
 ```bash
-# Önce Ayarlar > Cihazlar altından aynı adlı sensörü ekleyin
+# First add a sensor with the same name under Settings > Devices
 mosquitto_pub -h localhost -p 1883 -u board -P BOARD_PASSWORD \
   -t "home/sensors/data" \
-  -m '{"DeviceName": "Salon Sicaklik", "temperature": 25.5}'
+  -m '{"DeviceName": "Living Room Temp", "temperature": 25.5}'
 
-# Su kaçağı alarmı
+# Water leak alarm
 mosquitto_pub -h localhost -p 1883 -u board -P BOARD_PASSWORD \
   -t "home/sensors/data" \
-  -m '{"DeviceName": "Banyo Kacak", "WaterLeak": true}'
+  -m '{"DeviceName": "Bathroom Leak", "WaterLeak": true}'
 ```
 
-#### 2. REST API Kullanımı
+#### 2. Using the REST API
 
 ```bash
 # Login
@@ -284,12 +284,12 @@ curl -X POST http://localhost:5083/api/auth/login \
   -H "Content-Type: application/json" \
   -d '{"username":"admin","password":"123456"}'
 
-# Cihazları Listele (Token ile)
+# List devices (with the token)
 curl -X GET http://localhost:5083/api/devices \
   -H "Authorization: Bearer YOUR_JWT_TOKEN"
 
-# Sensör Verilerini Al
-curl -X GET "http://localhost:5083/api/readings/device/Salon%20Sicaklik?hours=24" \
+# Get sensor data
+curl -X GET "http://localhost:5083/api/readings/device/Living%20Room%20Temp?hours=24" \
   -H "Authorization: Bearer YOUR_JWT_TOKEN"
 ```
 
@@ -300,11 +300,11 @@ curl -X GET "http://localhost:5083/api/readings/device/Salon%20Sicaklik?hours=24
 import * as signalR from '@microsoft/signalr';
 
 const connection = new signalR.HubConnectionBuilder()
-  .withUrl('http://localhost:5083/hubs/iot', { accessTokenFactory: () => token }) // login'den gelen JWT
+  .withUrl('http://localhost:5083/hubs/iot', { accessTokenFactory: () => token }) // the JWT from login
   .build();
 
 connection.on('ReceiveAlarm', (data) => {
-  console.log('Yeni alarm:', data.ruleName, data.message);
+  console.log('New alarm:', data.ruleName, data.message);
 });
 
 await connection.start();
@@ -312,81 +312,81 @@ await connection.start();
 
 ---
 
-## 🔄 Yapılan Değişiklikler
+## 🔄 Changes Made
 
-### 🆕 Son Güncelleme: 04.01.2026
+### 🆕 Last Update: 04.01.2026
 
-Bu branch, IoTendra projesinin **en güncel ve kararlı** sürümünü içermektedir. Aşağıdaki değişiklikler yapılmıştır:
+This branch holds the **latest and stable** version of the IoTendra project. The following changes were made:
 
-#### 🎯 Backend Değişiklikleri
+#### 🎯 Backend Changes
 
-| Değişiklik | Detay | Dosya |
-|------------|-------|-------|
-| **Yeni Sensör Processor'ları** | `WaterLeakProcessor` ve `CurtainProcessor` eklendi | `Infrastructure/Services/PayloadProcessors/` |
-| **DatabaseSeeder Güncellemesi** | 6 fiziksel sensör için seed data eklendi | `DatabaseSeeder.cs` |
-| **MQTT Worker Service** | Aktif duruma getirildi (`enabled: true`) | `Program.cs` |
-| **SubAccount Entity** | Alt hesap yönetimi için yeni entity | `Domain/Entities/SubAccount.cs` |
-| **Role Guard** | Frontend'de rol tabanlı route koruması | `frontend/src/app/guards/role.guard.ts` |
+| Change | Detail | File |
+|--------|--------|------|
+| **New sensor processors** | Added `WaterLeakProcessor` and `CurtainProcessor` | `Infrastructure/Services/PayloadProcessors/` |
+| **DatabaseSeeder update** | Added seed data for 6 physical sensors | `DatabaseSeeder.cs` |
+| **MQTT Worker Service** | Switched on (`enabled: true`) | `Program.cs` |
+| **SubAccount entity** | New entity for sub-account management | `Domain/Entities/SubAccount.cs` |
+| **Role Guard** | Role-based route protection in the frontend | `frontend/src/app/guards/role.guard.ts` |
 
-#### 🎨 Frontend Değişiklikleri
+#### 🎨 Frontend Changes
 
-| Değişiklik | Detay | Dosya |
-|------------|-------|-------|
-| **Yeniden Tasarım (30.11.2026)** | Tüm sayfalar tek, sade tasarım sistemine taşındı; eski görünüm ve kullanılmayan bileşenler kaldırıldı | `frontend/src/app/` |
-| **Kat Planı Ana Sayfası** | Plan + oda paneli, Admin için düzen düzenleme | `home/` |
-| **Tema Sistemi** | Mod, vurgu rengi ve renk körlüğü modu, profilde kaydedilir | `theme/`, `profile/` |
-| **UI Kiti** | Ortak bileşenler (tile, switch, sheet, dialog, field…) | `ui/` |
-| **Roller** | Üç rol: Admin, Adult, Child | `RemoveHomeOwnerRole` migration |
+| Change | Detail | File |
+|--------|--------|------|
+| **Redesign (30.11.2026)** | All pages moved to one simple design system; the old look and unused components were removed | `frontend/src/app/` |
+| **Floor plan home page** | Plan + room panel, layout editing for Admins | `home/` |
+| **Theme system** | Mode, accent colour and colour blindness mode, saved in the profile | `theme/`, `profile/` |
+| **UI kit** | Shared components (tile, switch, sheet, dialog, field…) | `ui/` |
+| **Roles** | Three roles: Admin, Adult, Child | `RemoveHomeOwnerRole` migration |
 
-#### 🐛 Hata Düzeltmeleri
+#### 🐛 Bug Fixes
 
-- ✅ Login 401 hatası düzeltildi (password hash algoritması)
-- ✅ Duplicate function implementation hataları giderildi
-- ✅ MQTT connection timeout sorunu çözüldü
-- ✅ SignalR reconnection logic eklendi
-- ✅ Angular change detection issues düzeltildi
+- ✅ Fixed the login 401 error (password hash algorithm)
+- ✅ Removed duplicate function implementation errors
+- ✅ Solved the MQTT connection timeout problem
+- ✅ Added SignalR reconnection logic
+- ✅ Fixed Angular change detection issues
 
 ---
 
-## 🔮 Gelecek Özellikler
+## 🔮 Future Features
 
-### 🚧 Planlanan Özellikler (v2.0)
+### 🚧 Planned Features (v2.0)
 
 #### Backend
-- [ ] **AI Tahmin Modelleri**: TensorFlow.NET ile sensör verileri üzerinden tahmin
-- [ ] **Gelişmiş Otomasyon**: Zamanlayıcı, hava durumu API entegrasyonu
-- [ ] **WebRTC Video**: IP kamera entegrasyonu
-- [ ] **Multi-Language**: i18n desteği (TR/EN)
-- [ ] **Multi-Tenant**: Airbnb ev sahipleri ve otel yöneticileri için birden fazla ev/kuruluş desteği
-- [ ] **Cloud Deployment**: Azure/AWS hazırlıkları
-- [ ] **Redis Caching**: Performans optimizasyonu
+- [ ] **AI prediction models**: predictions from sensor data with TensorFlow.NET
+- [ ] **Advanced automation**: timers, weather API integration
+- [ ] **WebRTC video**: IP camera integration
+- [ ] **Multi-language**: i18n support (TR/EN)
+- [ ] **Multi-tenant**: support for several homes/organisations, for Airbnb hosts and hotel managers
+- [ ] **Cloud deployment**: Azure/AWS preparation
+- [ ] **Redis caching**: performance optimisation
 
 #### Frontend
-- [ ] **AR Mode**: Augmented Reality ile sensör overlay
-- [ ] **Advanced Charts**: Predictive analytics grafikleri
-- [ ] **Theme Builder**: Kullanıcı özel temalar oluşturabilir
-- [ ] **Offline PWA**: Progressive Web App desteği
+- [ ] **AR mode**: sensor overlay with augmented reality
+- [ ] **Advanced charts**: predictive analytics graphs
+- [ ] **Theme builder**: users can create their own themes
+- [ ] **Offline PWA**: Progressive Web App support
 
 #### Mobile
-- [ ] **Wearable Integration**: Apple Watch, WearOS desteği
-- [ ] **Geofencing**: Konum bazlı otomasyonlar
-- [ ] **Matter Protocol**: Thread ağ desteği
+- [ ] **Wearable integration**: Apple Watch and WearOS support
+- [ ] **Geofencing**: location-based automations
+- [ ] **Matter protocol**: Thread network support
 
-#### Sensörler
-- [ ] **Enerji Monitörü** (PZEM-004T)
-- [ ] **Gaz Sensörü** (MQ-6)
-- [ ] **Ses Sensörü** (Mikrofon)
-- [ ] **Kapı Kilidi** (Smart Lock)
-- [ ] **Termostat** (Akıllı klima kontrolü)
+#### Sensors
+- [ ] **Energy monitor** (PZEM-004T)
+- [ ] **Gas sensor** (MQ-6)
+- [ ] **Sound sensor** (microphone)
+- [ ] **Door lock** (smart lock)
+- [ ] **Thermostat** (smart air conditioner control)
 
 ---
 
-## 🛠️ Teknoloji Stack
+## 🛠️ Technology Stack
 
 ### Backend (.NET 8)
 
-| Teknoloji | Versiyon | Kullanım Amacı |
-|-----------|----------|----------------|
+| Technology | Version | Purpose |
+|------------|---------|---------|
 | ASP.NET Core | 8.0 | Web API |
 | Entity Framework Core | 8.0 | SQLite ORM |
 | MongoDB.Driver | 2.28.0 | Time-Series Data |
@@ -400,8 +400,8 @@ Bu branch, IoTendra projesinin **en güncel ve kararlı** sürümünü içermekt
 
 ### Frontend (Angular 19)
 
-| Teknoloji | Versiyon | Kullanım Amacı |
-|-----------|----------|----------------|
+| Technology | Version | Purpose |
+|------------|---------|---------|
 | Angular | 19.2 | SPA Framework |
 | Chart.js | 4.5 | Charts |
 | RxJS | 7.8.0 | Reactive Programming |
@@ -409,8 +409,8 @@ Bu branch, IoTendra projesinin **en güncel ve kararlı** sürümünü içermekt
 
 ### Mobile (Flutter)
 
-| Paket | Versiyon | Kullanım Amacı |
-|-------|----------|----------------|
+| Package | Version | Purpose |
+|---------|---------|---------|
 | flutter_riverpod | 2.4.9 | State Management |
 | mqtt_client | 10.2.0 | MQTT |
 | fl_chart | 0.68.0 | Charts |
@@ -420,16 +420,16 @@ Bu branch, IoTendra projesinin **en güncel ve kararlı** sürümünü içermekt
 
 - **Docker**: MongoDB + Mosquitto
 - **Git**: Version Control
-- **GitHub Actions**: CI (derleme ve testler)
+- **GitHub Actions**: CI (build and tests)
 
 ---
 
-## 📂 Proje Yapısı
+## 📂 Project Structure
 
 ```
 IoTendra-SonRevize/
 ├── src/                                    # Backend (C#)
-│   ├── IoTendra.Api/                       # 🌐 Web API Katmanı
+│   ├── IoTendra.Api/                       # 🌐 Web API layer
 │   │   ├── Controllers/                    # REST endpoints
 │   │   ├── Hubs/                          # SignalR hubs
 │   │   ├── Middleware/                    # Global error handler
@@ -464,8 +464,8 @@ IoTendra-SonRevize/
 │           └── EmailService.cs
 ├── frontend/                               # 🖥️ Angular Frontend
 │   ├── src/app/
-│   │   ├── home/                          # Kat planı + oda paneli
-│   │   ├── ui/ theme/ shell/              # UI kiti, tema, üst bar/sekme çubuğu
+│   │   ├── home/                          # Floor plan + room panel
+│   │   ├── ui/ theme/ shell/              # UI kit, theme, top bar/tab bar
 │   │   ├── guards/                        # Route guards (role-based)
 │   │   ├── services/                      # HTTP, SignalR, Auth
 │   │   └── models/                        # DTOs
@@ -476,43 +476,43 @@ IoTendra-SonRevize/
 │   ├── config/
 │   └── data/
 ├── docker-compose.yml                      # 🐳 MongoDB + Mosquitto
-├── README.md                               # 📖 Bu dosya
-├── SETUP.md                                # 🛠️ Kurulum rehberi
-└── docs/                                   # 📚 Rol sistemi, kurallar, sensör sağlığı, rapor
+├── README.md                               # 📖 This file
+├── SETUP.md                                # 🛠️ Setup guide
+└── docs/                                   # 📚 Role system, rules, sensor health, report
 ```
 
 ---
 
-## 🎓 Akademik Katkılar
+## 🎓 Academic Contributions
 
-Bu proje, aşağıdaki kavramları uygulayarak **bitirme projesi** standartlarını karşılamaktadır:
+This project meets **graduation project** standards by applying the following concepts:
 
-### SOLID Prensipleri
-- **S**ingle Responsibility: Her sınıf tek bir sorumluluk (örn. `TemperatureProcessor`)
-- **O**pen/Closed: Yeni sensör eklemek için mevcut kodu değiştirmeden extension (Strategy Pattern)
-- **L**iskov Substitution: `IPayloadProcessor` implementasyonları birbirinin yerine kullanılabilir
-- **I**nterface Segregation: `IRepository`, `ISensorReadingRepository` gibi spesifik interface'ler
-- **D**ependency Inversion: Bağımlılıklar abstraction'lara (interface'ler) yapılır
+### SOLID Principles
+- **S**ingle Responsibility: each class has one responsibility (e.g. `TemperatureProcessor`)
+- **O**pen/Closed: a new sensor is added by extension, without changing existing code (Strategy Pattern)
+- **L**iskov Substitution: `IPayloadProcessor` implementations can replace one another
+- **I**nterface Segregation: specific interfaces such as `IRepository` and `ISensorReadingRepository`
+- **D**ependency Inversion: dependencies point to abstractions (interfaces)
 
 ### Design Patterns
-- ✅ **Repository Pattern**: Veri erişim soyutlaması
-- ✅ **CQRS**: Command (write) ve Query (read) ayrımı
-- ✅ **Strategy Pattern**: PayloadProcessor'lar
-- ✅ **Observer Pattern**: SignalR event-driven mimari
+- ✅ **Repository Pattern**: data access abstraction
+- ✅ **CQRS**: separate Command (write) and Query (read)
+- ✅ **Strategy Pattern**: the PayloadProcessors
+- ✅ **Observer Pattern**: event-driven SignalR architecture
 - ✅ **Dependency Injection**: .NET Core DI container
-- ✅ **Unit of Work**: DbContext ile transaction yönetimi
+- ✅ **Unit of Work**: transaction management with DbContext
 
 ---
 
-## 🤝 Katkıda Bulunma
+## 🤝 Contributing
 
-Katkılarınızı bekliyoruz! Lütfen şu adımları izleyin:
+Contributions are welcome. Please follow these steps:
 
-1. **Fork** yapın
-2. Feature branch oluşturun (`git checkout -b feature/AmazingFeature`)
-3. Commit edin (`git commit -m 'Add some AmazingFeature'`)
-4. Push edin (`git push origin feature/AmazingFeature`)
-5. **Pull Request** açın
+1. **Fork** the repository
+2. Create a feature branch (`git checkout -b feature/AmazingFeature`)
+3. Commit (`git commit -m 'Add some AmazingFeature'`)
+4. Push (`git push origin feature/AmazingFeature`)
+5. Open a **Pull Request**
 
 ### 📝 Code Style
 - **C#**: Microsoft Coding Conventions
@@ -521,32 +521,32 @@ Katkılarınızı bekliyoruz! Lütfen şu adımları izleyin:
 
 ---
 
-## 📧 İletişim
+## 📧 Contact
 
-**Proje Sahibi**: Ahmet Özer  
-**E-posta**: ahmetozer06@iotendra.com  
+**Project owner**: Ahmet Özer  
+**Email**: ahmetozer06@iotendra.com  
 **GitHub**: [@ahmetozer06](https://github.com/ahmetozer06)
 
 ---
 
-## 📄 Lisans
+## 📄 License
 
-Bu proje **MIT License** altında lisanslanmıştır. Detaylar için [LICENSE](LICENSE) dosyasına bakın.
+This project is licensed under the **MIT License**. See the [LICENSE](LICENSE) file for details.
 
 ---
 
-## 🙏 Teşekkürler
+## 🙏 Thanks
 
-- **MongoDB** - Time-Series Database için
-- **Eclipse Mosquitto** - MQTT Broker için
-- **Angular Team** - Awesome framework için
-- **Flutter Team** - Cross-platform mobile framework için
+- **MongoDB** - for the time-series database
+- **Eclipse Mosquitto** - for the MQTT broker
+- **Angular Team** - for an awesome framework
+- **Flutter Team** - for the cross-platform mobile framework
 
 ---
 
 <div align="center">
 
-**⭐ Bu projeyi beğendiyseniz yıldız vermeyi unutmayın!**
+**⭐ If you like this project, don't forget to give it a star!**
 
 Made with  by [Ahmet Özer](https://github.com/ahmetozer06)
 

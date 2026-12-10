@@ -1,82 +1,82 @@
-**Türkçe** | [English](ROLE_SYSTEM_SUMMARY.en.md)
+**English** | [Türkçe](ROLE_SYSTEM_SUMMARY.tr.md)
 
-# 🔐 IoTendra Rol Tabanlı Yetkilendirme Sistemi
+# 🔐 IoTendra Role-Based Authorization System
 
-## ✅ Tamamlanan Özellikler
+## ✅ Completed Features
 
-### 🏗️ Temel Yapı
-- **6 Farklı Rol Tipi**: SystemAdmin, TenantAdmin, Manager, Operator, Viewer, Child
-- **URL Tabanlı Yönlendirme**: Her rol kendi URL prefix'ine sahip (/admin, /manager, /operator, /viewer, /child)
-- **Granüler İzin Sistemi**: 20+ farklı izin kategorisi
-- **Middleware Tabanlı Güvenlik**: Otomatik URL erişim kontrolü
+### 🏗️ Core Structure
+- **6 role types**: SystemAdmin, TenantAdmin, Manager, Operator, Viewer, Child
+- **URL-based routing**: each role has its own URL prefix (/admin, /manager, /operator, /viewer, /child)
+- **Fine-grained permission system**: 20+ permission categories
+- **Middleware-based security**: automatic URL access control
 
-### 🎯 Rol Hiyerarşisi
+### 🎯 Role Hierarchy
 ```
 SystemAdmin (/admin)
-├── Tüm sistem yönetimi
-├── Tenant yönetimi
-└── Kullanıcı yönetimi
+├── Management of the whole system
+├── Tenant management
+└── User management
 
 TenantAdmin (/manager)
-├── Ev sahibi yetkisi
-├── Kullanıcı oluşturma/yönetme
-├── Cihaz yönetimi
-└── Alt hesap yönetimi
+├── Home owner authority
+├── Creating/managing users
+├── Device management
+└── Sub-account management
 
 Manager (/manager)
-├── Kısıtlı yönetim
-├── Cihaz kontrolü
-└── Raporlar
+├── Limited management
+├── Device control
+└── Reports
 
 Operator (/operator)
-├── Cihaz kontrolü
-└── Sensör görüntüleme
+├── Device control
+└── Viewing sensors
 
 Viewer (/viewer)
-└── Sadece görüntüleme
+└── View only
 
 Child (/child)
-├── Güvenli cihaz kontrolü
-├── Işık açma/kapama
-└── Perde kontrolü
+├── Safe device control
+├── Turning lights on/off
+└── Curtain control
 ```
 
-### 🛡️ Güvenlik Özellikleri
-- **URL Tabanlı Erişim Kontrolü**: Yanlış URL'ye erişim otomatik yönlendirme
-- **İzin Tabanlı API Güvenliği**: Her endpoint için granüler izin kontrolü
-- **Çocuk Güvenli Kontroller**: Sadece güvenli cihazlara erişim
-- **Tenant İzolasyonu**: Kullanıcılar sadece kendi tenant'larına erişebilir
+### 🛡️ Security Features
+- **URL-based access control**: opening the wrong URL redirects automatically
+- **Permission-based API security**: fine-grained permission check on every endpoint
+- **Child-safe controls**: access to safe devices only
+- **Tenant isolation**: users can only access their own tenant
 
-### 📱 Kullanıcı Deneyimi
-- **Rol Bazlı Dashboard**: Her rol kendi özelleştirilmiş arayüzü
-- **Dinamik Menü**: Sadece yetkili özellikler görünür
-- **Profil Yönetimi**: Kullanıcılar kendi profillerini güncelleyebilir
-- **Gerçek Zamanlı Yetki Kontrolü**: Anlık izin değişiklikleri
+### 📱 User Experience
+- **Role-based dashboard**: each role has its own tailored interface
+- **Dynamic menu**: only permitted features are shown
+- **Profile management**: users can update their own profile
+- **Real-time permission checks**: permission changes apply instantly
 
-## 🚀 Kullanım Senaryoları
+## 🚀 Usage Scenarios
 
-### 👨‍👩‍👧‍👦 Aile Kullanımı
+### 👨‍👩‍👧‍👦 Family Use
 ```
-Baba (TenantAdmin) → Tüm ev kontrolü + kullanıcı yönetimi
-Anne (Manager) → Cihaz kontrolü + raporlar
-Çocuk (Child) → Sadece kendi odasındaki ışık/perde
-```
-
-### 🏢 İş Yeri Kullanımı
-```
-IT Admin (SystemAdmin) → Sistem yönetimi
-Ofis Müdürü (TenantAdmin) → Ofis kullanıcı yönetimi
-Çalışan (Operator) → Kendi alanındaki cihazlar
-Misafir (Viewer) → Sadece görüntüleme
+Father (TenantAdmin) → Control of the whole home + user management
+Mother (Manager) → Device control + reports
+Child (Child) → Only the lights/curtains in their own room
 ```
 
-## 🔧 Teknik Detaylar
+### 🏢 Workplace Use
+```
+IT Admin (SystemAdmin) → System management
+Office Manager (TenantAdmin) → Management of office users
+Employee (Operator) → Devices in their own area
+Guest (Viewer) → View only
+```
 
-### 📊 Database Yapısı
-- **Role**: Rol tanımları ve URL prefix'leri
-- **Permission**: Granüler izin tanımları
-- **RolePermission**: Rol-izin ilişkileri
-- **User**: Kullanıcı-rol atamaları
+## 🔧 Technical Details
+
+### 📊 Database Structure
+- **Role**: role definitions and URL prefixes
+- **Permission**: fine-grained permission definitions
+- **RolePermission**: role-permission links
+- **User**: user-role assignments
 
 ### 🌐 API Endpoints
 ```
@@ -87,23 +87,23 @@ Misafir (Viewer) → Sadece görüntüleme
 /api/child/*     → Child
 ```
 
-### 🔒 İzin Kategorileri
-- **System**: Sistem yönetimi
-- **User**: Kullanıcı yönetimi
-- **Device**: Cihaz yönetimi
-- **SubAccount**: Alt hesap yönetimi
-- **Sensor**: Sensör verileri
-- **Control**: Cihaz kontrolü
-- **Report**: Raporlar
-- **Profile**: Profil yönetimi
+### 🔒 Permission Categories
+- **System**: system management
+- **User**: user management
+- **Device**: device management
+- **SubAccount**: sub-account management
+- **Sensor**: sensor data
+- **Control**: device control
+- **Report**: reports
+- **Profile**: profile management
 
-## 🎉 Sonuç
+## 🎉 Result
 
-Bu sistem ile:
-- ✅ Her kullanıcı sadece yetkili olduğu alanlara erişebilir
-- ✅ URL tabanlı otomatik yönlendirme çalışır
-- ✅ Çocuklar güvenli şekilde cihazları kontrol edebilir
-- ✅ Ev sahipleri diğer kullanıcıları yönetebilir
-- ✅ Sistem adminleri tüm sistemi kontrol edebilir
+With this system:
+- ✅ Each user can only access the areas they are permitted to
+- ✅ Automatic URL-based redirection works
+- ✅ Children can control devices safely
+- ✅ Home owners can manage other users
+- ✅ System admins can control the whole system
 
-**Profesyonel, güvenli ve kullanıcı dostu bir rol yönetim sistemi tamamlandı! 🚀**
+**A professional, secure and user-friendly role management system is complete! 🚀**
