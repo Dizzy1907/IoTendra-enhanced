@@ -1,3 +1,5 @@
+**Türkçe** | [English](README.en.md)
+
 # 🏠 IoTendra - Akıllı Ev IoT Platformu
 
 **IoTendra**, MQTT tabanlı gerçek zamanlı sensör takip sistemi, otomasyon motoru ve kat planı üzerinden oda kontrolü sunan modern bir **Akıllı Ev Yönetim Platformu**'dur.
@@ -8,7 +10,7 @@
 
 ## 📑 İçindekiler
 
-- [Genel Bakış](#genel-bakış)
+- [Genel Bakış](#-genel-bakış)
 - [Mimari](#-mimari)
 - [Özellikler](#-özellikler)
 - [Desteklenen Sensörler](#-desteklenen-sensörler)
@@ -71,7 +73,7 @@ IoTendra, modern akıllı ev sistemleri için tasarlanmış, **kurumsal düzeyde
 ├─────────────────────────────────────────────────────────────┤
 │  IoTendra.Infrastructure (Data & Services)                   │
 │  ├── MQTT Worker Service                                     │
-│  ├── Payload Processors (9 sensor types)                     │
+│  ├── Payload Processors (10 sensor types)                    │
 │  ├── MongoDB Repository (Time-Series)                        │
 │  ├── SQLite Repository (EF Core)                             │
 │  └── Email Service, Audit Logger                            │
@@ -418,7 +420,7 @@ Bu branch, IoTendra projesinin **en güncel ve kararlı** sürümünü içermekt
 
 - **Docker**: MongoDB + Mosquitto
 - **Git**: Version Control
-- **GitHub Actions**: CI/CD (planned)
+- **GitHub Actions**: CI (derleme ve testler)
 
 ---
 
@@ -448,7 +450,7 @@ IoTendra-SonRevize/
 │       │   └── DatabaseSeeder.cs         # Seed data
 │       └── Services/
 │           ├── MqttWorkerService.cs      # Background MQTT listener
-│           ├── PayloadProcessors/        # 9 sensor processors
+│           ├── PayloadProcessors/        # 10 sensor processors
 │           │   ├── TemperatureProcessor.cs
 │           │   ├── MotionProcessor.cs
 │           │   ├── WaterLeakProcessor.cs
@@ -457,7 +459,8 @@ IoTendra-SonRevize/
 │           │   ├── CO2Processor.cs
 │           │   ├── DoorProcessor.cs
 │           │   ├── SmokeProcessor.cs
-│           │   └── HumidityProcessor.cs
+│           │   ├── HumidityProcessor.cs
+│           │   └── DistanceProcessor.cs
 │           └── EmailService.cs
 ├── frontend/                               # 🖥️ Angular Frontend
 │   ├── src/app/

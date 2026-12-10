@@ -1,3 +1,5 @@
+**Türkçe** | [English](ROLE_SYSTEM_SUMMARY.en.md)
+
 # 🔐 IoTendra Rol Tabanlı Yetkilendirme Sistemi
 
 ## ✅ Tamamlanan Özellikler
