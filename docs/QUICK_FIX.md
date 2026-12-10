@@ -55,7 +55,7 @@ If Arduino shows `failed (rc=-2)` or `failed (rc=-4)`:
 
 **Or manually:**
 ```bash
-mosquitto_pub -h localhost -p 1883 -u admin -P 123456 ^
+mosquitto_pub -h localhost -p 1883 -u admin -P <mqtt-admin-password> ^
   -t "home/commands/parent_bedroom/light/3" ^
   -m "{\"Command\":\"ON\"}"
 ```
@@ -145,10 +145,10 @@ netstat -an | findstr 1883
 ipconfig | findstr IPv4
 
 # 4. Test MQTT publish
-mosquitto_pub -h localhost -p 1883 -u admin -P 123456 -t "home/commands/parent_bedroom/light/3" -m "{\"Command\":\"ON\"}"
+mosquitto_pub -h localhost -p 1883 -u admin -P <mqtt-admin-password> -t "home/commands/parent_bedroom/light/3" -m "{\"Command\":\"ON\"}"
 
 # 5. Subscribe to all commands (watch for messages)
-mosquitto_sub -h localhost -p 1883 -u admin -P 123456 -t "home/commands/#" -v
+mosquitto_sub -h localhost -p 1883 -u admin -P <mqtt-admin-password> -t "home/commands/#" -v
 ```
 
 ## Still Not Working?

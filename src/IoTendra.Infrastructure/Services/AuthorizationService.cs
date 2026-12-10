@@ -30,26 +30,6 @@ namespace IoTendra.Infrastructure.Services
                 .Any(rp => rp.IsGranted && rp.Permission.Name == permission);
         }
 
-        public async Task<bool> CanAccessUrlAsync(Guid userId, string urlPath)
-        {
-            var userUrlPrefix = await GetUserUrlPrefixAsync(userId);
-            if (string.IsNullOrEmpty(userUrlPrefix)) return false;
-
-            // Extract URL prefix from path (e.g., "/admin/devices" -> "admin")
-            var pathPrefix = urlPath.TrimStart('/').Split('/').FirstOrDefault()?.ToLower();
-            
-            return pathPrefix == userUrlPrefix.ToLower();
-        }
-
-        public async Task<string> GetUserUrlPrefixAsync(Guid userId)
-        {
-            var user = await _context.Users
-                .Include(u => u.UserRole)
-                .FirstOrDefaultAsync(u => u.Id == userId);
-
-            return user?.UserRole?.UrlPrefix ?? "viewer";
-        }
-
         public async Task<List<string>> GetUserPermissionsAsync(Guid userId)
         {
             var user = await _context.Users

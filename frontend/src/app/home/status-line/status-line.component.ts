@@ -6,14 +6,15 @@ import { ButtonComponent, IconComponent, ToastService } from '../../ui';
 // Ankara, as before.
 const WEATHER_URL = 'https://api.open-meteo.com/v1/forecast?latitude=39.9334&longitude=32.8597&current=temperature_2m,weather_code&timezone=auto';
 
-function weatherWord(code: number): string {
-  if (code === 0) return 'clear';
-  if (code <= 3) return 'partly cloudy';
-  if (code <= 48) return 'foggy';
-  if (code <= 67) return 'rain';
-  if (code <= 77) return 'snow';
-  if (code <= 82) return 'showers';
-  return 'thunderstorms';
+// Emoji for the line, the word for screen readers.
+function weatherWord(code: number): [string, string] {
+  if (code === 0) return ['☀️', 'clear'];
+  if (code <= 3) return ['⛅', 'partly cloudy'];
+  if (code <= 48) return ['🌫️', 'foggy'];
+  if (code <= 67) return ['🌧️', 'rain'];
+  if (code <= 77) return ['❄️', 'snow'];
+  if (code <= 82) return ['🌦️', 'showers'];
+  return ['⛈️', 'thunderstorms'];
 }
 
 // Spoken words (Turkish, as the recogniser listens in tr-TR, plus English) -> room name.
@@ -48,7 +49,7 @@ const PAGE_WORDS: [string[], string][] = [
         <span class="fact"><ui-icon name="thermometer" [size]="16" /><span>Inside <span class="num">{{ inside() }}</span></span></span>
       }
       @if (weather(); as w) {
-        <span class="fact"><span>Ankara <span class="num">{{ outside(w.temp) }}</span>, {{ w.word }}</span></span>
+        <span class="fact"><span>Ankara <span class="num">{{ outside(w.temp) }}</span> <span role="img" [attr.aria-label]="w.word[1]" [attr.title]="w.word[1]">{{ w.word[0] }}</span></span></span>
       }
       <button
         ui-button
@@ -73,7 +74,7 @@ const PAGE_WORDS: [string[], string][] = [
       gap: 8px 24px;
     }
     .sentence {
-      max-width: 46ch;
+      max-width: 64ch;
       font-size: var(--text-xl);
       font-weight: var(--weight-regular);
       line-height: 1.2;
@@ -120,7 +121,7 @@ export class StatusLineComponent {
   /** A spoken room name was recognised. */
   readonly voiceRoom = output<string>();
 
-  protected readonly weather = signal<{ temp: number; word: string } | null>(null);
+  protected readonly weather = signal<{ temp: number; word: [string, string] } | null>(null);
   protected readonly listening = signal(false);
 
   private readonly toast = inject(ToastService);

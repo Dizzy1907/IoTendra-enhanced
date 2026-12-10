@@ -89,6 +89,37 @@ namespace IoTendra.Api.Controllers
             return Ok(result);
         }
 
+        // Never Admin: nobody can make a new admin role.
+        private static bool TryWorksLike(string value, out RoleType type) =>
+            Enum.TryParse(value, true, out type) && type is RoleType.Adult or RoleType.Child;
+
+        private async Task<string?> CheckNameAsync(string name, string? description, Guid? except)
+        {
+            if (name.Length is < 1 or > 50) return "Give the role a name of 1 to 50 characters.";
+            if (description?.Length > 200) return "The description is too long.";
+            var lower = name.ToLowerInvariant();
+            return await _context.Roles.AnyAsync(r => r.Name.ToLower() == lower && r.Id != except)
+                ? "A role with this name already exists."
+                : null;
+        }
+
+        /// <summary>
+        /// Adds a role. It works like Adult (the whole home) or Child (only the rooms picked per person).
+        /// </summary>
+        [HttpPost]
+        [Authorize(Roles = "Admin")]
+        public async Task<ActionResult> Create([FromBody] UpdateRoleRequest request)
+        {
+            var name = request.Name?.Trim() ?? "";
+            if (!TryWorksLike(request.Category ?? "", out var type))
+                return BadRequest(new { message = "A role works like Adult or Child." });
+            var problem = await CheckNameAsync(name, request.Description, null);
+            if (problem != null) return BadRequest(new { message = problem });
+
+            var role = await _roleService.CreateRoleAsync(name, type, type.ToString().ToLowerInvariant(), request.Description?.Trim());
+            return Ok(MapToDto(role));
+        }
+
         /// <summary>
         /// Updates a role's details and access settings.
         /// </summary>
@@ -100,17 +131,29 @@ namespace IoTendra.Api.Controllers
             if (role == null)
                 return NotFound(new { message = $"Role with ID {id} not found" });
 
-            // The role name is the JWT role claim, so a rename would grant or remove access.
-            if (request.Name != role.Name)
-                return BadRequest(new { message = "Roles cannot be renamed" });
+            // The three built-in roles stay as they are; roles an Admin made can be renamed and changed.
+            if (role.IsSystemRole && request.Name != role.Name)
+                return BadRequest(new { message = "Built-in roles cannot be renamed" });
+
+            var name = request.Name?.Trim() ?? "";
+            var problem = await CheckNameAsync(name, request.Description, id);
+            if (problem != null && !role.IsSystemRole) return BadRequest(new { message = problem });
+
+            RoleType? type = null;
+            if (!role.IsSystemRole && request.Category != null)
+            {
+                if (!TryWorksLike(request.Category, out var t)) return BadRequest(new { message = "A role works like Adult or Child." });
+                type = t;
+            }
 
             var success = await _roleService.UpdateRoleAsync(
                 id,
-                request.Name,
+                role.IsSystemRole ? role.Name : name,
                 request.Description,
                 request.IsActive,
                 request.AllowedRooms?.ToArray(),
-                request.AllowedDevices?.ToArray()
+                request.AllowedDevices?.ToArray(),
+                type
             );
 
             if (!success)
@@ -238,6 +281,7 @@ namespace IoTendra.Api.Controllers
         public string Name { get; init; } = string.Empty;
         public string Description { get; init; } = string.Empty;
         public bool IsActive { get; init; }
+        public string? Category { get; init; } // "Adult" or "Child": what the role works like
         public UpdateRolePermissionsDto? Permissions { get; init; }
         public List<string>? AllowedRooms { get; init; }
         public List<string>? AllowedDevices { get; init; }

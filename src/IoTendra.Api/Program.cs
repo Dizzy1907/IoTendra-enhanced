@@ -23,11 +23,18 @@ using MediatR;
 
 // Serilog Yapılandırması
 Log.Logger = new LoggerConfiguration()
+    // ASP.NET's request lines are at Information and print the whole address, including ?access_token= of the live channel.
+    .MinimumLevel.Information()
+    .MinimumLevel.Override("Microsoft", Serilog.Events.LogEventLevel.Warning)
+    .MinimumLevel.Override("Microsoft.Hosting.Lifetime", Serilog.Events.LogEventLevel.Information)
     .WriteTo.Console()
     .WriteTo.File("logs/iotendra-.txt", rollingInterval: RollingInterval.Day)
     .CreateLogger();
 
 var builder = WebApplication.CreateBuilder(args);
+// Secrets for local work live in this git-ignored file (Jwt:Key, Mqtt:Password); see SETUP.md.
+if (builder.Environment.IsDevelopment())
+    builder.Configuration.AddJsonFile("appsettings.Development.local.json", optional: true, reloadOnChange: false);
 builder.Host.UseSerilog();
 
 // --- RATE LIMITING ---
@@ -92,7 +99,9 @@ builder.Services.Configure<MongoDbSettings>(
 builder.Services.AddSingleton<IMongoClient>(sp =>
 {
     var settings = builder.Configuration.GetSection(MongoDbSettings.SectionName).Get<MongoDbSettings>();
-    return new MongoClient(settings?.ConnectionString ?? "mongodb://localhost:27017");
+    var mongo = MongoClientSettings.FromConnectionString(settings?.ConnectionString ?? "mongodb://localhost:27017");
+    mongo.ServerSelectionTimeout = TimeSpan.FromSeconds(2); // sensor messages and alarms must not wait 30 s
+    return new MongoClient(mongo);
 });
 
 // MongoDB Repositories for high-frequency data
@@ -127,6 +136,8 @@ builder.Services.AddScoped<ISensorPayloadProcessor, IoTendra.Infrastructure.Serv
 builder.Services.AddSingleton<IoTendra.Application.Common.Interfaces.IDeviceCommands, IoTendra.Infrastructure.Services.DeviceCommandService>();
 builder.Services.AddHostedService<IoTendra.Infrastructure.Services.MqttWorkerService>();
 builder.Services.AddHostedService<IoTendra.Infrastructure.Services.SceneSchedulerService>();
+builder.Services.AddHostedService<IoTendra.Infrastructure.Services.OfflineSensorService>();
+builder.Services.AddHostedService<IoTendra.Infrastructure.Services.DataMaintenanceService>();
 
 // MQTT Publisher Service - For sending commands to physical devices (Arduino, ESP32)
 builder.Services.AddSingleton<IoTendra.Application.Common.Interfaces.IMqttPublisher, IoTendra.Infrastructure.Services.MqttPublisherService>();
@@ -184,7 +195,8 @@ if (string.IsNullOrWhiteSpace(emailPassword))
 
 if (string.IsNullOrWhiteSpace(mqttPassword))
 {
-    Log.Warning("Mqtt:Password is not configured. MQTT connection may fail.");
+    throw new InvalidOperationException(
+        "SECURITY ERROR: Mqtt:Password is not configured. Set the Mqtt__Password environment variable (the password of the broker's admin account).");
 }
 
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
@@ -206,6 +218,12 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         // A browser cannot set headers on a WebSocket, so the live channel sends its token in the query.
         options.Events = new JwtBearerEvents
         {
+            OnTokenValidated = async context =>
+            {
+                if (!await IoTendra.Api.Services.TokenUserCheck.StillValidAsync(
+                        context.HttpContext.RequestServices.GetRequiredService<IApplicationDbContext>(), context.Principal!))
+                    context.Fail("The user is disabled, removed or has another role now.");
+            },
             OnMessageReceived = context =>
             {
                 var token = context.Request.Query["access_token"];
@@ -265,8 +283,8 @@ using (var scope = app.Services.CreateScope())
     {
         var context = services.GetRequiredService<ApplicationDbContext>();
 
-        // Create database schema (EnsureCreated for fresh setup)
-        context.Database.EnsureCreated();
+        // Builds a new database, or upgrades an old one with the migrations. A file made by an older EnsureCreated build has no history: delete it once.
+        context.Database.Migrate();
 
         // 0. Cleanup Legacy Rooms
         
@@ -317,11 +335,27 @@ using (var scope = app.Services.CreateScope())
     {
         var logger = services.GetRequiredService<ILogger<Program>>();
         logger.LogError(ex, "Database initialization error: {Message}", ex.Message);
+        throw; // a database that did not migrate (e.g. an old file) must stop the app, not leave it running without users
     }
 }
 
 // --- 4. HTTP İstek Hattı (Pipeline) ---
 app.UseMiddleware<IoTendra.Api.Middleware.GlobalExceptionMiddleware>();
+
+// Behind a reverse proxy every caller would otherwise look like the proxy, and share one login limit and one lockout.
+// The caller's address in X-Forwarded-For is believed only from the proxies listed in Proxy:KnownAddresses.
+var knownProxies = app.Configuration.GetSection("Proxy:KnownAddresses").Get<string[]>() ?? Array.Empty<string>();
+if (knownProxies.Length > 0)
+{
+    var forwarded = new Microsoft.AspNetCore.Builder.ForwardedHeadersOptions
+    {
+        ForwardedHeaders = Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedFor | Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedProto
+    };
+    forwarded.KnownProxies.Clear();
+    forwarded.KnownNetworks.Clear();
+    foreach (var proxy in knownProxies) forwarded.KnownProxies.Add(System.Net.IPAddress.Parse(proxy));
+    app.UseForwardedHeaders(forwarded);
+}
 
 if (app.Environment.IsDevelopment())
 {
@@ -331,7 +365,7 @@ if (app.Environment.IsDevelopment())
 
 // app.UseHttpsRedirection(); // HTTPS redirection disabled for dev
 app.UseCors("AllowAngularApp"); // CORS politikası ekle
-app.UseStaticFiles();
+app.UseStaticFiles(new StaticFileOptions { OnPrepareResponse = c => c.Context.Response.Headers["X-Content-Type-Options"] = "nosniff" });
 
 app.UseIpRateLimiting();
 
@@ -396,7 +430,6 @@ app.Use(async (context, next) =>
 // Development için authentication bypass
 // Bypass removed for security
 app.UseAuthentication();
-app.UseRoleBasedUrlAuthorization(); // Role-based URL authorization
 app.UseAuthorization();
 
 app.MapControllers();
@@ -407,3 +440,6 @@ app.MapHealthChecks("/health");
 
 
 app.Run();
+
+// Lets the tests start the whole app (tests/IoTendra.Tests/Api/ApiSmokeTests.cs).
+public partial class Program { }

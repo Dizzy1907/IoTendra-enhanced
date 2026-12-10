@@ -2,12 +2,23 @@ import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, computed, inject
 import { HttpClient } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { environment } from '../../environments/environment';
-import { UI } from '../ui';
-import { Filters, buildQuery, datesInvalid, eventKind, eventSentence, readable } from './activity-logic';
+import { UI, recall, remember } from '../ui';
+import { Filters, ago, buildQuery, datesInvalid, eventKind, eventSentence, readable } from './activity-logic';
 
 interface LogEntry { id?: string; username?: string; actorUsername?: string; eventType: string; timestamp: string; details?: string }
 
 const LIMIT = 200;
+
+/** An alarm that fires for several sensors in the same minute is one row, with the other details tucked under it. */
+function foldRepeats<R extends { iso: string; user: string; text: string; details: string; more: string[] }>(rows: R[]): R[] {
+  const out: R[] = [];
+  for (const r of rows) {
+    const prev = out[out.length - 1];
+    if (prev && prev.user === r.user && prev.text === r.text && prev.iso.slice(0, 16) === r.iso.slice(0, 16) && r.details) prev.more.push(r.details);
+    else out.push(r);
+  }
+  return out;
+}
 
 /** Activity (admin only): who did what, newest first, filtered by event, person and dates. */
 @Component({
@@ -30,25 +41,28 @@ export class ActivityComponent implements OnInit, OnDestroy {
   protected readonly dateError = signal('');
   protected readonly filtered = signal(false);
 
-  protected eventType = '';
-  protected user = '';
-  protected from = '';
-  protected to = '';
+  private readonly saved = recall<Filters>('activity.filters', { eventType: '', user: '', from: '', to: '' });
+  protected eventType = this.saved.eventType;
+  protected user = this.saved.user;
+  protected from = this.saved.from;
+  protected to = this.saved.to;
   private timer: ReturnType<typeof setTimeout> | undefined;
   private seq = 0;
 
-  protected readonly rows = computed(() =>
+  protected readonly rows = computed(() => foldRepeats(
     this.logs().map(l => ({
       id: l.id,
       time: this.time(l.timestamp),
+      ago: ago(l.timestamp, new Date()),
       iso: l.timestamp,
       user: l.username || 'System',
       actor: l.actorUsername && l.actorUsername !== l.username ? l.actorUsername : '',
       text: eventSentence(l.eventType, l.username || '', l.details || ''),
       kind: eventKind(l.eventType),
       details: l.details || '',
+      more: [] as string[],
     })),
-  );
+  ));
 
   ngOnDestroy(): void {
     clearTimeout(this.timer);
@@ -78,6 +92,7 @@ export class ActivityComponent implements OnInit, OnDestroy {
 
   protected load(): void {
     const f = this.filters();
+    remember('activity.filters', f);
     this.filtered.set(!!(f.eventType || f.user.trim() || f.from || f.to));
     this.dateError.set(datesInvalid(f) ? 'The start date is after the end date.' : '');
     clearTimeout(this.timer);

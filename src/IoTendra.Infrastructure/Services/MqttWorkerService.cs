@@ -1,3 +1,4 @@
+using IoTendra.Application.Features.Readings;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -36,7 +37,7 @@ namespace IoTendra.Infrastructure.Services
             var topic = e.ApplicationMessage.Topic;
             var payload = Encoding.UTF8.GetString(e.ApplicationMessage.PayloadSegment);
             
-            _logger.LogInformation($"📥 MESAJ YAKALANDI: {topic} | İçerik: {payload}");
+            _logger.LogDebug($"📥 MESAJ YAKALANDI: {topic} | İçerik: {payload}");
 
             try
             {
@@ -64,9 +65,14 @@ namespace IoTendra.Infrastructure.Services
                     var commands = new List<CreateReadingCommand>();
                     foreach (var processor in processors)
                     {
-                        if (processor.TryProcess(root, deviceName, out var command))
+                        try
                         {
-                            commands.Add(command);
+                            if (processor.TryProcess(root, deviceName, out var command))
+                                commands.Add(command);
+                        }
+                        catch (Exception ex) // one odd value must not hide the other readings in the same message
+                        {
+                            _logger.LogWarning("Ignored a value from {Device} ({Processor}): {Message}", deviceName, processor.SensorDataKey, ex.Message);
                         }
                     }
 
@@ -77,11 +83,13 @@ namespace IoTendra.Infrastructure.Services
                     }
                         
                     // Tüm komutları işle
-                    foreach (var command in commands)
+                    await ReadingBatch.SendAllAsync(commands, async command =>
                     {
                         var id = await mediator.Send(command);
-                        _logger.LogInformation($"✅ Veritabanına Yazıldı. ID: {id}, Cihaz: {command.DeviceName}, Değer: {command.Value} {command.Unit}");
-                    }
+                        if (id != Guid.Empty)
+                            _logger.LogDebug($"✅ Veritabanına Yazıldı. ID: {id}, Cihaz: {command.DeviceName}, Değer: {command.Value} {command.Unit}");
+                        return id;
+                    }, (command, ex) => _logger.LogError($"❌ Okuma işlenemedi ({command.DeviceName}): {ex.Message}"));
                 }
             }
             catch (Exception ex)
@@ -95,16 +103,13 @@ namespace IoTendra.Infrastructure.Services
         /// <summary>{"State":"ON"|"OFF","CommandId":"..."} on home/status/{deviceTopic}. CommandId is absent for unasked reports.</summary>
         private async Task HandleStateReport(string deviceTopic, string payload)
         {
-            using var json = JsonDocument.Parse(payload);
-            var state = json.RootElement.TryGetAnyCase("State", out var s) ? s.GetString()?.ToUpperInvariant() : null;
-            if (state != "ON" && state != "OFF")
+            if (!MqttPayload.TryParseStateReport(payload, out var on, out var commandId))
             {
                 _logger.LogWarning("Ignored report without ON/OFF state on {Topic}", deviceTopic);
                 return;
             }
-            var commandId = json.RootElement.TryGetAnyCase("CommandId", out var c) ? c.GetString() : null;
             using var scope = _scopeFactory.CreateScope();
-            await scope.ServiceProvider.GetRequiredService<IDeviceCommands>().ReportAsync(deviceTopic, state == "ON", commandId);
+            await scope.ServiceProvider.GetRequiredService<IDeviceCommands>().ReportAsync(deviceTopic, on, commandId);
         }
 
         // MQTT mesajı için DTO sınıfı - ARTIK KULLANILMIYOR
@@ -145,7 +150,7 @@ namespace IoTendra.Infrastructure.Services
             var mqttHost = _configuration["Mqtt:Host"] ?? "127.0.0.1";
             var mqttPort = int.Parse(_configuration["Mqtt:Port"] ?? "1883");
             var mqttUsername = _configuration["Mqtt:Username"] ?? "admin";
-            var mqttPassword = _configuration["Mqtt:Password"] ?? "123456";
+            var mqttPassword = _configuration["Mqtt:Password"] ?? throw new InvalidOperationException("Mqtt:Password is not set.");
 
             var options = new ManagedMqttClientOptionsBuilder()
                .WithAutoReconnectDelay(TimeSpan.FromSeconds(5))

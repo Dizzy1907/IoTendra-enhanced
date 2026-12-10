@@ -45,7 +45,7 @@ choco install mosquitto
 
 Test publish command manually:
 ```bash
-mosquitto_pub -h 192.168.1.140 -p 1883 -u admin -P 123456 ^
+mosquitto_pub -h 192.168.1.140 -p 1883 -u admin -P <mqtt-admin-password> ^
   -t "home/commands/parent_bedroom/light/3" ^
   -m "{\"Command\":\"ON\",\"Value\":null,\"Timestamp\":\"2025-01-18T12:00:00Z\"}"
 ```
@@ -55,12 +55,12 @@ Open two terminals:
 
 **Terminal 1 - Subscribe to all commands:**
 ```bash
-mosquitto_sub -h 192.168.1.140 -p 1883 -u admin -P 123456 -t "home/commands/#" -v
+mosquitto_sub -h 192.168.1.140 -p 1883 -u admin -P <mqtt-admin-password> -t "home/commands/#" -v
 ```
 
 **Terminal 2 - Test from UI or send manual command:**
 ```bash
-mosquitto_pub -h 192.168.1.140 -p 1883 -u admin -P 123456 ^
+mosquitto_pub -h 192.168.1.140 -p 1883 -u admin -P <mqtt-admin-password> ^
   -t "home/commands/parent_bedroom/light/3" ^
   -m "{\"Command\":\"ON\"}"
 ```

@@ -13,6 +13,7 @@ using FluentAssertions;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 
@@ -50,10 +51,19 @@ namespace IoTendra.Tests.Application
         {
             var readings = new Mock<ISensorReadingRepository>();
             var engine = new RuleEngineService(_db, readings.Object, NullLogger<RuleEngineService>.Instance, _alerts.Object,
-                Mock.Of<IEmailService>(), Mock.Of<ISmsService>(), Mock.Of<IWebPushService>(), Mock.Of<IMqttPublisher>(),
+                Mock.Of<IEmailService>(), Mock.Of<ISmsService>(), Mock.Of<IServiceScopeFactory>(), Mock.Of<IMqttPublisher>(),
                 new ConfigurationBuilder().Build(), Mock.Of<IDeviceCommands>());
-            return new CreateReadingCommandHandler(_db, readings.Object, engine, _alerts.Object, Mock.Of<IDeviceHealthRuleService>())
+            return new CreateReadingCommandHandler(_db, readings.Object, engine, _alerts.Object, Mock.Of<IDeviceHealthRuleService>(), NullLogger<CreateReadingCommandHandler>.Instance)
                 .Handle(new CreateReadingCommand { DeviceName = sentName, Value = value, Unit = "bool" }, default);
+        }
+
+        [Fact]
+        public async Task A_new_sensor_gets_an_offline_rule_and_the_name_has_a_limit()
+        {
+            await Add("Hall PIR", DeviceType.Sensor, "Motion");
+
+            _db.AutomationRules.Should().ContainSingle(r => r.TriggerDevice == "Hall PIR" && r.Condition == "NoData > 5");
+            await FluentActions.Awaiting(() => Add(new string('x', 61), DeviceType.Sensor, "Motion")).Should().ThrowAsync<InvalidOperationException>();
         }
 
         [Fact]
@@ -115,11 +125,23 @@ namespace IoTendra.Tests.Application
         }
 
         [Fact]
-        public async Task An_unknown_sensor_is_still_added_with_no_kind_or_room()
+        public async Task Names_that_differ_only_in_capital_letters_are_the_same_name_on_any_computer()
+        {
+            // On a Turkish computer "PIR".ToLower() is "pır", which SQLite's lower() never gives.
+            await Add("PIR", DeviceType.Sensor, "Motion");
+
+            await FluentActions.Awaiting(() => Add("pir", DeviceType.Sensor, "Motion")).Should().ThrowAsync<InvalidOperationException>();
+            var other = await Add("Other", DeviceType.Sensor, "Motion");
+            (await Rename(other.Id, "PIR")).Should().BeFalse();
+            await Reading("pir", 1);
+            _db.Devices.Single(d => d.Name == "PIR").LastSeen.Should().NotBeNull();
+        }
+
+        [Fact]
+        public async Task A_sensor_nobody_added_is_not_created_by_its_readings()
         {
             await Reading("Mystery", 1);
-            var device = _db.Devices.Single();
-            (device.Name, device.SensorType, device.SubAccountId).Should().Be(("Mystery", null, null));
+            _db.Devices.Should().BeEmpty();
         }
 
         [Fact]

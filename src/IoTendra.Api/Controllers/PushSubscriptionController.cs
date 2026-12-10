@@ -1,3 +1,4 @@
+using IoTendra.Api.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -40,6 +41,9 @@ namespace IoTendra.Api.Controllers
             {
                 return Unauthorized();
             }
+
+            if (!PushEndpoint.IsAllowed(dto.Endpoint) || string.IsNullOrEmpty(dto.Keys?.P256dh) || string.IsNullOrEmpty(dto.Keys?.Auth))
+                return BadRequest(new { message = "Not a browser push subscription." });
 
             // Check if subscription already exists
             var existingSubscription = await _context.PushSubscriptions

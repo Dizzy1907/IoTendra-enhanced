@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Microsoft.Extensions.Options;
 using MongoDB.Driver;
 using MongoDB.Bson;
@@ -20,9 +21,6 @@ namespace IoTendra.Infrastructure.Persistence.Mongo
         public MongoSensorReadingRepository(IMongoClient mongoClient, IOptions<MongoDbSettings> settings)
         {
             _database = mongoClient.GetDatabase(settings.Value.DatabaseName);
-            
-            // Create Time-Series collection if it doesn't exist
-            EnsureTimeSeriesCollectionAsync().GetAwaiter().GetResult();
             
             _collection = _database.GetCollection<SensorReadingDocument>(CollectionName);
         }
@@ -65,18 +63,55 @@ namespace IoTendra.Infrastructure.Persistence.Mongo
             }
         }
 
-        public async Task InsertAsync(SensorReading reading, CancellationToken cancellationToken = default)
+        // Shared by all instances (one is made per message). Static is enough: the app has one readings database.
+        // shortcut: after one timeout every sensor's readings are dropped for this long (a gap in every chart); a sensor
+        // that sends once a minute could lose a reading. Shorten it if short outages become common.
+        private static readonly TimeSpan DownPause = TimeSpan.FromSeconds(10);
+        private static readonly ConcurrentDictionary<string, bool> Ready = new();
+        private static readonly ConcurrentDictionary<string, DateTime> DownUntil = new();
+
+        /// <summary>
+        /// Everything the sensor-message path does goes through here. After a failure, calls fail at once for a while:
+        /// waiting for a dead database on every message would back up the sensor and alarm queue.
+        /// </summary>
+        private async Task<T> GuardAsync<T>(Func<Task<T>> call)
         {
-            var document = SensorReadingDocument.FromEntity(reading);
-            await _collection.InsertOneAsync(document, cancellationToken: cancellationToken);
+            var key = _database.DatabaseNamespace.DatabaseName;
+            if (DownUntil.TryGetValue(key, out var until) && DateTime.UtcNow < until)
+                throw new InvalidOperationException("The readings database is not answering.");
+            try
+            {
+                return await call();
+            }
+            catch (Exception ex) when (ex is TimeoutException or MongoConnectionException)
+            {
+                DownUntil[key] = DateTime.UtcNow + DownPause;
+                throw;
+            }
         }
+
+        /// <summary>The first write also makes the time-series collection.</summary>
+        private Task WriteAsync(Func<Task> write) => GuardAsync(async () =>
+        {
+            var key = _database.DatabaseNamespace.DatabaseName;
+            if (!Ready.ContainsKey(key))
+            {
+                await EnsureTimeSeriesCollectionAsync();
+                Ready[key] = true;
+            }
+            await write();
+            return true;
+        });
+
+        public Task InsertAsync(SensorReading reading, CancellationToken cancellationToken = default) =>
+            WriteAsync(() => _collection.InsertOneAsync(SensorReadingDocument.FromEntity(reading), cancellationToken: cancellationToken));
 
         public async Task InsertManyAsync(IEnumerable<SensorReading> readings, CancellationToken cancellationToken = default)
         {
             var documents = readings.Select(SensorReadingDocument.FromEntity).ToList();
             if (documents.Any())
             {
-                await _collection.InsertManyAsync(documents, cancellationToken: cancellationToken);
+                await WriteAsync(() => _collection.InsertManyAsync(documents, cancellationToken: cancellationToken));
             }
         }
 
@@ -85,11 +120,11 @@ namespace IoTendra.Infrastructure.Persistence.Mongo
             var filter = Builders<SensorReadingDocument>.Filter.Eq(x => x.DeviceId, deviceId);
             var sort = Builders<SensorReadingDocument>.Sort.Descending(x => x.Timestamp);
             
-            var documents = await _collection
+            var documents = await GuardAsync(() => _collection
                 .Find(filter)
                 .Sort(sort)
                 .Limit(limit)
-                .ToListAsync(cancellationToken);
+                .ToListAsync(cancellationToken));
             
             return documents.Select(d => d.ToEntity());
         }
@@ -132,11 +167,11 @@ namespace IoTendra.Infrastructure.Persistence.Mongo
             var filter = Builders<SensorReadingDocument>.Filter.Eq(x => x.DeviceId, deviceId);
             var sort = Builders<SensorReadingDocument>.Sort.Descending(x => x.Timestamp);
             
-            var document = await _collection
+            var document = await GuardAsync(() => _collection
                 .Find(filter)
                 .Sort(sort)
                 .Limit(1)
-                .FirstOrDefaultAsync(cancellationToken);
+                .FirstOrDefaultAsync(cancellationToken));
             
             return document?.ToEntity();
         }
@@ -146,6 +181,11 @@ namespace IoTendra.Infrastructure.Persistence.Mongo
             var filter = Builders<SensorReadingDocument>.Filter.Eq(x => x.DeviceId, deviceId);
             return await _collection.CountDocumentsAsync(filter, cancellationToken: cancellationToken);
         }
+
+        public async Task EnsureIndexesAsync(CancellationToken cancellationToken = default) =>
+            await _collection.Indexes.CreateOneAsync(new CreateIndexModel<SensorReadingDocument>(
+                Builders<SensorReadingDocument>.IndexKeys.Ascending(x => x.DeviceId).Descending(x => x.Timestamp),
+                new CreateIndexOptions { Name = "idx_device_time" }), cancellationToken: cancellationToken);
 
         public async Task<long> DeleteOlderThanAsync(DateTime olderThan, CancellationToken cancellationToken = default)
         {

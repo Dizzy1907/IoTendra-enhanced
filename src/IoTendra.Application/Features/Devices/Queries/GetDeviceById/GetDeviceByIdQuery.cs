@@ -68,7 +68,6 @@ namespace IoTendra.Application.Features.Devices.Queries.GetDeviceById
                 SerialNumber = device.SerialNumber,
                 SubAccountId = device.SubAccountId,
                 Room = device.Room,
-                ReadingCount = 0, // Not needed for detail view usually, or query separately if needed
                 RecentReadings = recentReadings.Select(r => new ReadingDto 
                 {
                     Value = r.Value,

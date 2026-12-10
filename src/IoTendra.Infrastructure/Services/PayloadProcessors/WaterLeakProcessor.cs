@@ -25,7 +25,8 @@ namespace IoTendra.Infrastructure.Services.PayloadProcessors
                 {
                     DeviceName = deviceName,
                     Value = value,
-                    Unit = this.Unit
+                    Unit = this.Unit,
+                    SafetyKind = "Leak"
                 };
                 return true;
             }

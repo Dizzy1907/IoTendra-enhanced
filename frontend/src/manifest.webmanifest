@@ -1,0 +1,10 @@
+{
+  "name": "IoTendra",
+  "short_name": "IoTendra",
+  "description": "Your smart home: lights, doors, windows and sensors in one place.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#1b1b1d",
+  "theme_color": "#1b1b1d",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

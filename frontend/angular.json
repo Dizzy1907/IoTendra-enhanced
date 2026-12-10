@@ -18,7 +18,7 @@
             "main": "src/main.ts",
             "polyfills": "src/polyfills.ts",
             "tsConfig": "tsconfig.app.json",
-            "assets": ["src/favicon.ico", "src/sw.js"],
+            "assets": ["src/favicon.ico", "src/sw.js", "src/manifest.webmanifest", "src/icon.svg"],
             "styles": ["src/styles.css"],
             "scripts": []
           }

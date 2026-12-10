@@ -61,6 +61,9 @@ namespace IoTendra.Application.Features.Rules.Commands.CreateRule
                 }
             }
 
+            RuleCondition.Ensure(data.Condition);
+            await ActionDeviceCheck.EnsureAsync(_context, data.ActionDevice, cancellationToken);
+
             // 2. Validate action device access
             var actionDevice = await _context.Devices
                 .FirstOrDefaultAsync(d => d.Name == data.ActionDevice, cancellationToken);

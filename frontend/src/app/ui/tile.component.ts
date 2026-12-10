@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { IconComponent, IconName } from './icon.component';
 
 let nextId = 0;
 
@@ -9,13 +10,17 @@ let nextId = 0;
 @Component({
   selector: 'ui-tile',
   standalone: true,
+  imports: [IconComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     role: 'group',
     '[attr.aria-labelledby]': 'labelId',
+    '[class.compact]': 'compact()',
   },
   template: `
-    <div class="label" [id]="labelId">{{ label() }}</div>
+    <div class="label" [id]="labelId">
+      @if (icon()) { <ui-icon class="glyph" [name]="icon()!" [size]="15" /> }<span class="text">{{ label() }}</span>
+    </div>
     @if (value() !== null && value() !== undefined && value() !== '') {
       <div class="reading">
         <data class="value" [value]="value()">{{ value() }}</data>
@@ -59,6 +64,38 @@ let nextId = 0;
       color: var(--muted);
       font-size: var(--text-md);
     }
+    /* A thin accent-colour line icon before the name. */
+    .label {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .glyph {
+      color: var(--focus);
+    }
+    /* Wall panel: less air, a smaller number, the state next to the name. */
+    :host(.compact) {
+      gap: 4px;
+      padding: 8px 10px;
+    }
+    :host(.compact) .label {
+      font-size: var(--text-xs);
+      min-width: 0;
+    }
+    :host(.compact) .text {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    :host(.compact) .value {
+      font-size: var(--text-lg);
+    }
+    :host(.compact) .unit {
+      font-size: var(--text-sm);
+    }
+    :host(.compact) .body {
+      gap: 6px;
+    }
     .body:empty {
       display: none;
     }
@@ -74,6 +111,9 @@ export class TileComponent {
   readonly label = input.required<string>();
   readonly value = input<string | number | null>(null);
   readonly unit = input('');
+  /** A small line icon before the label, to tell tiles apart at a glance. */
+  readonly icon = input<IconName | null>(null);
+  readonly compact = input(false, { transform: (v: unknown) => v === '' || v === true });
 
   protected readonly labelId = `ui-tile-${nextId++}`;
 }

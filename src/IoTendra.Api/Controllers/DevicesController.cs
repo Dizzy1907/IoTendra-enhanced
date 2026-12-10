@@ -61,6 +61,12 @@ namespace IoTendra.Api.Controllers
             return Ok(result);
         }
 
+        /// <summary>Names boards have sent that no sensor was added for, for the Add device screen.</summary>
+        [HttpGet("heard")]
+        [Authorize(Roles = "Admin")]
+        public async Task<ActionResult<IEnumerable<string>>> Heard([FromServices] IApplicationDbContext db) =>
+            Ok(await IoTendra.Application.Features.Readings.UnknownDevices.NotAddedAsync(db, DateTime.UtcNow, HttpContext.RequestAborted));
+
         [HttpPost]
         [Authorize(Roles = "Admin")]
         public async Task<ActionResult<DeviceDto>> Register([FromBody] RegisterDeviceRequestDto request)

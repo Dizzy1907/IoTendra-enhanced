@@ -3,18 +3,18 @@
     <h1>Scenes</h1>
     @if (canManage && rows().length > 0) {
       <button ui-button variant="primary" type="button" (click)="openCreate()">
-        <ui-icon name="plus" /> New scene
+        <ui-icon name="plus" /> Add scene
       </button>
     }
   </header>
 
   @if (!loaded()) {
-    <p class="note" role="status">Loading scenes...</p>
+    <div class="skeleton" role="status" aria-label="Loading scenes"><span class="bone"></span><span class="bone"></span><span class="bone"></span></div>
   } @else if (loadFailed()) {
     <ui-status kind="alert">Scenes could not be loaded. Refresh the page to try again.</ui-status>
   } @else if (rows().length === 0) {
     @if (canManage) {
-      <ui-empty icon="scenes" message="No scenes yet. A scene changes several lights, curtains or windows at once." actionLabel="Create a scene" (action)="openCreate()" />
+      <ui-empty icon="scenes" message="No scenes yet. A scene changes several lights, curtains or windows at once." actionLabel="Add a scene" (action)="openCreate()" />
     } @else {
       <ui-empty icon="scenes" message="No scenes are available for you yet. Ask an adult to share one." />
     }
@@ -49,7 +49,7 @@
   }
 </section>
 
-<ui-sheet [open]="sheetOpen()" [heading]="editing() ? 'Edit scene' : 'New scene'" (close)="closeSheet()">
+<ui-sheet [open]="sheetOpen()" [heading]="editing() ? 'Edit scene' : 'Add scene'" (close)="closeSheet()">
   <form class="form" (submit)="$event.preventDefault(); save()" novalidate>
     @if (!editing()) {
       <ui-field label="Start from" hint="Sets the rooms and devices below. You can change them.">
@@ -111,7 +111,7 @@
     }
 
     <ui-field label="Run daily at" [hint]="timeHint()">
-      <input type="time" name="time" [ngModel]="time()" (ngModelChange)="time.set($event)" />
+      <input type="time" name="time" (click)="openPicker($event)" [ngModel]="time()" (ngModelChange)="time.set($event)" />
     </ui-field>
 
     @if (isAdmin && roles().length > 0) {
@@ -130,7 +130,7 @@
 
     <div class="actions">
       <button ui-button variant="ghost" type="button" (click)="closeSheet()">Cancel</button>
-      <button ui-button variant="primary" type="submit" [disabled]="saving()">{{ saving() ? 'Saving...' : editing() ? 'Save changes' : 'Create scene' }}</button>
+      <button ui-button variant="primary" type="submit" [disabled]="saving()">{{ saving() ? 'Saving...' : editing() ? 'Save changes' : 'Add scene' }}</button>
     </div>
   </form>
 </ui-sheet>

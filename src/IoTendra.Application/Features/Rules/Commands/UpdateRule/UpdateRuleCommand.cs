@@ -45,6 +45,11 @@ namespace IoTendra.Application.Features.Rules.Commands.UpdateRule
             if (rule == null) return false;
 
             var data = request.RuleData;
+            // Only what the person changed is checked: the screen sends the whole rule back to switch it on or off, and older or
+            // server-made rules ("Value < 0 OR Value > 100", "SpikePercent > 20") must still be switchable.
+            if (data.Condition != rule.Condition) IoTendra.Application.Features.Rules.RuleCondition.Ensure(data.Condition);
+            if (data.ActionDevice != rule.ActionDevice)
+                await IoTendra.Application.Features.Rules.ActionDeviceCheck.EnsureAsync(_context, data.ActionDevice, cancellationToken);
 
             rule.Update(
                 data.Name, 

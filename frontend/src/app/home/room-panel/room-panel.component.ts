@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { Device } from '../../services/device.service';
-import { EmptyComponent, IconComponent, StatusComponent, SwitchComponent, TileComponent, ButtonComponent } from '../../ui';
+import { EmptyComponent, IconComponent, IconName, StatusComponent, SwitchComponent, TileComponent, ButtonComponent } from '../../ui';
 import { alarmState } from '../alerts';
 import { deviceKind, shortName, windowPairs } from '../room-devices';
 import { RoomHistoryComponent } from '../room-history/room-history.component';
@@ -37,10 +37,11 @@ const ALARM_WORDS: Record<string, [on: string, off: string]> = {
 
     @if (g().climate.length) {
       <section class="group" aria-labelledby="g-climate">
-        <h3 id="g-climate">Climate</h3>
+        <h3 id="g-climate"><ui-icon name="thermometer" [size]="15" /> Climate</h3>
         <div class="tiles">
           @for (d of g().climate; track d.id) {
-            <ui-tile
+            <ui-tile compact
+              [icon]="kind(d) === 'humidity' ? 'droplet' : 'thermometer'"
               [label]="kind(d) === 'humidity' ? 'Humidity' : 'Temperature'"
               [value]="climateValue(d)"
               [unit]="kind(d) === 'humidity' ? '%' : tempUnit()"
@@ -57,10 +58,10 @@ const ALARM_WORDS: Record<string, [on: string, off: string]> = {
 
     @if (g().lights.length) {
       <section class="group" aria-labelledby="g-lights">
-        <h3 id="g-lights">Lights</h3>
+        <h3 id="g-lights"><ui-icon name="lamp" [size]="15" /> Lights</h3>
         <div class="tiles">
           @for (d of g().lights; track d.id) {
-            <ui-tile [label]="short(d)" [class.is-lit]="d.isActive">
+            <ui-tile compact icon="lamp" [label]="short(d)" [class.is-lit]="d.isActive">
               <ui-switch variant="lamp" [label]="short(d)" [checked]="d.isActive" [disabled]="!!waiting()[d.id]" confirmed (press)="toggle.emit(d)" />
             </ui-tile>
           }
@@ -70,10 +71,10 @@ const ALARM_WORDS: Record<string, [on: string, off: string]> = {
 
     @if (windows().length) {
       <section class="group" aria-labelledby="g-windows">
-        <h3 id="g-windows">Windows</h3>
+        <h3 id="g-windows"><ui-icon name="window" [size]="15" /> Windows</h3>
         <div class="tiles wide">
           @for (w of windows(); track w.label) {
-            <ui-tile [label]="w.label">
+            <ui-tile compact icon="window" [label]="w.label">
               @for (d of sidesOf(w); track d.id) {
                 <ui-switch [label]="short(d)" [checked]="d.isActive" [disabled]="!!waiting()[d.id]" confirmed (press)="toggle.emit(d)">
                   {{ sideWord(d) }} <span class="state-word">{{ d.isActive ? 'open' : 'closed' }}</span>
@@ -87,10 +88,10 @@ const ALARM_WORDS: Record<string, [on: string, off: string]> = {
 
     @if (g().curtains.length) {
       <section class="group" aria-labelledby="g-curtains">
-        <h3 id="g-curtains">Curtains</h3>
+        <h3 id="g-curtains"><ui-icon name="curtain" [size]="15" /> Curtains</h3>
         <div class="tiles wide">
           @for (d of g().curtains; track d.id) {
-            <ui-tile [label]="short(d)" [value]="d.isActive ? 100 : 0" unit="% open">
+            <ui-tile compact icon="curtain" [label]="short(d)" [value]="d.isActive ? 100 : 0" unit="% open">
               <span class="bar" aria-hidden="true"><span class="fill" [style.width.%]="d.isActive ? 100 : 0"></span></span>
               <ui-switch [label]="short(d)" [checked]="d.isActive" [disabled]="!!waiting()[d.id]" confirmed (press)="toggle.emit(d)">
                 {{ d.isActive ? 'Open' : 'Closed' }}
@@ -103,10 +104,10 @@ const ALARM_WORDS: Record<string, [on: string, off: string]> = {
 
     @if (g().doors.length) {
       <section class="group" aria-labelledby="g-doors">
-        <h3 id="g-doors">Doors</h3>
+        <h3 id="g-doors"><ui-icon name="door" [size]="15" /> Doors</h3>
         <div class="tiles">
           @for (d of g().doors; track d.id) {
-            <ui-tile [label]="short(d)">
+            <ui-tile compact icon="door" [label]="short(d)">
               <span class="door" [class.is-open]="d.isActive">
                 <ui-icon [name]="d.isActive ? 'unlock' : 'lock'" [size]="22" />
                 {{ d.isActive ? 'Unlocked' : 'Locked' }}
@@ -122,10 +123,10 @@ const ALARM_WORDS: Record<string, [on: string, off: string]> = {
 
     @if (g().alarms.length) {
       <section class="group" aria-labelledby="g-alarms">
-        <h3 id="g-alarms">Motion and alarms</h3>
+        <h3 id="g-alarms"><ui-icon name="motion" [size]="15" /> Motion and alarms</h3>
         <div class="tiles">
           @for (d of g().alarms; track d.id) {
-            <ui-tile [label]="short(d)">
+            <ui-tile compact [icon]="alarmIcon(d)" [label]="short(d)">
               @switch (state(d)) {
                 @case ('on') { <ui-status [kind]="kind(d) === 'motion' ? 'warning' : 'alert'">{{ alarmWord(d, true) }}</ui-status> }
                 @case ('clear') { <ui-status kind="ok">{{ alarmWord(d, false) }}</ui-status> }
@@ -139,13 +140,13 @@ const ALARM_WORDS: Record<string, [on: string, off: string]> = {
 
     @if (g().other.length) {
       <section class="group" aria-labelledby="g-other">
-        <h3 id="g-other">Other</h3>
+        <h3 id="g-other"><ui-icon name="activity" [size]="15" /> Other</h3>
         <div class="tiles">
           @for (d of g().other; track d.id) {
             @if (d.type === 'Sensor') {
-              <ui-tile [label]="short(d)" [value]="otherValue(d)" />
+              <ui-tile compact [icon]="otherIcon(d)" [label]="short(d)" [value]="otherValue(d)" />
             } @else {
-              <ui-tile [label]="short(d)">
+              <ui-tile compact [label]="short(d)">
                 <ui-switch [label]="short(d)" [checked]="d.isActive" [disabled]="!!waiting()[d.id]" confirmed (press)="toggle.emit(d)" />
               </ui-tile>
             }
@@ -158,26 +159,32 @@ const ALARM_WORDS: Record<string, [on: string, off: string]> = {
     :host {
       display: flex;
       flex-direction: column;
-      gap: 24px;
+      gap: 14px;
     }
     .group {
       display: flex;
       flex-direction: column;
-      gap: 10px;
+      gap: 6px;
+    }
+    h3 ui-icon {
+      color: var(--focus);
     }
     h3 {
+      display: flex;
+      align-items: center;
+      gap: 6px;
       color: var(--muted);
       font-size: var(--text-sm);
       font-weight: var(--weight-medium);
     }
     .tiles {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-      gap: 10px;
+      grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+      gap: 8px;
     }
     /* Two switch rows or a percent need more room: one column on phones. */
     .tiles.wide {
-      grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
     }
     ui-tile.is-lit {
       border-color: color-mix(in srgb, var(--lamp) 55%, var(--line));
@@ -297,6 +304,14 @@ export class RoomPanelComponent {
   protected alarmWord(d: Device, on: boolean): string {
     const words = ALARM_WORDS[deviceKind(d)] ?? ['Alarm', 'Clear'];
     return on ? words[0] : words[1];
+  }
+
+  protected alarmIcon(d: Device): IconName {
+    return ({ motion: 'motion', smoke: 'smoke', leak: 'leak' } as Record<string, IconName>)[deviceKind(d)] ?? 'alert';
+  }
+
+  protected otherIcon(d: Device): IconName {
+    return /co2|carbon/i.test(d.name) ? 'cloud' : 'activity';
   }
 
   protected otherValue(d: Device): string | null {

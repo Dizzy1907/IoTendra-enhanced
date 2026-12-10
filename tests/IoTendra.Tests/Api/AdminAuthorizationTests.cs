@@ -10,13 +10,8 @@ namespace IoTendra.Tests.Api
     {
         public static TheoryData<Type, string> AdminOnly => new()
         {
-            { typeof(SecurityController), nameof(SecurityController.GetSecurityEmails) },
-            { typeof(SecurityController), nameof(SecurityController.AddSecurityEmail) },
-            { typeof(SecurityController), nameof(SecurityController.RemoveSecurityEmail) },
             { typeof(SecurityController), nameof(SecurityController.CreateUser) },
             { typeof(SecurityController), nameof(SecurityController.GetUsers) },
-            { typeof(SecurityController), nameof(SecurityController.GetRoles) },
-            { typeof(SecurityController), nameof(SecurityController.GetLogs) },
             { typeof(SecurityController), nameof(SecurityController.DeleteUser) },
             { typeof(SecurityController), nameof(SecurityController.UpdateUser) },
             { typeof(SecurityController), nameof(SecurityController.GetUser) },

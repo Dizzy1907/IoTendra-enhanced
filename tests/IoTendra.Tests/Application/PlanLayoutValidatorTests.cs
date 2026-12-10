@@ -7,6 +7,25 @@ namespace IoTendra.Tests.Application
     {
         private static RoomPlacement R(int x, int y, int w, int h) => new(Guid.NewGuid(), x, y, w, h);
 
+        private static RoomPlacement S(int x, int y, int w, int h, string cells) => new(Guid.NewGuid(), x, y, w, h, cells);
+
+        [Fact]
+        public void An_L_shaped_room_leaves_its_notch_to_another_room()
+        {
+            PlanLayoutValidator.Validate(new[] { S(0, 0, 2, 2, "1110"), R(1, 1, 1, 1) }).Should().BeNull();
+            PlanLayoutValidator.Validate(new[] { S(0, 0, 2, 2, "1110"), R(0, 1, 1, 1) }).Should().Contain("overlap");
+        }
+
+        [Theory]
+        [InlineData("111")]      // wrong length
+        [InlineData("11x0")]     // not 0 and 1
+        [InlineData("1001")]     // two pieces that only touch at a corner
+        [InlineData("1100")]     // box larger than the shape
+        public void Rejects_a_bad_shape(string cells)
+        {
+            PlanLayoutValidator.Validate(new[] { S(0, 0, 2, 2, cells) }).Should().NotBeNull();
+        }
+
         [Fact]
         public void Accepts_default_layout()
         {

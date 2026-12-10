@@ -4,7 +4,7 @@ import { IconComponent, IconName } from './icon.component';
 
 /**
  * Empty state with one way forward.
- * `<ui-empty message="No scenes yet. A scene sets several devices at once." actionLabel="Create scene" (action)="create()" />`
+ * `<ui-empty message="No scenes yet. A scene sets several devices at once." actionLabel="Add scene" (action)="create()" />`
  */
 @Component({
   selector: 'ui-empty',
@@ -17,7 +17,7 @@ import { IconComponent, IconName } from './icon.component';
     }
     <p class="msg">{{ message() }}</p>
     @if (actionLabel()) {
-      <button ui-button variant="primary" type="button" (click)="action.emit()">{{ actionLabel() }}</button>
+      <button ui-button variant="primary" type="button" (click)="action.emit()"><ui-icon name="plus" /> {{ actionLabel() }}</button>
     }
   `,
   styles: `

@@ -24,7 +24,6 @@ export interface DeviceDto {
   room?: string;
   sensorType?: string;
   isActive?: boolean;
-  readingCount?: number;
 }
 
 export interface LatestReadingDto {

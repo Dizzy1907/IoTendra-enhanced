@@ -59,9 +59,9 @@
   --shadow-overlay: 0 12px 32px rgb(58 59 62 / 0.16), 0 2px 6px rgb(58 59 62 / 0.1); /* ink-coloured, never darker than --ink */
 
   /* Motion (only in answer to actions) */
-  --ease: cubic-bezier(0.2, 0, 0, 1);
-  --dur-fast: 120ms;
-  --dur-med: 220ms;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-fast: 180ms;
+  --dur-med: 360ms;
 }
 
 :root[data-mode="dark"] {
@@ -145,6 +145,12 @@
   --focus: #C97D8C;
 }
 
+/* Lit rooms and lights wear the chosen accent, not a fixed yellow. */
+:root[data-accent] {
+  --lit: var(--accent-fill);
+  --lamp: var(--accent-strong);
+}
+
 /* Accent picker swatches (Profile) show each accent whatever is active; amber repeats the defaults above. */
 .swatch[data-accent="amber"] {
   --accent-fill: #FBEFD0;
@@ -196,6 +202,8 @@ html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
 }
+
+html { scrollbar-gutter: stable; }
 
 body {
   margin: 0;
@@ -281,13 +289,51 @@ data {
   border: 0;
 }
 
+/* ---- Motion ----
+   One shared layer so nothing in the app snaps. :where() keeps it at zero specificity,
+   so any component that sets its own transition still wins. */
+:where(a, button, input, select, textarea, summary, [role='tab'], [role='button'], [role='switch']) {
+  transition:
+    background-color var(--dur-fast) var(--ease),
+    border-color var(--dur-fast) var(--ease),
+    color var(--dur-fast) var(--ease),
+    box-shadow var(--dur-med) var(--ease),
+    opacity var(--dur-fast) var(--ease),
+    transform var(--dur-fast) var(--ease);
+}
+/* A small press, so a tap feels received. */
+:where(button:not(:disabled, [role='switch'], [role='tab']), a[role='button']):active {
+  transform: scale(0.97);
+}
+/* Each page eases in when you change tabs. */
+@keyframes page-in {
+  from { opacity: 0; transform: translateY(8px); }
+}
+main.main > :not(router-outlet) {
+  animation: page-in var(--dur-med) var(--ease) both;
+}
+/* Messages and empty states fade in instead of popping. */
+@keyframes soft-in {
+  from { opacity: 0; transform: translateY(-4px); }
+}
+:where(ui-status, ui-empty, app-alert-strip) {
+  animation: soft-in var(--dur-med) var(--ease) both;
+}
+/* Pop-over menus grow from their corner. */
+@keyframes pop-in {
+  from { opacity: 0; transform: translateY(-6px) scale(0.97); }
+}
+.menu {
+  transform-origin: top right;
+  animation: pop-in var(--dur-fast) var(--ease) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
-    animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    /* Transitions stay (short fades and slides the user asked for); animations play once, never loop. */
     scroll-behavior: auto !important;
   }
 }
@@ -297,4 +343,39 @@ data {
   :root:has(app-shell) {
     --toast-bottom: calc(80px + env(safe-area-inset-bottom));
   }
+}
+
+/* Leave room under long pages so the notification card never sits on the last rows.
+   The home plan fits the window, so it is left alone. */
+main.main.has-stack:not(:has(.home)) { padding-bottom: 140px; }
+@media (max-width: 899.98px) {
+  main.main.has-stack:not(:has(.home)) { padding-bottom: calc(var(--tabs-h) + env(safe-area-inset-bottom) + 140px); }
+}
+
+/* Loading placeholders: grey bars that shimmer where rows will appear. */
+.skeleton { display: flex; flex-direction: column; gap: 12px; }
+.bone { display: block; height: 56px; border-radius: var(--radius-control); background: linear-gradient(90deg, var(--surface-2), var(--surface), var(--surface-2)); background-size: 200% 100%; animation: shimmer 1.4s linear infinite; }
+@keyframes shimmer { to { background-position: -200% 0; } }
+
+/* Touch screens: every control is at least 44 px so a thumb can hit it. */
+@media (pointer: coarse) {
+  button[ui-button], a[ui-button] { min-height: 44px; }
+  button[ui-button][icon-only] { min-width: 44px; }
+  select, input:not([type='checkbox'], [type='radio']) { min-height: 44px; }
+}
+
+/* Pickers and lists use the chosen accent instead of the browser's blue. */
+:root { accent-color: var(--focus); }
+select option { background: var(--surface); color: var(--ink); }
+select option:checked, select option:hover { background: var(--accent-fill); color: var(--accent-ink); }
+/* The part of a date or time you are typing in, in accent too. */
+input::-webkit-datetime-edit-month-field:focus,
+input::-webkit-datetime-edit-day-field:focus,
+input::-webkit-datetime-edit-year-field:focus,
+input::-webkit-datetime-edit-hour-field:focus,
+input::-webkit-datetime-edit-minute-field:focus,
+input::-webkit-datetime-edit-ampm-field:focus {
+  background: var(--accent-fill);
+  color: var(--accent-ink);
+  outline: none;
 }

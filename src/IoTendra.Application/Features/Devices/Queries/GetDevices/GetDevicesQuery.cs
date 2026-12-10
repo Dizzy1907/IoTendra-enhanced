@@ -23,16 +23,13 @@ namespace IoTendra.Application.Features.Devices.Queries.GetDevices
     public class GetDevicesQueryHandler : IRequestHandler<GetDevicesQuery, List<DeviceDto>>
     {
         private readonly IApplicationDbContext _context;
-        private readonly ISensorReadingRepository _sensorRepository;
         private readonly IPermissionService _permissionService;
 
         public GetDevicesQueryHandler(
             IApplicationDbContext context,
-            ISensorReadingRepository sensorRepository,
             IPermissionService permissionService)
         {
             _context = context;
-            _sensorRepository = sensorRepository;
             _permissionService = permissionService;
         }
 
@@ -51,8 +48,6 @@ namespace IoTendra.Application.Features.Devices.Queries.GetDevices
             // 3. Map and Enrich
             foreach (var d in devices)
             {
-                var readingCount = await _sensorRepository.CountByDeviceAsync(d.Id);
-                
                 result.Add(new DeviceDto
                 {
                     Id = d.Id,
@@ -64,8 +59,7 @@ namespace IoTendra.Application.Features.Devices.Queries.GetDevices
                     SerialNumber = d.SerialNumber,
                     SubAccountId = d.SubAccountId,
                     Room = d.Room,
-                    SensorType = d.SensorType,
-                    ReadingCount = readingCount
+                    SensorType = d.SensorType
                 });
             }
 

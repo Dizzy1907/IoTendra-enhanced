@@ -96,10 +96,11 @@ export function houseSentence(rooms: { name: string; devices: Device[] }[]): str
         unlocked += rd.filter(d => d.isActive).length;
     }
     if (lights) parts.push(`${lights} ${lights === 1 ? 'light' : 'lights'} on`);
-    for (const name of windowRooms) parts.push(`${name} window open`);
+    if (windowRooms.length === 1) parts.push(`${windowRooms[0]} window open`);
+    else if (windowRooms.length > 1) parts.push(`windows open in ${windowRooms.slice(0, -1).join(', ')} and ${windowRooms[windowRooms.length - 1]}`);
     if (unlocked) parts.push(`${unlocked} ${unlocked === 1 ? 'door' : 'doors'} unlocked`);
     else if (doors && parts.length) parts.push('all doors locked');
-    return parts.length ? parts.join(', ') : 'Everything is off and closed';
+    return parts.length ? parts.join('; ') : 'Everything is off and closed';
 }
 
 export type LoadState = 'loading' | 'failed' | 'ready';

@@ -14,7 +14,6 @@ namespace IoTendra.Application.DTOs
         public Guid? SubAccountId { get; set; }
         public string? Room { get; set; }
         public string? SensorType { get; set; } // For sensor devices
-        public long ReadingCount { get; set; }
         public object? LastReading { get; set; } // Can be structured if needed, keeping simple for now
     }
 

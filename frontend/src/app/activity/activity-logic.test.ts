@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildQuery, datesInvalid, eventKind, eventSentence, readable } from './activity-logic.ts';
+import { ago, buildQuery, datesInvalid, eventKind, eventSentence, readable } from './activity-logic.ts';
 
 test('known events become sentences', () => {
   assert.equal(eventSentence('LOGIN_SUCCESS', 'ana'), 'ana signed in');
@@ -49,4 +49,14 @@ test('query: a single date still sends both ends', () => {
 test('reversed dates are invalid', () => {
   assert.equal(datesInvalid({ eventType: '', user: '', from: '2026-11-05', to: '2026-11-01' }), true);
   assert.equal(datesInvalid({ eventType: '', user: '', from: '', to: '2026-11-01' }), false);
+});
+
+test('ago says how long ago in plain words', () => {
+  const now = new Date('2026-12-02T12:00:00Z');
+  assert.equal(ago('2026-12-02T11:59:50Z', now), 'just now');
+  assert.equal(ago('2026-12-02T11:55:00Z', now), '5 min ago');
+  assert.equal(ago('2026-12-02T09:00:00Z', now), '3 h ago');
+  assert.equal(ago('2026-12-01T09:00:00Z', now), 'yesterday');
+  assert.equal(ago('2026-11-20T09:00:00Z', now), '');
+  assert.equal(ago('nonsense', now), '');
 });

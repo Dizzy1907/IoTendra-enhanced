@@ -28,12 +28,13 @@ namespace IoTendra.Application.Features.Devices.Commands.RegisterDevice
         {
             var name = (request.Name ?? "").Trim();
             if (name.Length == 0) throw new InvalidOperationException("Enter a device name.");
+            if (name.Length > 60) throw new InvalidOperationException("The name is too long (60 letters at most).");
             if (!Enum.IsDefined(request.Type) || !DeviceKinds.IsValid(request.Type, request.Kind))
                 throw new InvalidOperationException("Choose what kind of device it is.");
             var room = await _context.SubAccounts.FirstOrDefaultAsync(r => r.Id == request.RoomId, cancellationToken)
                 ?? throw new InvalidOperationException("Choose a room.");
 
-            var lower = name.ToLower();
+            var lower = name.ToLowerInvariant(); // not ToLower(): on a Turkish computer "I" would become "ı", which SQLite never gives
             var sensorAddress = "home/" + name;
             if (await _context.Devices.AnyAsync(d => d.Name.ToLower() == lower || d.MqttTopic == sensorAddress, cancellationToken))
                 throw new InvalidOperationException("A device already uses this name.");
@@ -48,6 +49,8 @@ namespace IoTendra.Application.Features.Devices.Commands.RegisterDevice
             device.Deactivate(); // off until its board says otherwise
 
             _context.Devices.Add(device);
+            // The alert when a sensor goes quiet (see OfflineSensors). A dead smoke detector must not look like a quiet one.
+            if (request.Type == DeviceType.Sensor) _context.AutomationRules.Add(AutomationRule.CreateHealthCheckRule(name, 5));
             await _context.SaveChangesAsync(cancellationToken);
 
             return new DeviceDto

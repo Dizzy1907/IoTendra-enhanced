@@ -31,7 +31,7 @@ import { groupByRoom } from './device-groups';
     }
 
     @if (!loaded()) {
-      <p class="note" role="status">Loading rooms...</p>
+      <div class="skeleton" role="status" aria-label="Loading rooms"><span class="bone"></span><span class="bone"></span><span class="bone"></span></div>
     } @else if (failed()) {
       <ui-status kind="alert">Rooms could not be loaded. Refresh the page to try again.</ui-status>
     } @else if (rooms().length === 0) {

@@ -42,6 +42,7 @@ namespace IoTendra.Api.Controllers
                     s.PlanY,
                     s.PlanW,
                     s.PlanH,
+                    s.PlanCells,
                     DeviceCount = _context.Devices.Count(d => d.SubAccountId == s.Id)
                 })
                 .ToListAsync();
@@ -87,7 +88,7 @@ namespace IoTendra.Api.Controllers
         [Authorize(Roles = "Admin")]
         public async Task<IActionResult> SaveLayout([FromBody] List<RoomPlacementRequest> placements)
         {
-            var rooms = placements.Select(p => new RoomPlacement(p.Id, p.X, p.Y, p.W, p.H)).ToList();
+            var rooms = placements.Select(p => new RoomPlacement(p.Id, p.X, p.Y, p.W, p.H, p.Cells)).ToList();
 
             var ids = rooms.Select(r => r.Id).ToHashSet();
             var all = await _context.SubAccounts.ToListAsync();
@@ -98,7 +99,7 @@ namespace IoTendra.Api.Controllers
             // Validate the merged layout: body + already-placed rooms that are not in the body.
             var merged = rooms.Concat(all
                 .Where(s => !ids.Contains(s.Id) && s.PlanX != null && s.PlanY != null && s.PlanW != null && s.PlanH != null)
-                .Select(s => new RoomPlacement(s.Id, s.PlanX!.Value, s.PlanY!.Value, s.PlanW!.Value, s.PlanH!.Value)))
+                .Select(s => new RoomPlacement(s.Id, s.PlanX!.Value, s.PlanY!.Value, s.PlanW!.Value, s.PlanH!.Value, s.PlanCells)))
                 .ToList();
             var error = PlanLayoutValidator.Validate(merged);
             if (error != null) return BadRequest(new { message = error });
@@ -112,6 +113,7 @@ namespace IoTendra.Api.Controllers
                 s.PlanY = room.Y;
                 s.PlanW = room.W;
                 s.PlanH = room.H;
+                s.PlanCells = room.Cells;
             }
 
             await _context.SaveChangesAsync(CancellationToken.None);
@@ -146,5 +148,5 @@ namespace IoTendra.Api.Controllers
         public string? Description { get; set; }
     }
 
-    public record RoomPlacementRequest(Guid Id, int X, int Y, int W, int H);
+    public record RoomPlacementRequest(Guid Id, int X, int Y, int W, int H, string? Cells = null);
 }

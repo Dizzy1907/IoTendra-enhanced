@@ -9,8 +9,8 @@ namespace IoTendra.Domain.Constants
     {
         public static readonly string[] Actuators = { "Light", "Window", "Curtain", "Door" };
 
-        /// <summary>"Leak" is shown as "Water leak", "Light" as "Light level".</summary>
-        public static readonly string[] Sensors = { "Temperature", "Humidity", "Motion", "Smoke", "Leak", "Light" };
+        /// <summary>"Leak" is shown as "Water leak", "Light" as "Light level". "Readings" holds the other readings of a smoke or leak device.</summary>
+        public static readonly string[] Sensors = { "Temperature", "Humidity", "Motion", "Smoke", "Leak", "Light", "Readings" };
 
         public static bool IsValid(DeviceType type, string? kind) =>
             kind != null && (type == DeviceType.Actuator ? Actuators : Sensors).Contains(kind);

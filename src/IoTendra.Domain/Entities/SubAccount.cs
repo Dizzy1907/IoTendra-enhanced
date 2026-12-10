@@ -18,6 +18,8 @@ namespace IoTendra.Domain.Entities
         public int? PlanY { get; set; }
         public int? PlanW { get; set; }
         public int? PlanH { get; set; }
+        // Room shape inside that box: W*H characters, row by row, '1' = part of the room. Null = the whole box.
+        public string? PlanCells { get; set; }
 
         // Navigation properties
         public virtual ICollection<User> Users { get; set; } = new List<User>();

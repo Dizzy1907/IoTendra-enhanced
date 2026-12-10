@@ -58,7 +58,7 @@ namespace IoTendra.Tests.Application
         public void Should_Not_Have_Error_When_Request_Is_Valid()
         {
             // Arrange
-            var request = new RegisterRequest { UserName = "testuser", Email = "test@test.com", Password = "123456" };
+            var request = new RegisterRequest { UserName = "testuser", Email = "test@test.com", Password = "Str0ng!Passw0rd" };
 
             // Act
             var result = _validator.Validate(request);

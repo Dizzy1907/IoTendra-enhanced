@@ -16,7 +16,7 @@ let nextId = 0;
   changeDetection: ChangeDetectionStrategy.OnPush,
   // Unscoped so the projected native control can be styled; every rule is under `ui-field`.
   encapsulation: ViewEncapsulation.None,
-  host: { '[class.has-error]': '!!error()' },
+  host: { '[class.has-error]': '!!error()', '[class.quiet]': 'quiet()' },
   template: `
     <label class="ui-field-label" [attr.for]="controlId">{{ label() }}</label>
     <ng-content />
@@ -32,6 +32,15 @@ let nextId = 0;
       flex-direction: column;
       gap: 6px;
       min-width: 0;
+    }
+    /* Label kept for screen readers, hidden for the eye (repeated rows say it once elsewhere). */
+    ui-field.quiet .ui-field-label {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
     }
     ui-field .ui-field-label {
       color: var(--ink);
@@ -100,6 +109,8 @@ export class FieldComponent {
   readonly label = input.required<string>();
   readonly error = input<string | null | undefined>('');
   readonly hint = input('');
+  /** Hide the label visually; it stays for screen readers. */
+  readonly quiet = input(false, { transform: (v: unknown) => v === '' || v === true });
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly ownId = `ui-field-${nextId++}`;

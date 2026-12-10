@@ -20,30 +20,6 @@ namespace IoTendra.Api.Controllers
             _mediator = mediator;
         }
 
-        [HttpGet("emails")]
-        [Authorize(Roles = "Admin")]
-        public async Task<IActionResult> GetSecurityEmails()
-        {
-            // TODO: Create GetSecurityEmailsQuery
-            return Ok(new List<object>());
-        }
-
-        [HttpPost("emails")]
-        [Authorize(Roles = "Admin")]
-        public async Task<IActionResult> AddSecurityEmail([FromBody] AddSecurityEmailRequest request)
-        {
-            // TODO: Create AddSecurityEmailCommand
-            return Ok(new { message = "Email added" });
-        }
-
-        [HttpDelete("emails/{id}")]
-        [Authorize(Roles = "Admin")]
-        public async Task<IActionResult> RemoveSecurityEmail(Guid id)
-        {
-            // TODO: Create RemoveSecurityEmailCommand
-            return Ok(new { message = "Email removed" });
-        }
-
         [HttpPost("user")]
         [Authorize(Roles = "Admin")]
         public async Task<IActionResult> CreateUser([FromBody] CreateUserRequest request)
@@ -78,22 +54,6 @@ namespace IoTendra.Api.Controllers
             var query = new IoTendra.Application.Features.Users.Queries.GetUsers.GetUsersQuery();
             var result = await _mediator.Send(query);
             return Ok(result);
-        }
-
-        [HttpGet("roles")]
-        [Authorize(Roles = "Admin")]
-        public async Task<IActionResult> GetRoles()
-        {
-            // TODO: Create GetRolesQuery
-            return Ok(new List<object>());
-        }
-
-        [HttpGet("logs")]
-        [Authorize(Roles = "Admin")]
-        public async Task<IActionResult> GetLogs()
-        {
-            // TODO: Create GetAuditLogsQuery
-            return Ok(new List<object>());
         }
 
         private Guid CurrentUserId => Guid.Parse(User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)!.Value);

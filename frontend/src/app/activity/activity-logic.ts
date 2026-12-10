@@ -61,3 +61,15 @@ export function buildQuery(f: Filters, now: Date, limit: number): string {
 export function datesInvalid(f: Filters): boolean {
   return !!f.from && !!f.to && f.from > f.to;
 }
+
+/** "5 min ago", "3 h ago", "yesterday"; empty once it is older than that (the exact date is next to it). */
+export function ago(iso: string, now: Date): string {
+  const ms = now.getTime() - new Date(iso).getTime();
+  if (isNaN(ms) || ms < 0) return '';
+  const min = Math.floor(ms / 60_000);
+  if (min < 1) return 'just now';
+  if (min < 60) return `${min} min ago`;
+  const h = Math.floor(min / 60);
+  if (h < 24) return `${h} h ago`;
+  return h < 48 ? 'yesterday' : '';
+}

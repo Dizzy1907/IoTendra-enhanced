@@ -122,3 +122,14 @@ graphify-out/
 
 # Playwright MCP
 .playwright-mcp/
+
+# Local data and secrets: never commit
+src/IoTendra.Api/IoTendra_Local.db*
+src/IoTendra.Api/token.txt
+src/IoTendra.Api/build_errors.txt
+src/IoTendra.Api/wwwroot/uploads/
+.claude/settings.local.json
+mosquitto/config/pwfile
+mosquitto/config/board-password.txt
+src/IoTendra.Api/appsettings.Development.local.json
+tools/.sim-state.json

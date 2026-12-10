@@ -14,6 +14,10 @@ cd IoTendra
 ```
 
 ### 2. Start MongoDB & MQTT Broker
+Create the broker's password file first (it is not in git). Use the same password as `Mqtt__Password`:
+```bash
+docker run --rm -v "$PWD/mosquitto/config:/c" eclipse-mosquitto:2.0 mosquitto_passwd -b -c /c/pwfile admin YOUR_PASSWORD
+```
 ```bash
 docker-compose up -d
 ```
@@ -55,6 +59,8 @@ Tests and build: `npm test` (plan and theme logic, `node --test`) and `npx ng bu
 $env:Email__FromPassword = Read-Host 'Gmail app password'
 ```
 Use the app password of the account in `Email:FromEmail`. Never put it in `appsettings*.json`.
+
+Local secrets: copy nothing from git. Create `src/IoTendra.Api/appsettings.Development.local.json` (git-ignored) with `{ "Jwt": { "Key": "<at least 32 random characters>" }, "Mqtt": { "Password": "<broker admin password>" } }`.
 
 A new home starts empty: add rooms, then devices under Settings > Devices. To load the 3D-model demo home (for a presentation), set `"DemoData": true` in `appsettings.json`, or `$env:DemoData = 'true'` before starting the API.
 
@@ -124,3 +130,9 @@ In `appsettings.json`:
 **Frontend errors?**
 - Clear node_modules: `rm -rf node_modules && npm install`
 - Check Node version: `node --version` (should be 18+)
+
+## Behind a reverse proxy
+
+If the API sits behind a proxy (nginx, Caddy, a tunnel), list the proxy's address so the login limit and lockout count the real caller:
+`Proxy__KnownAddresses__0=10.0.0.2` (an environment variable) or `"Proxy": { "KnownAddresses": ["10.0.0.2"] }` in the settings. Without it every
+caller looks like the proxy. The API also needs `Mqtt__Password` (the broker's admin password) and does not start without it.

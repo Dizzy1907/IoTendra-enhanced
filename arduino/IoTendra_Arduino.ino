@@ -30,8 +30,8 @@ const char* WIFI_PASSWORD = "YOUR_WIFI_PASSWORD";
 // MQTT Broker settings (match your appsettings.json)
 const char* MQTT_SERVER = "YOUR_MQTT_BROKER_IP";  // e.g., "192.168.1.100" or "127.0.0.1"
 const int MQTT_PORT = 1883;
-const char* MQTT_USERNAME = "admin";
-const char* MQTT_PASSWORD = "123456";
+const char* MQTT_USERNAME = "board";  // not "admin": this user can only send readings and listen for commands
+const char* MQTT_PASSWORD = "PUT_BOARD_PASSWORD_HERE";  // from mosquitto/config/board-password.txt
 const char* MQTT_CLIENT_ID = "IoTendra_Arduino_01";
 
 // ==================== PIN DEFINITIONS ====================

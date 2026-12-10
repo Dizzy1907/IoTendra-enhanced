@@ -37,8 +37,8 @@ const char* WIFI_PASSWORD = "REMOVED";    // ← You need to fill this with your
 // MQTT Broker Settings
 const char* MQTT_SERVER = "192.168.1.140";       // ← Your computer's IP address
 const int MQTT_PORT = 1883;                       // ✓ Correct (matches backend)
-const char* MQTT_USERNAME = "admin";              // ✓ Correct (matches backend)
-const char* MQTT_PASSWORD = "123456";             // ✓ Correct (matches backend)
+const char* MQTT_USERNAME = "board";  // not "admin": this user can only send readings and listen for commands
+const char* MQTT_PASSWORD = "PUT_BOARD_PASSWORD_HERE";  // from mosquitto/config/board-password.txt
 const char* MQTT_CLIENT_ID = "IoTendra_ESP32_Complete";  // ✓ Can keep this
 
 // ==================== PIN DEFINITIONS ====================

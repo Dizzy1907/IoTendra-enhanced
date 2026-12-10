@@ -8,8 +8,6 @@ namespace IoTendra.Application.Common.Interfaces
     public interface IAuthorizationService
     {
         Task<bool> HasPermissionAsync(Guid userId, string permission);
-        Task<bool> CanAccessUrlAsync(Guid userId, string urlPath);
-        Task<string> GetUserUrlPrefixAsync(Guid userId);
         Task<List<string>> GetUserPermissionsAsync(Guid userId);
         Task<Role?> GetUserRoleAsync(Guid userId);
         Task<bool> CanManageUserAsync(Guid managerId, Guid targetUserId);
@@ -25,7 +23,7 @@ namespace IoTendra.Application.Common.Interfaces
         Task<bool> RemovePermissionFromRoleAsync(Guid roleId, Guid permissionId);
         Task<List<Permission>> GetRolePermissionsAsync(Guid roleId);
         Task<bool> DeleteRoleAsync(Guid roleId);
-        Task<bool> UpdateRoleAsync(Guid roleId, string name, string? description, bool isActive, string[]? allowedRooms, string[]? allowedDevices);
+        Task<bool> UpdateRoleAsync(Guid roleId, string name, string? description, bool isActive, string[]? allowedRooms, string[]? allowedDevices, RoleType? type = null);
         Task InitializeSystemRolesAsync();
         Task<List<SubAccount>> GetAllRoomsAsync();
         Task<List<Device>> GetAllDevicesAsync();

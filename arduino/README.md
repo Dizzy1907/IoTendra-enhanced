@@ -56,8 +56,8 @@ const char* WIFI_PASSWORD = "YOUR_WIFI_PASSWORD";
 // MQTT Broker settings
 const char* MQTT_SERVER = "YOUR_MQTT_BROKER_IP";  // Your computer's IP address
 const int MQTT_PORT = 1883;
-const char* MQTT_USERNAME = "admin";
-const char* MQTT_PASSWORD = "123456";
+const char* MQTT_USERNAME = "board";  // not "admin": the board user can only send readings and listen for commands
+const char* MQTT_PASSWORD = "SEE mosquitto/config/board-password.txt";
 ```
 
 ## MQTT Topics
@@ -203,4 +203,38 @@ if (strcmp(topic, TOPIC_NEW_DEVICE) == 0) {
 
 These sketches handle two devices: `hall/door/1` and `parent_bedroom/light/3`. Every other device needs a board that follows the table above,
 otherwise the app shows that it did not answer. After a restart the sketches assume the door is closed and the light is off.
+
+## Smoke and water leak
+
+Send to a topic under `home/sensors/`, for example `{"DeviceName":"Kitchen Smoke","Smoke":1}` or `{"DeviceName":"Under Sink","WaterLeak":1}`.
+Any value above 0 means detected, so send 0 or 1, not a raw gas level.
+
+**Keep sending: `1` every 30 seconds while detected, and `0` every 30 seconds or so while clear.** The server repeats the alarm only when a reading
+arrives, and Home treats a reading older than 10 minutes as unknown, so a board that sends `1` once gets one alarm and then nothing.
+
+These always raise an alarm (popup, notification list, buzzer, and email or text by each person's settings), with no rule needed.
+While the board keeps sending `1`, the popup and buzzer repeat every 5 minutes. Email, text and push go out for a new event and then at most every 30 minutes, and repeats add nothing to the bell list. After a `0`, a new `1` alarms again (at least 1 minute after the last alarm).
+Rules never silence the buzzer; a person does, with Clear all in notifications.
+
+**Add every sensor in the app first** (Settings, Add device), with the same name the board sends as `DeviceName`. The server takes readings only from
+sensors that were added: a message with any other name is ignored, and the log says so once per name. This keeps anyone on the broker from filling the
+home with made-up devices. Boards share one broker password, so someone with it could still send readings under a name that exists; give each board
+its own broker account if that matters.
+
+A sensor that sends nothing for 5 minutes raises a "Sensor offline" alert (the rule `NoData > 5`, added automatically with the sensor). For a smoke or
+leak detector it also goes out by email and text. So a board must send something at least every 5 minutes, even when nothing changed; if one only
+reports changes, delete its "Health Check" rule in Rules. When a board's name is not added yet, the Add device screen lists the names it has sent,
+so you can tap the right one.
+
+Use one device name per sensor. A device has one kind, so the server keeps smoke and leak apart from other readings:
+
+| What arrives | Where it goes |
+|---|---|
+| Smoke or leak under a name that is already something else (a temperature sensor, a light, ...) | A new device `<name> Smoke` or `<name> Water Leak`, in the same room |
+| Other readings under a name that is already a smoke or leak device | A new device `<name> Readings` (kind "Other readings"), in the same room |
+| Smoke or leak under a sensor named for smoke or leak that has no kind yet | That device, which learns its kind |
+
+A rule that watches the old name will **not** see readings that moved to a new device. After a board is updated, check its rules; the server writes
+one warning to its log, when the new device is made, saying which device moved. Add a rule for the new device if you need one.
+
 

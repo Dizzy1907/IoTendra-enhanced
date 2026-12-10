@@ -43,10 +43,10 @@ import { UI } from '../ui';
   `,
   styles: `
     :host { display: block; }
-    .frame { max-width: 560px; margin: 0 auto; padding: 28px 16px 48px; }
+    .frame { max-width: 880px; margin: 0 auto; padding: 28px 16px 48px; }
     h1 { font-size: var(--text-xl); font-weight: var(--weight-semibold); margin-bottom: 8px; }
-    .lead { color: var(--muted); margin: 0 0 20px; }
-    .form { display: flex; flex-direction: column; gap: 16px; }
+    .lead { color: var(--muted); margin: 0 0 20px; max-width: 60ch; }
+    .form { display: flex; flex-direction: column; gap: 16px; max-width: 560px; }
     .actions { display: flex; gap: 8px; }
     .note { margin: 6px 0 0; color: var(--muted); font-size: var(--text-sm); }
   `,

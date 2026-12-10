@@ -6,13 +6,17 @@ namespace IoTendra.Api.Controllers
 {
     [ApiController]
     [Route("api/[controller]")]
+    [Microsoft.AspNetCore.Authorization.Authorize]
     public class SupportController : ControllerBase
     {
         private readonly IEmailService _emailService;
 
-        public SupportController(IEmailService emailService)
+        private readonly ILogger<SupportController> _logger;
+
+        public SupportController(IEmailService emailService, ILogger<SupportController> logger)
         {
             _emailService = emailService;
+            _logger = logger;
         }
 
         [HttpPost]
@@ -23,6 +27,8 @@ namespace IoTendra.Api.Controllers
             {
                 return BadRequest(new { message = "All fields are required." });
             }
+            if (request.Email.Length > 200 || request.Title.Length > 200 || request.Message.Length > 5000)
+                return BadRequest(new { message = "Too long." });
 
             try
             {
@@ -31,7 +37,8 @@ namespace IoTendra.Api.Controllers
             }
             catch (Exception ex)
             {
-                return StatusCode(500, new { message = "Failed to send support ticket.", error = ex.Message });
+                _logger.LogError(ex, "Support email failed");
+                return StatusCode(500, new { message = "Failed to send support ticket." });
             }
         }
     }

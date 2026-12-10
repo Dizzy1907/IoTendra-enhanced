@@ -4,16 +4,6 @@ using System.Text.Json.Serialization;
 namespace IoTendra.Application.DTOs
 {
     /// <summary>
-    /// Request DTO for user registration
-    /// </summary>
-    public class RegisterRequest
-    {
-        public string UserName { get; set; } = string.Empty;
-        public string Email { get; set; } = string.Empty;
-        public string Password { get; set; } = string.Empty;
-    }
-
-    /// <summary>
     /// Request DTO for user login
     /// </summary>
     public class LoginRequest
@@ -55,32 +45,5 @@ namespace IoTendra.Application.DTOs
         public string Email { get; set; } = "";
         public string Code { get; set; } = "";
         public string NewPassword { get; set; } = "";
-    }
-
-    /// <summary>
-    /// Request DTO for requesting email verification code
-    /// </summary>
-    public class RequestEmailCodeRequest
-    {
-        public string Email { get; set; } = string.Empty;
-        public string Password { get; set; } = string.Empty;
-    }
-
-    /// <summary>
-    /// Request DTO for verifying email code
-    /// </summary>
-    public class VerifyEmailCodeRequest
-    {
-        public string Email { get; set; } = string.Empty;
-        public string Code { get; set; } = string.Empty;
-    }
-
-    /// <summary>
-    /// Request DTO for verifying OTP
-    /// </summary>
-    public class VerifyOtpRequest
-    {
-        public string Email { get; set; } = string.Empty;
-        public string Otp { get; set; } = string.Empty;
     }
 }

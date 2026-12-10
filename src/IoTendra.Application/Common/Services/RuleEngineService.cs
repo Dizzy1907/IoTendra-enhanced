@@ -2,6 +2,7 @@ using System.Linq.Dynamic.Core;
 using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using IoTendra.Application.Common.Interfaces;
 using IoTendra.Domain.Entities;
@@ -17,7 +18,7 @@ namespace IoTendra.Application.Common.Services
         private readonly INotificationService _notifier;
         private readonly IEmailService _emailService;
         private readonly ISmsService _smsService;
-        private readonly IWebPushService _webPushService;
+        private readonly IServiceScopeFactory _scopes;
         private readonly IMqttPublisher _mqttPublisher;
         private readonly IConfiguration _configuration;
         private readonly IDeviceCommands _devices;
@@ -29,7 +30,7 @@ namespace IoTendra.Application.Common.Services
             INotificationService notifier,
             IEmailService emailService,
             ISmsService smsService,
-            IWebPushService webPushService,
+            IServiceScopeFactory scopes,
             IMqttPublisher mqttPublisher,
             IConfiguration configuration,
             IDeviceCommands devices)
@@ -41,15 +42,28 @@ namespace IoTendra.Application.Common.Services
             _notifier = notifier;
             _emailService = emailService;
             _smsService = smsService;
-            _webPushService = webPushService;
+            _scopes = scopes;
             _mqttPublisher = mqttPublisher;
             _configuration = configuration;
         }
 
-        public async Task EvaluateRulesAsync(string deviceName, double currentValue, CancellationToken cancellationToken)
+        // Static because the engine itself is created for every message.
+        public static readonly SafetyAlarmThrottle SafetyThrottle = new();
+        // When a rule last switched without being able to see the earlier reading (readings database down).
+        private static readonly System.Collections.Concurrent.ConcurrentDictionary<Guid, DateTime> BlindSwitches = new();
+
+        public async Task EvaluateRulesAsync(string deviceName, double currentValue, CancellationToken cancellationToken, bool alreadyAlarmed = false)
         {
             // 1. Check for anomalies (sudden jumps)
-            await CheckAnomaliesAsync(deviceName, currentValue, cancellationToken);
+            try
+            {
+                await CheckAnomaliesAsync(deviceName, currentValue, cancellationToken);
+            }
+            catch (Exception ex)
+            {
+                // It needs earlier readings; rules must still run without them.
+                _logger.LogWarning("Anomaly check skipped for {DeviceName}: {Error}", deviceName, ex.Message);
+            }
 
             // Get device info for better messages
             var device = await _context.Devices
@@ -59,7 +73,8 @@ namespace IoTendra.Application.Common.Services
             var rules = await _context.AutomationRules
                 .Where(r => r.TriggerDevice == deviceName
                             && r.IsActive
-                            && !r.Condition.Contains("NoData"))
+                            && !r.Condition.Contains("NoData")
+                            && !r.Condition.Contains("Spike")) // older rules: nothing evaluates these; the unusual-activity alert covers jumps
                 .ToListAsync(cancellationToken);
 
             if (!rules.Any()) return;
@@ -92,10 +107,23 @@ namespace IoTendra.Application.Common.Services
                     {
                         if (RuleActions.Wanted(rule.Action) is bool turnOn && device != null)
                         {
-                            var recent = await _sensorRepository.GetByDeviceAsync(device.Id, 2, cancellationToken);
-                            var previous = recent.Skip(1).FirstOrDefault()?.Value; // newest first; [0] is this reading
-                            if (RuleActions.JustBecameTrue(compiledRule, currentValue, previous))
+                            double? previous = null;
+                            var previousReadable = true;
+                            try
                             {
+                                var recent = await _sensorRepository.GetByDeviceAsync(device.Id, 2, cancellationToken);
+                                previous = recent.Skip(1).FirstOrDefault()?.Value; // newest first; [0] is this reading
+                            }
+                            catch (Exception ex)
+                            {
+                                previousReadable = false;
+                                _logger.LogWarning("Rule {Rule}: earlier readings not available: {Error}", rule.Name, ex.Message);
+                            }
+
+                            var blind = BlindSwitches.TryGetValue(rule.Id, out var at) ? at : (DateTime?)null;
+                            if (RuleActions.ShouldSwitch(compiledRule, currentValue, previous, previousReadable, blind, DateTime.UtcNow))
+                            {
+                                if (!previousReadable) BlindSwitches[rule.Id] = DateTime.UtcNow;
                                 var target = await _context.Devices
                                     .FirstOrDefaultAsync(d => d.Name == rule.ActionDevice, cancellationToken);
                                 if (target == null)
@@ -163,7 +191,8 @@ namespace IoTendra.Application.Common.Services
                             rule.Name, deviceName, device?.SensorType, currentValue, rule.Condition);
 
                         // Send notifications (bell, SMS, Email) - throttled to every 30 seconds for motion
-                        if (sendNotifications)
+                        // A smoke or leak alarm is already on its way; a rule on that sensor must not send a second one.
+                        if (sendNotifications && !alreadyAlarmed)
                         {
                             // Parse allowed notification methods from rule parameters
                             var allowedMethods = new List<string> { "web" }; // Web is always default for SignalR/Bell
@@ -193,15 +222,18 @@ namespace IoTendra.Application.Common.Services
                                 await _notifier.SendAlarm(rule.Name, message, device);
                             }
 
-                            // Activate buzzer on physical devices via MQTT
-                            try
+                            // Activate buzzer on physical devices via MQTT. Rules only turn it on: a rule with a reading
+                            // below 1 must not silence a smoke alarm. People silence it ("Clear all" in notifications).
+                            if (currentValue >= 1)
                             {
-                                await _mqttPublisher.PublishAlertAsync(currentValue >= 1);
-                                _logger.LogInformation("Buzzer alert {Action} via MQTT", currentValue >= 1 ? "activated" : "cleared");
-                            }
-                            catch (Exception mqttEx)
-                            {
-                                _logger.LogWarning("Failed to publish buzzer alert: {Error}", mqttEx.Message);
+                                try
+                                {
+                                    await _mqttPublisher.PublishAlertAsync(true);
+                                }
+                                catch (Exception mqttEx)
+                                {
+                                    _logger.LogWarning("Failed to publish buzzer alert: {Error}", mqttEx.Message);
+                                }
                             }
 
                             // Send SMS/Email notifications
@@ -212,6 +244,49 @@ namespace IoTendra.Application.Common.Services
                 catch (Exception ex)
                 {
                     _logger.LogError("Rule Error ({RuleName}): {Error}", rule.Name, ex.Message);
+                }
+            }
+        }
+
+        /// <summary>Email, text and push to every active user about a silent safety sensor (the popup and bell are sent separately).</summary>
+        public Task SendOfflineToEveryoneAsync(Device device, string message, CancellationToken cancellationToken) =>
+            SendNotificationsAsync(device, "Sensor offline", message, 0, "warning", true, new List<string> { "web", "email", "sms" }, cancellationToken, everyone: true);
+
+        /// <summary>Smoke and water leak always alarm, with or without a rule. Never throws.</summary>
+        public async Task RaiseSafetyAlarmAsync(Device device, double value, string kind, CancellationToken cancellationToken)
+        {
+            if (!SafetyThrottle.ShouldRaise(device.Id, value > 0, DateTime.UtcNow)) return;
+
+            // Each step on its own: a failing one must not stop the others. The buzzer needs the least, so it goes first.
+            await Attempt("buzzer", () => _mqttPublisher.PublishAlertAsync(true));
+
+            var smoke = kind == "Smoke";
+            var title = smoke ? "Smoke alarm" : "Water leak alarm";
+            string? room = null;
+            await Attempt("room name", async () => room = await _context.SubAccounts.Where(r => r.Id == device.SubAccountId)
+                .Select(r => r.Name).FirstOrDefaultAsync(cancellationToken));
+            var message = $"{(smoke ? "Smoke" : "Water leak")} detected by {device.Name}{(room == null ? "" : $" in {room}")}. Check now.";
+            _logger.LogWarning("SAFETY ALARM: {Message}", message);
+
+            // Popup and buzzer repeat every 5 minutes; the bell list, email, text and push only for a new event and then every 30 minutes.
+            var full = SafetyThrottle.FullAlertDue(device.Id, DateTime.UtcNow);
+            if (!await Attempt("live alarm", () => _notifier.SendSafetyAlarm(title, message, device, full)))
+                SafetyThrottle.Failed(device.Id, DateTime.UtcNow);
+            else if (!full) return;
+            await Attempt("email, text and push", () => SendNotificationsAsync(device, title, message, value, "alert", true,
+                new List<string> { "web", "email", "sms" }, cancellationToken, everyone: true));
+
+            async Task<bool> Attempt(string what, Func<Task> step)
+            {
+                try
+                {
+                    await step();
+                    return true;
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogError(ex, "Safety alarm: {Step} failed", what);
+                    return false;
                 }
             }
         }
@@ -365,60 +440,63 @@ namespace IoTendra.Application.Common.Services
             };
         }
 
-        private async Task SendNotificationsAsync(Device? device, string ruleName, string message, double value, string notificationType, bool sendSmsEmail, List<string> allowedMethods, CancellationToken cancellationToken)
+        private async Task SendNotificationsAsync(Device? device, string ruleName, string message, double value, string notificationType, bool sendSmsEmail, List<string> allowedMethods, CancellationToken cancellationToken, bool everyone = false)
         {
             var users = await _context.Users.Include(u => u.UserRole).ToListAsync(cancellationToken);
+            // Email and text can take seconds each. They run after this method returns: the MQTT listener calls us,
+            // handles one message at a time, and must stay free for the next alarm and for device replies.
+            var slow = new List<Func<Task>>();
 
-            foreach (var user in users.Where(u => AlarmAudience.CanReceive(u, device)))
+            // A disabled user, or one who has not activated yet, gets nothing: the live alarm already skips them.
+            foreach (var user in users.Where(u => u.State == UserState.Active && (everyone ? u.UserRole != null : AlarmAudience.CanReceive(u, device))))
             {
                 var prefs = GetUserNotificationPreferences(user.Preferences);
+                var email = user.Email;
+                var phone = user.PhoneNumber;
 
                 // Send Email if enabled, user has email, rule allows it, and global preference allows it
-                if (sendSmsEmail && allowedMethods.Contains("email") && !string.IsNullOrEmpty(user.Email) && prefs.ShouldSendEmail(notificationType))
+                if (sendSmsEmail && allowedMethods.Contains("email") && !string.IsNullOrEmpty(email) && prefs.ShouldSendEmail(notificationType))
                 {
-                    try
+                    slow.Add(async () =>
                     {
-                        await _emailService.SendAlarmEmailAsync(user.Email, ruleName, message, value);
-                        _logger.LogInformation("📧 Email sent to {Email}", user.Email);
-                    }
-                    catch (Exception ex)
-                    {
-                        _logger.LogWarning("Failed to send email to {Email}: {Error}", user.Email, ex.Message);
-                    }
+                        try { await _emailService.SendAlarmEmailAsync(email, ruleName, message, value); }
+                        catch (Exception ex) { _logger.LogWarning("Failed to send alarm email: {Error}", ex.Message); }
+                    });
                 }
 
                 // Send SMS if enabled, user has phone number, rule allows it, and global preference allows it
-                if (sendSmsEmail && allowedMethods.Contains("sms") && !string.IsNullOrEmpty(user.PhoneNumber) && prefs.ShouldSendSms(notificationType))
+                if (sendSmsEmail && allowedMethods.Contains("sms") && !string.IsNullOrEmpty(phone) && prefs.ShouldSendSms(notificationType))
                 {
-                    try
+                    // Use the friendly message, truncated for SMS
+                    var smsMessage = message.Length > 140 ? $"IoTendra: {message[..137]}..." : $"IoTendra: {message}";
+                    slow.Add(async () =>
                     {
-                        // Use the friendly message, truncated for SMS
-                        var smsMessage = message.Length > 140
-                            ? $"IoTendra: {message[..137]}..."
-                            : $"IoTendra: {message}";
-                        await _smsService.SendAlarmSmsAsync(user.PhoneNumber, smsMessage);
-                        _logger.LogInformation("📱 SMS sent to {Phone}", user.PhoneNumber);
-                    }
-                    catch (Exception ex)
-                    {
-                        _logger.LogWarning("Failed to send SMS to {Phone}: {Error}", user.PhoneNumber, ex.Message);
-                    }
+                        try { await _smsService.SendAlarmSmsAsync(phone, smsMessage); }
+                        catch (Exception ex) { _logger.LogWarning("Failed to send alarm text: {Error}", ex.Message); }
+                    });
                 }
 
                 // Send Web Push if enabled (Web Push maps to 'web' in rule methods)
                 if (allowedMethods.Contains("web") && prefs.ShouldSendWebPush(notificationType))
                 {
-                    try
+                    var userId = user.Id;
+                    slow.Add(async () =>
                     {
-                        await _webPushService.SendNotificationAsync(user.Id, ruleName, message, notificationType);
-                        _logger.LogInformation("🔔 Web Push sent to user {UserId}", user.Id);
-                    }
-                    catch (Exception ex)
-                    {
-                        _logger.LogWarning("Failed to send Web Push to user {UserId}: {Error}", user.Id, ex.Message);
-                    }
+                        try
+                        {
+                            // Push reads subscriptions from the database, and this message's scope may be gone by then.
+                            using var scope = _scopes.CreateScope();
+                            await scope.ServiceProvider.GetRequiredService<IWebPushService>()
+                                .SendNotificationAsync(userId, ruleName, message, notificationType);
+                        }
+                        catch (Exception ex) { _logger.LogWarning("Failed to send Web Push to user {UserId}: {Error}", userId, ex.Message); }
+                    });
                 }
             }
+
+            // Email and text use no database and push brings its own, so all may outlive this message's scope.
+            // shortcut: all at once, not queued; add a queue if a large household hits the mail provider's limits.
+            _ = Task.Run(() => Task.WhenAll(slow.Select(send => send())));
         }
 
         private NotificationPreferences GetUserNotificationPreferences(string? preferencesJson)

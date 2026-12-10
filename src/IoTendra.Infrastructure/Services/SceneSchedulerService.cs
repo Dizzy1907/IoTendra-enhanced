@@ -89,11 +89,16 @@ namespace IoTendra.Infrastructure.Services
             }
         }
 
-        /// <summary>The cron is in the home's local time; last run and now are UTC. A never-run scene looks back 24 hours.</summary>
+        /// <summary>
+        /// The cron is in the home's local time; last run and now are UTC. A scene runs only when its time came in the last 5 minutes:
+        /// not hours late after the server was off, and not at once for a time that had passed when the scene was made or enabled.
+        /// </summary>
         public static bool IsDue(CrontabSchedule schedule, DateTime? lastRunUtc, DateTime nowUtc, TimeZoneInfo zone)
         {
             DateTime Local(DateTime utc) => TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), zone);
-            return schedule.GetNextOccurrence(Local(lastRunUtc ?? nowUtc.AddHours(-24))) <= Local(nowUtc);
+            var windowStart = nowUtc.AddMinutes(-5);
+            var after = lastRunUtc is DateTime last && DateTime.SpecifyKind(last, DateTimeKind.Utc) > windowStart ? last : windowStart;
+            return schedule.GetNextOccurrence(Local(after)) <= Local(nowUtc);
         }
 
         private async Task ExecuteSceneAsync(SmartScene scene, IServiceScope scope, CancellationToken cancellationToken)

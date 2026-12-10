@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Role, RoleService } from '../services/role.service';
-import { UI, ToastService } from '../ui';
+import { UI, ToastService, SegmentOption } from '../ui';
 
 type Perms = NonNullable<Role['permissions']>;
 const PERM_LABELS: [keyof Perms, string][] = [
@@ -13,8 +13,11 @@ const PERM_LABELS: [keyof Perms, string][] = [
   ['canManageSystem', 'Manage system settings'],
 ];
 const NO_PERMS: Perms = { canManageUsers: false, canManageRoles: false, canManageDevices: false, canManageRules: false, canManageScenes: false, canManageSystem: false };
+// What each kind of role can do (the server decides the same way).
+const ADULT_PERMS: Perms = { ...NO_PERMS, canManageUsers: true, canManageDevices: true, canManageRules: true, canManageScenes: true };
+const WORKS_LIKE: SegmentOption[] = [{ value: 'Adult', label: 'Adult' }, { value: 'Child', label: 'Child' }];
 
-/** Roles tab: system roles are read-only; others can change their description or be deleted. Names are fixed. */
+/** Roles tab: the three built-in roles are read-only; an admin can add roles that work like Adult or Child, and rename, change or delete them. */
 @Component({
   selector: 'app-settings-roles',
   standalone: true,
@@ -22,11 +25,12 @@ const NO_PERMS: Perms = { canManageUsers: false, canManageRoles: false, canManag
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="head">
-      <p class="note">Admins and adults can use the whole home. Choose a child's rooms on the Users tab. Role names and permissions are fixed.</p>
+      <p class="note">An adult-type role can use the whole home. A child-type role only gets the rooms you choose on the Users tab.</p>
+      <button ui-button variant="primary" type="button" (click)="openNew()"><ui-icon name="plus" /> Add role</button>
     </div>
 
     @if (!loaded()) {
-      <p class="note" role="status">Loading roles...</p>
+      <div class="skeleton" role="status" aria-label="Loading roles"><span class="bone"></span><span class="bone"></span><span class="bone"></span></div>
     } @else if (failed()) {
       <div class="notice bad" role="alert"><ui-icon name="alert" /><p>Roles could not be loaded. Refresh the page to try again.</p></div>
     } @else {
@@ -49,24 +53,30 @@ const NO_PERMS: Perms = { canManageUsers: false, canManageRoles: false, canManag
       <form class="form" (ngSubmit)="save()">
         @if (readOnly()) { <div class="notice"><ui-icon name="info" /><p>This is a system role. It can be viewed but not changed.</p></div> }
 
-        <ui-field label="Name"><input name="n" [value]="form.name" readonly /></ui-field>
+        <ui-field label="Name"><input name="n" [(ngModel)]="form.name" [readOnly]="readOnly()" maxlength="50" /></ui-field>
         <ui-field label="Description"><input name="d" [(ngModel)]="form.description" [readOnly]="readOnly()" /></ui-field>
 
+        @if (!readOnly()) {
+          <ui-field label="Works like" hint="Adult: the whole home. Child: only the rooms chosen for each person. People with a changed role must sign in again.">
+            <ui-segmented label="Works like" [options]="worksLike" [value]="form.category" (valueChange)="form.category = $event" />
+          </ui-field>
+        }
+
         <fieldset>
-          <legend>What this role can do (fixed)</legend>
+          <legend>What this role can do</legend>
           <ul class="perms">
             @for (p of permLabels; track p[0]) {
-              <li><ui-icon [name]="form.permissions[p[0]] ? 'check' : 'close'" /> {{ p[1] }}: {{ form.permissions[p[0]] ? 'allowed' : 'not allowed' }}</li>
+              <li><ui-icon [name]="perms()[p[0]] ? 'check' : 'close'" /> {{ p[1] }}: {{ perms()[p[0]] ? 'allowed' : 'not allowed' }}</li>
             }
           </ul>
         </fieldset>
 
         <div class="buttons">
           @if (!readOnly()) {
-            <button ui-button variant="primary" type="submit" [disabled]="busy()">Save changes</button>
+            <button ui-button variant="primary" type="submit" [disabled]="busy()">{{ mode() === 'new' ? 'Add role' : 'Save changes' }}</button>
           }
           <button ui-button variant="ghost" type="button" (click)="close()">{{ readOnly() ? 'Close' : 'Cancel' }}</button>
-          @if (!readOnly()) {
+          @if (!readOnly() && mode() === 'edit') {
             <button ui-button variant="danger" type="button" class="del" (click)="askDelete()">Delete role</button>
           }
         </div>
@@ -108,13 +118,14 @@ export class SettingsRolesComponent {
   protected readonly roles = signal<Role[]>([]);
   protected readonly loaded = signal(false);
   protected readonly failed = signal(false);
-  protected readonly mode = signal<'edit' | null>(null);
+  protected readonly mode = signal<'edit' | 'new' | null>(null);
+  protected readonly worksLike = WORKS_LIKE;
   protected readonly current = signal<Role | null>(null);
   protected readonly confirmDelete = signal(false);
   protected readonly busy = signal(false);
   protected readonly readOnly = computed(() => !!this.current()?.isSystemRole);
-  protected readonly heading = computed(() => `${this.current()?.name ?? ''} role`);
-  protected form = { name: '', description: '', isActive: true, permissions: { ...NO_PERMS } as Perms, allowedRooms: [] as string[], allowedDevices: [] as string[] };
+  protected readonly heading = computed(() => this.mode() === 'new' ? 'New role' : `${this.current()?.name ?? ''} role`);
+  protected form = { name: '', description: '', isActive: true, category: 'Adult', permissions: { ...NO_PERMS } as Perms, allowedRooms: [] as string[], allowedDevices: [] as string[] };
 
   constructor() {
     this.load();
@@ -129,10 +140,16 @@ export class SettingsRolesComponent {
 
   private fill(r: Role): void {
     this.form = {
-      name: r.name, description: r.description ?? '', isActive: r.isActive,
+      name: r.name, description: r.description ?? '', isActive: r.isActive, category: r.category ?? 'Adult',
       permissions: { ...NO_PERMS, ...r.permissions },
       allowedRooms: [...(r.allowedRooms ?? [])], allowedDevices: [...(r.allowedDevices ?? [])],
     };
+  }
+
+  protected openNew(): void {
+    this.current.set(null);
+    this.form = { name: '', description: '', isActive: true, category: 'Adult', permissions: { ...NO_PERMS }, allowedRooms: [], allowedDevices: [] };
+    this.mode.set('new');
   }
 
   protected open(r: Role): void {
@@ -145,14 +162,22 @@ export class SettingsRolesComponent {
 
   protected close(): void { this.mode.set(null); }
 
+  // Built-in roles show what the server sent; the others follow "Works like" while it is changed.
+  protected perms(): Perms {
+    return this.readOnly() ? this.form.permissions : this.form.category === 'Child' ? NO_PERMS : ADULT_PERMS;
+  }
+
   protected save(): void {
-    const name = this.form.name;
+    const name = this.form.name.trim();
     if (this.readOnly()) return;
+    if (!name) { this.toast.show('Give the role a name.', 'error'); return; }
     this.busy.set(true);
-    const body = { ...this.form, name };
-    const call = this.api.updateRole(this.current()!.id, body);
+    const isNew = this.mode() === 'new';
+    const call = isNew
+      ? this.api.createRole({ name, description: this.form.description, category: this.form.category })
+      : this.api.updateRole(this.current()!.id, { ...this.form, name });
     call.subscribe({
-      next: () => { this.busy.set(false); this.close(); this.load(); this.toast.show(`${name} role saved`); },
+      next: () => { this.busy.set(false); this.close(); this.load(); this.toast.show(`${name} role ${isNew ? 'added' : 'saved'}`); },
       error: err => { this.busy.set(false); this.toast.show(err.error?.message ?? "Couldn't save the role. Try again.", 'error'); },
     });
   }

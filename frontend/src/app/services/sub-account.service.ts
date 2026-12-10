@@ -13,6 +13,8 @@ export interface SubAccount {
     planY?: number | null;
     planW?: number | null;
     planH?: number | null;
+    /** Room shape inside that box: one 1 or 0 per square, row by row; null = the whole box. */
+    planCells?: string | null;
 }
 
 export interface CreateSubAccountRequest {
@@ -45,7 +47,7 @@ export class SubAccountService {
     }
 
     /** Saves plan positions for the given rooms in one request (Admin only). */
-    saveLayout(rooms: { id: string; x: number; y: number; w: number; h: number }[]): Observable<void> {
+    saveLayout(rooms: { id: string; x: number; y: number; w: number; h: number; cells?: string }[]): Observable<void> {
         return this.http.put<void>(`${this.apiUrl}/layout`, rooms);
     }
 

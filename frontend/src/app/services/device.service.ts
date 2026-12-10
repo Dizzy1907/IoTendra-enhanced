@@ -88,6 +88,11 @@ export class DeviceService {
         return this.http.post<Device>(this.apiUrl, { ...device, type });
     }
 
+    /** Names that boards sent but no sensor was added for (Admin only). */
+    getHeard(): Observable<string[]> {
+        return this.http.get<string[]>(`${this.apiUrl}/heard`);
+    }
+
     /** Rules and scenes that removing the device would touch. */
     getUsage(deviceId: string): Observable<{ rules: string[]; scenes: string[] }> {
         return this.http.get<{ rules: string[]; scenes: string[] }>(`${this.apiUrl}/${deviceId}/usage`);

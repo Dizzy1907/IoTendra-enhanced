@@ -4,6 +4,7 @@ import {
 import { ButtonComponent, IconComponent } from '../../ui';
 import {
   EditMode, PLAN_COLS, PLAN_ROWS, PlanRoom, Rect, blockedNote, cellAt, cellDelta, checkPlacement, dragRect, dropRect, editKey, freeSpotFor,
+  labelBox, outlinePath, squares, toggleSquare,
 } from './plan-layout';
 import { nearestRoom } from './plan-nav';
 
@@ -43,6 +44,7 @@ interface Drag {
         #grid
         class="plan"
         [class.is-editing]="editing()"
+        [class.is-reshaping]="!!reshaping()"
         role="group"
         [attr.aria-label]="editing() ? 'Floor plan, editing layout' : 'Floor plan'"
         (keydown)="onKey($event)"
@@ -56,6 +58,7 @@ interface Drag {
             [class.is-lit]="!editing() && lit().has(room.id)"
             [class.is-selected]="!editing() && room.id === selectedId()"
             [class.is-dragging]="drag()?.room?.id === room.id && !!ghost()"
+            [class.is-shaped]="!!room.cells"
             [style.grid-column]="room.rect!.x + 1 + ' / span ' + room.rect!.w"
             [style.grid-row]="room.rect!.y + 1 + ' / span ' + room.rect!.h"
             [attr.aria-label]="editing() ? editName(room) : accessibleName(room)"
@@ -63,23 +66,60 @@ interface Drag {
             [attr.aria-describedby]="editing() ? helpId : null"
             [tabindex]="editing() || room.id === tabStop() ? 0 : -1"
             (focus)="focused.set(room.id)"
-            (pointerdown)="startDrag($event, room, 'move')"
+            (pointerdown)="startDrag($event, room, 'move'); holdStart(room.id)"
+            (pointerup)="holdEnd()"
+            (pointerleave)="holdEnd()"
+            (pointercancel)="holdEnd()"
+            (contextmenu)="holding && $event.preventDefault()"
             (click)="onRoomClick(room.id)"
           >
-            <span class="name">{{ room.name }}</span>
-            @if (editing()) {
-              <span class="summary">{{ room.rect!.w }} × {{ room.rect!.h }}</span>
+            @if (room.cells) {
+              <svg class="shape" aria-hidden="true" preserveAspectRatio="none" [attr.viewBox]="'0 0 ' + room.rect!.w + ' ' + room.rect!.h">
+                <path fill-rule="evenodd" [attr.d]="outline(room)" />
+              </svg>
+            }
+            <span
+              class="label"
+              [style.left.%]="box(room).x"
+              [style.top.%]="box(room).y"
+              [style.width.%]="box(room).w"
+              [style.height.%]="box(room).h"
+            >
+              <span class="name">{{ room.name }}</span>
+              @if (editing()) {
+                <span class="summary">{{ room.cells ? 'Custom shape' : room.rect!.w + ' × ' + room.rect!.h }}</span>
+              } @else {
+                @if (summaries()[room.id]) {
+                  <span class="summary">{{ summaries()[room.id] }}</span>
+                }
+                @if (lit().has(room.id)) {
+                  <span class="lamp" aria-hidden="true"></span>
+                  <span class="cb-lit" aria-hidden="true">Lights on</span>
+                }
+              }
+            </span>
+            @if (editing() && !room.cells) {
               <span class="handle" aria-hidden="true" (pointerdown)="startDrag($event, room, 'resize'); $event.stopPropagation()"></span>
-            } @else {
-              @if (summaries()[room.id]) {
-                <span class="summary">{{ summaries()[room.id] }}</span>
-              }
-              @if (lit().has(room.id)) {
-                <span class="lamp" aria-hidden="true"></span>
-                <span class="cb-lit" aria-hidden="true">Lights on</span>
-              }
             }
           </button>
+        }
+        @if (reshaping(); as rid) {
+          <div class="cells" role="group" [attr.aria-label]="'Squares of ' + roomName(rid) + '. Press a square to add it to the room or take it away.'" (keydown)="onCellKey($event)">
+            @for (c of allSquares; track c) {
+              <button
+                type="button"
+                class="cell"
+                [attr.data-c]="c"
+                [class.is-mine]="mine().has(c)"
+                [class.is-other]="others().has(c)"
+                [attr.aria-label]="squareName(c)"
+                [attr.aria-pressed]="mine().has(c)"
+                [tabindex]="c === cellStop() ? 0 : -1"
+                (focus)="cellStop.set(c)"
+                (click)="onSquare(c)"
+              ></button>
+            }
+          </div>
         }
         @if (editing()) {
           <div class="lines" aria-hidden="true"></div>
@@ -103,8 +143,17 @@ interface Drag {
         <aside class="tray" aria-label="Layout tools">
           <p class="help" [id]="helpId">
             Drag a room to move it, or drag its corner to resize. Arrow keys move the focused room; Shift with arrow keys resizes it.
+            For a shape that is not a box, pick a room, press Reshape room, then click squares to add or remove them.
             Rooms can't overlap, so make space first.
           </p>
+          <button
+            ui-button
+            variant="secondary"
+            type="button"
+            [attr.aria-pressed]="!!reshaping()"
+            [disabled]="!reshaping() && !reshapeTarget()"
+            (click)="toggleReshape()"
+          >{{ reshaping() ? 'Done reshaping' : 'Reshape room' }}</button>
           <p class="status" [class.is-blocked]="statusBlocked()" role="status">
             @if (statusBlocked()) {
               <ui-icon name="alert" [size]="16" />
@@ -170,7 +219,7 @@ interface Drag {
       justify-content: center;
       gap: 2px;
       min-width: 0;
-      padding: 12px 22px;
+      padding: 0;
       border: 0;
       /* Inner walls: each room draws a 1px line into the 1px gap, so shared walls stay single. */
       box-shadow: 0 0 0 1px var(--line);
@@ -185,6 +234,89 @@ interface Drag {
     .room:hover {
       background: var(--surface-2);
     }
+    /* The name, summary and lamp sit in a box of their own: the whole room, or the biggest block of a shaped one. */
+    .label {
+      position: absolute;
+      box-sizing: border-box;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      min-width: 0;
+      padding: 12px 22px;
+      pointer-events: none;
+    }
+
+    /* A room that is not a plain box: drawn as its outline; only the outline takes clicks. */
+    .room.is-shaped {
+      pointer-events: none;
+      overflow: visible;
+      /* The outline carries the colour; the box around it must never show (lit, hover, selected, colorblind). */
+      background: none !important;
+      box-shadow: none !important;
+    }
+    .shape {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+      pointer-events: none;
+    }
+    .shape path {
+      fill: var(--surface);
+      stroke: var(--wall);
+      stroke-width: 1.5;
+      vector-effect: non-scaling-stroke;
+      stroke-linejoin: round;
+      pointer-events: all;
+      cursor: pointer;
+      transition: fill var(--dur-fast) var(--ease);
+    }
+    .shape path:hover { fill: var(--surface-2); }
+    .room.is-shaped.is-lit .shape path { fill: var(--lit); }
+    .room.is-shaped.is-selected .shape path { stroke: var(--focus); stroke-width: 3; }
+    .room.is-shaped:focus-visible { outline: none; }
+    .room.is-shaped:focus-visible .shape path { stroke: var(--focus); stroke-width: 3; stroke-dasharray: 6 3; }
+    .plan.is-editing .room.is-shaped .shape path { fill: color-mix(in srgb, var(--surface) 72%, transparent); stroke: var(--control-line); cursor: grab; }
+    .plan.is-editing .room.is-shaped::before { display: none; }
+    :host-context([data-cb='on']) .room.is-shaped.is-lit .shape path { stroke: var(--lamp); stroke-width: 3; }
+
+    /* Reshape: one button per square over the plan; rooms underneath stop taking clicks. */
+    .plan.is-reshaping .room,
+    .plan.is-reshaping .shape path { pointer-events: none; }
+    .cells {
+      position: absolute;
+      inset: 1px;
+      z-index: 5;
+      display: grid;
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      grid-template-rows: repeat(8, minmax(0, 1fr));
+      gap: 1px;
+    }
+    .cell {
+      position: relative;
+      padding: 0;
+      border: 0;
+      background: transparent;
+      cursor: pointer;
+    }
+    .cell:hover { background: color-mix(in srgb, var(--accent-fill) 80%, transparent); }
+    .cell.is-mine { background: color-mix(in srgb, var(--accent-strong) 50%, transparent); box-shadow: inset 0 0 0 2px var(--focus); }
+    .cell.is-mine::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      margin: auto;
+      width: 8px;
+      height: 4px;
+      border-left: 2px solid var(--ink);
+      border-bottom: 2px solid var(--ink);
+      transform: translateY(-1px) rotate(-45deg);
+    }
+    .cell.is-other { cursor: not-allowed; background: color-mix(in srgb, var(--surface-2) 70%, transparent); }
+    .cell:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: -3px; }
     .room:focus-visible {
       z-index: 2;
       outline: var(--focus-w) solid var(--focus);
@@ -429,7 +561,7 @@ interface Drag {
       .plan {
         aspect-ratio: 1 / 1;
       }
-      .room {
+      .label {
         padding: 8px 10px;
       }
       .name {
@@ -469,12 +601,26 @@ export class PlanComponent {
   readonly unplaced = input<PlanRoom[]>([]);
   /** A room was chosen, or null to clear the selection. */
   readonly select = output<string | null>();
+  /** A room was held down: switch its lights. */
+  readonly toggleLights = output<string>();
   /** Edit mode: room `id` takes `rect` (already checked to fit). */
-  readonly place = output<{ id: string; rect: Rect }>();
+  readonly place = output<{ id: string; rect: Rect; cells?: string | null }>();
 
   protected readonly helpId = `plan-edit-help-${nextId++}`;
   protected readonly placed = computed(() => this.rooms().filter(r => !!r.rect));
   protected readonly focused = signal<string | null>(null);
+  /** Room whose squares are being clicked on or off (the Reshape tool); null = not reshaping. */
+  protected readonly reshaping = signal<string | null>(null);
+  protected readonly cellStop = signal(0);
+  protected readonly allSquares = Array.from({ length: PLAN_COLS * PLAN_ROWS }, (_, i) => i);
+  protected readonly reshapeTarget = computed(() => this.placed().find(r => r.id === this.focused()) ?? null);
+  private readonly reshapeRoom = computed(() => this.placed().find(r => r.id === this.reshaping()) ?? null);
+  protected readonly mine = computed(() => { const r = this.reshapeRoom(); return r ? squares(r.rect!, r.cells) : new Set<number>(); });
+  protected readonly others = computed(() => {
+    const out = new Set<number>();
+    for (const r of this.placed()) if (r.id !== this.reshaping()) for (const q of squares(r.rect!, r.cells)) out.add(q);
+    return out;
+  });
   protected readonly drag = signal<Drag | null>(null);
   /** Where the room being edited would go; `ok` false = blocked, with a note saying why. */
   protected readonly ghost = signal<{ rect: Rect; ok: boolean; note: string } | null>(null);
@@ -502,11 +648,94 @@ export class PlanComponent {
 
   protected editName(room: PlanRoom): string {
     const r = room.rect!;
-    return `${room.name}, ${r.w} by ${r.h}, ${where(r)}`;
+    return `${room.name}, ${room.cells ? 'custom shape' : `${r.w} by ${r.h}`}, ${where(r)}`;
+  }
+
+  protected outline(room: PlanRoom): string {
+    return outlinePath(room.rect!, room.cells);
+  }
+
+  /** The room's label box in percent of the room's own box. */
+  protected box(room: PlanRoom): { x: number; y: number; w: number; h: number } {
+    const r = room.rect!;
+    const b = labelBox(r, room.cells);
+    return { x: (b.x / r.w) * 100, y: (b.y / r.h) * 100, w: (b.w / r.w) * 100, h: (b.h / r.h) * 100 };
+  }
+
+  protected roomName(id: string): string {
+    return this.placed().find(r => r.id === id)?.name ?? '';
+  }
+
+  // ---- Reshape: click squares on or off ----------------------------------
+
+  protected toggleReshape(): void {
+    if (this.reshaping()) {
+      this.reshaping.set(null);
+      this.say('');
+      return;
+    }
+    const room = this.reshapeTarget();
+    if (!room) return;
+    this.reshaping.set(room.id);
+    this.cellStop.set([...squares(room.rect!, room.cells)][0]);
+    this.say(`Reshaping ${room.name}: press a square to add it or take it away.`);
+    afterNextRender(() => this.cellButton(this.cellStop())?.focus(), { injector: this.injector });
+  }
+
+  protected squareName(q: number): string {
+    const col = q % PLAN_COLS, row = Math.floor(q / PLAN_COLS);
+    const owner = this.mine().has(q) ? 'part of this room' : this.others().has(q) ? 'another room' : 'empty';
+    return `Column ${col + 1}, row ${row + 1}: ${owner}`;
+  }
+
+  protected onSquare(q: number): void {
+    const room = this.reshapeRoom();
+    if (!room) return;
+    const res = toggleSquare(room, q % PLAN_COLS, Math.floor(q / PLAN_COLS), this.placed());
+    if (res.ok) {
+      this.place.emit({ id: room.id, rect: res.rect, cells: res.cells });
+      this.say(`${room.name} now covers ${squares(res.rect, res.cells).size} squares.`);
+    } else {
+      this.say(res.note, true);
+    }
+  }
+
+  protected onCellKey(e: KeyboardEvent): void {
+    const d: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -PLAN_COLS, ArrowDown: PLAN_COLS };
+    const step = d[e.key];
+    if (step === undefined) return;
+    const from = this.cellStop();
+    const to = from + step;
+    if (to < 0 || to >= PLAN_COLS * PLAN_ROWS || (Math.abs(step) === 1 && Math.floor(to / PLAN_COLS) !== Math.floor(from / PLAN_COLS))) return;
+    e.preventDefault();
+    this.cellButton(to)?.focus();
+  }
+
+  private cellButton(q: number): HTMLElement | null {
+    return this.grid().nativeElement.querySelector<HTMLElement>(`.cell[data-c="${q}"]`);
   }
 
   protected onRoomClick(id: string): void {
+    // The press that just switched the lights must not also open the room.
+    if (this.held) { this.held = false; return; }
     if (!this.editing()) this.select.emit(id);
+  }
+
+  private holdTimer: ReturnType<typeof setTimeout> | undefined;
+  protected holding = false;
+  private held = false;
+
+  protected holdStart(id: string): void {
+    if (this.editing()) return;
+    this.held = false;
+    this.holding = true;
+    clearTimeout(this.holdTimer);
+    this.holdTimer = setTimeout(() => { this.held = true; this.toggleLights.emit(id); }, 600);
+  }
+
+  protected holdEnd(): void {
+    clearTimeout(this.holdTimer);
+    this.holding = false;
   }
 
   protected onKey(e: KeyboardEvent): void {
@@ -531,6 +760,13 @@ export class PlanComponent {
   // ---- Editing ----------------------------------------------------------
 
   private onEditKey(e: KeyboardEvent): void {
+    if (this.reshaping()) {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        this.toggleReshape();
+      }
+      return;
+    }
     if (e.key === 'Escape') {
       // Escape drops a drag in progress or a blocked preview; it never throws away the draft.
       if (this.drag() || this.ghost()) {
@@ -545,13 +781,17 @@ export class PlanComponent {
     const room = this.placed().find(r => r.id === this.roomIdOf(e.target));
     if (!k || !room || this.drag()) return;
     e.preventDefault();
+    if (room.cells && k.mode === 'resize') {
+      this.say(`${room.name} has its own shape. Use Reshape room to change it.`);
+      return;
+    }
     const rect = dragRect(room.rect!, k.mode, k.dx, k.dy);
     if (sameRect(rect, room.rect!)) {
       this.ghost.set(null);
       this.say(`${room.name} can't go further that way.`);
       return;
     }
-    const p = checkPlacement(rect, room.id, this.placed());
+    const p = checkPlacement(rect, room.id, this.placed(), room.cells);
     if (p.ok) {
       this.ghost.set(null);
       this.commit(room, rect, k.mode);
@@ -595,7 +835,7 @@ export class PlanComponent {
       return;
     }
     if (g && sameRect(g.rect, rect)) return;
-    const p = checkPlacement(rect, d.room.id, this.placed());
+    const p = checkPlacement(rect, d.room.id, this.placed(), d.mode === 'move' ? d.room.cells : null);
     this.ghost.set({ rect, ok: p.ok, note: blockedNote(p) });
   }
 
@@ -633,7 +873,8 @@ export class PlanComponent {
   }
 
   private commit(room: PlanRoom, rect: Rect, mode: EditMode | 'add'): void {
-    this.place.emit({ id: room.id, rect });
+    // Moving keeps a room's shape; resizing or adding makes it a plain box again.
+    this.place.emit({ id: room.id, rect, cells: mode === 'move' ? room.cells ?? null : null });
     if (mode === 'resize') this.say(`${room.name} is now ${rect.w} by ${rect.h}.`);
     else if (mode === 'move') this.say(`${room.name} moved to ${where(rect)}.`);
     else {

@@ -8,9 +8,12 @@ export interface Toast {
   id: number;
   message: string;
   kind: ToastKind;
+  /** An extra button, such as Undo. Its toast stays a little longer. */
+  action?: { label: string; run: () => void };
 }
 
 const INFO_MS = 4000;
+const ACTION_MS = 8000;
 
 /**
  * Short confirmations ("Kitchen ceiling 1 turned off") and failures. Render once with <ui-toast-host>.
@@ -33,14 +36,14 @@ export class ToastService {
     // Start an info toast's timer only once it is on screen.
     effect(() => {
       for (const t of this.visible())
-        if (t.kind === 'info' && !this.timers.has(t.id)) this.timers.set(t.id, setTimeout(() => this.dismiss(t.id), INFO_MS));
+        if (t.kind === 'info' && !this.timers.has(t.id)) this.timers.set(t.id, setTimeout(() => this.dismiss(t.id), t.action ? ACTION_MS : INFO_MS));
     });
   }
 
-  show(message: string, kind: ToastKind = 'info'): void {
+  show(message: string, kind: ToastKind = 'info', action?: Toast['action']): void {
     const id = this.nextId++;
     // Newest last; keep at most three.
-    const next = [...this.toasts(), { id, message, kind }];
+    const next = [...this.toasts(), { id, message, kind, action }];
     for (const old of next.slice(0, -3)) this.clearTimer(old.id);
     this.toasts.set(next.slice(-3));
   }
@@ -69,6 +72,9 @@ export class ToastService {
         <div class="toast">
           <ui-icon name="info" [size]="18" />
           <span class="msg">{{ t.message }}</span>
+          @if (t.action; as a) {
+            <button ui-button variant="ghost" type="button" class="act" (click)="toast.dismiss(t.id); a.run()">{{ a.label }}</button>
+          }
           <button ui-button variant="ghost" icon-only type="button" aria-label="Dismiss" (click)="toast.dismiss(t.id)">
             <ui-icon name="close" [size]="16" />
           </button>
@@ -130,6 +136,7 @@ export class ToastService {
     .toast.is-error > ui-icon:first-child {
       color: var(--alert-ink);
     }
+    .act { color: var(--accent-ink); font-weight: var(--weight-semibold); }
     .msg {
       flex: 1;
       min-width: 0;

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter } from 'rxjs';
@@ -6,23 +6,27 @@ import { AuthService } from '../services/auth.service';
 import { DashboardApiService } from '../services/dashboard-api.service';
 import { SignalRService } from '../services/signalr.service';
 import { ThemeService } from '../services/theme.service';
-import { ButtonComponent, IconComponent, type IconName, SegmentedComponent, SheetComponent, ToastService } from '../ui';
+import { ButtonComponent, IconComponent, type IconName, SegmentedComponent, SheetComponent, ToastService, recall, remember } from '../ui';
 import { navItemsFor, roleSegment } from './nav-items';
+import { CommandPaletteComponent } from './command-palette.component';
+import { NotificationStackComponent } from './notification-stack.component';
+import { StackItem, TIER_LABEL, stackItems, tierOf } from './notification-tier';
 
 /**
  * Signed-in frame for every `/:role/...` page.
  * 900 px and up: one top bar (name, pages, notifications, profile menu).
  * Below: a slim top bar (name, notifications, profile menu) and the pages as a bottom tab bar.
- * Also turns live alarms from the hub into toasts. The toast host itself stays in AppComponent.
+ * Live alarms from the hub become notifications; the ones that need attention are stacked on screen.
  */
 @Component({
   selector: 'app-shell',
   standalone: true,
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, ButtonComponent, IconComponent, SegmentedComponent, SheetComponent],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, ButtonComponent, IconComponent, SegmentedComponent, SheetComponent, NotificationStackComponent, CommandPaletteComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     '(document:click)': 'onDocClick($event)',
     '(document:keydown.escape)': 'closeMenu(true)',
+    '(document:keydown)': 'onShortcut($event)',
   },
   template: `
     <a class="skip" href="#main" (click)="skip($event)">Skip to content</a>
@@ -45,6 +49,9 @@ import { navItemsFor, roleSegment } from './nav-items';
       </nav>
 
       <div class="tools">
+        <button ui-button variant="ghost" icon-only type="button" aria-label="Search (press /)" aria-keyshortcuts="/" (click)="paletteOpen.set(true)">
+          <ui-icon name="search" />
+        </button>
         <button
           ui-button
           variant="ghost"
@@ -82,15 +89,18 @@ import { navItemsFor, roleSegment } from './nav-items';
                 <span class="who-role">{{ role() }}</span>
               </div>
               <a class="item" [routerLink]="['/', role(), 'profile']" (click)="closeMenu()">
+                <ui-icon name="user" [size]="16" />
                 Profile
               </a>
               <a class="item" [routerLink]="['/', role(), 'support']" (click)="closeMenu()">
+                <ui-icon name="help" [size]="16" />
                 Support
               </a>
               <div class="mode">
                 <ui-segmented label="Appearance" [options]="modes" [value]="theme.effectiveMode()" (valueChange)="setMode($event)" />
               </div>
               <button type="button" class="item" (click)="logout()">
+                <ui-icon name="logout" [size]="16" />
                 Log out
               </button>
             </div>
@@ -99,7 +109,7 @@ import { navItemsFor, roleSegment } from './nav-items';
       </div>
     </header>
 
-    <main id="main" class="main" tabindex="-1" #main>
+    <main id="main" class="main" [class.has-stack]="stack().length > 0" tabindex="-1" #main>
       <router-outlet />
     </main>
 
@@ -117,6 +127,10 @@ import { navItemsFor, roleSegment } from './nav-items';
       }
     </nav>
 
+    <app-command-palette [role]="role()" [isAdmin]="isAdminUser()" [(open)]="paletteOpen" />
+
+    <app-notification-stack [items]="stack()" [away]="notesOpen()" (dismiss)="dismissStack($event)" (snooze)="snoozeStack($event)" (dismissAll)="clearAll()" (openList)="notesOpen.set(true)" />
+
     <ui-sheet heading="Notifications" [open]="notesOpen()" (close)="notesOpen.set(false)">
       @if (notes().length) {
         <ul class="notes">
@@ -130,6 +144,7 @@ import { navItemsFor, roleSegment } from './nav-items';
                     <ui-icon name="warning" [size]="16" label="Warning" />
                   }
                   {{ n.title }}
+                  @if (tierLabel(n); as tier) { <span class="note-tier">{{ tier }}</span> }
                 </span>
                 <span class="note-msg">{{ n.message }}</span>
                 <span class="note-time">{{ n.time }}</span>
@@ -308,11 +323,18 @@ import { navItemsFor, roleSegment } from './nav-items';
     .item:hover {
       background: var(--surface-2);
     }
+    .item ui-icon {
+      color: var(--focus);
+    }
+    /* Light / Dark as one full-width pill. */
     .mode {
       padding: 8px 4px;
       margin: 4px 0;
       border-top: var(--border-w) solid var(--line);
       border-bottom: var(--border-w) solid var(--line);
+    }
+    .mode ui-segmented {
+      display: flex;
     }
 
     .main {
@@ -409,6 +431,13 @@ import { navItemsFor, roleSegment } from './nav-items';
     .is-alert .note-title {
       color: var(--alert-ink);
     }
+    .note-tier {
+      padding: 0 8px;
+      border: 1px solid currentColor;
+      border-radius: var(--radius-chip);
+      font-size: var(--text-xs);
+      font-weight: var(--weight-medium);
+    }
     .note-msg {
       overflow-wrap: anywhere;
     }
@@ -431,32 +460,54 @@ export class ShellComponent {
   private readonly user = toSignal(this.auth.currentUser$, { initialValue: this.auth.currentUser });
   /** URL role segment, e.g. "Admin" (same casing as roleGuard). */
   protected readonly role = computed(() => roleSegment(this.user()?.role ?? ''));
+  protected readonly isAdminUser = computed(() => this.user()?.role === 'Admin');
   protected readonly items = computed(() => navItemsFor(this.role()));
   protected readonly userName = computed(() => this.user()?.userName ?? '');
   protected readonly initial = computed(() => this.userName().charAt(0).toUpperCase());
 
   protected readonly notes = toSignal(this.dashboard.notifications$, { initialValue: [] });
   protected readonly unread = computed(() => this.notes().length);
+  /** What needs attention, most urgent first: shown stacked on screen until dismissed. */
+  /** Cards hidden for a while: key -> time they come back. Kept on this device. */
+  private readonly snoozed = signal<Record<string, number>>(recall('notes.snoozed', {}));
+  private readonly clock = signal(Date.now());
+  protected readonly stack = computed(() => stackItems(this.notes()).filter(i => !((this.snoozed()[i.key] ?? 0) > this.clock())));
   protected readonly notesOpen = signal(false);
+  protected readonly paletteOpen = signal(false);
+  private pendingG = 0;
+
+  /** "/" or Ctrl+K opens the search; "g" then a letter jumps to a page. Ignored while typing or when a dialog is open. */
+  protected onShortcut(e: KeyboardEvent): void {
+    const t = e.target as HTMLElement | null;
+    const typing = !!t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); this.paletteOpen.set(true); return; }
+    if (typing || e.ctrlKey || e.metaKey || e.altKey || this.paletteOpen()) return;
+    if (e.key === '/') { e.preventDefault(); this.paletteOpen.set(true); return; }
+    const to: Record<string, string> = { h: 'home', s: 'scenes', r: 'rules', a: 'activity', t: 'settings' };
+    if (this.pendingG && Date.now() - this.pendingG < 1200 && to[e.key]) {
+      this.pendingG = 0;
+      if (this.items().some(i => i.path === to[e.key])) this.router.navigate(['/', this.role(), to[e.key]]);
+      return;
+    }
+    this.pendingG = e.key === 'g' ? Date.now() : 0;
+  }
   protected readonly menuOpen = signal(false);
 
   protected readonly modes = [
-    { value: 'light', label: 'Light' },
-    { value: 'dark', label: 'Dark' },
+    { value: 'light', label: 'Light', icon: 'sun' as const },
+    { value: 'dark', label: 'Dark', icon: 'moon' as const },
   ];
 
   private readonly menuWrap = viewChild<ElementRef<HTMLElement>>('menuWrap');
   private readonly main = viewChild.required<ElementRef<HTMLElement>>('main');
 
   constructor() {
+    // Lets a snoozed card come back on time.
+    setInterval(() => this.clock.set(Date.now()), 60_000);
     this.dashboard.refreshNotifications();
 
-    // Live alarms (smoke, leak, rule alerts) become toasts that stay until dismissed.
-    const signalR = inject(SignalRService);
-    effect(() => {
-      const alarm = signalR.latestAlarm();
-      if (alarm) untracked(() => this.toast.show(`${alarm.ruleName}: ${alarm.message}`, 'error'));
-    });
+    // Live alarms arrive as notifications (see SignalRService) and show in the on-screen stack.
+    inject(SignalRService);
 
     this.router.events
       .pipe(
@@ -499,6 +550,24 @@ export class ShellComponent {
     this.dashboard.dismissNotification(id).subscribe({
       error: () => this.toast.show('Could not dismiss the notification. Try again.', 'error'),
     });
+  }
+
+  protected tierLabel(n: { type: 'info' | 'warning' | 'alert'; title: string; message: string }): string {
+    const t = tierOf(n);
+    return t === 'info' ? '' : TIER_LABEL[t];
+  }
+
+  protected snoozeStack(e: { item: StackItem; hours: number }): void {
+    const next = { ...this.snoozed(), [e.item.key]: Date.now() + e.hours * 3_600_000 };
+    for (const k of Object.keys(next)) if (next[k] <= Date.now()) delete next[k];
+    this.snoozed.set(next);
+    remember('notes.snoozed', next);
+    const label = e.hours === 1 ? 'an hour' : e.hours === 24 ? 'a day' : 'a week';
+    this.toast.show(`${e.item.title} hidden for ${label}. It stays in the bell list.`);
+  }
+
+  protected dismissStack(item: StackItem): void {
+    for (const id of item.ids) this.dismiss(id);
   }
 
   protected clearAll(): void {

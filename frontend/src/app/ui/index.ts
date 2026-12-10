@@ -1,4 +1,6 @@
 export { ButtonComponent, type ButtonVariant } from './button.component';
+export { DateComponent } from './date.component';
+export { recall, remember } from './remember';
 export { DialogComponent } from './dialog.component';
 export { EmptyComponent } from './empty.component';
 export { FieldComponent } from './field.component';
@@ -11,6 +13,7 @@ export { TileComponent } from './tile.component';
 export { ToastHostComponent, ToastService, type ToastKind } from './toast.service';
 
 import { ButtonComponent } from './button.component';
+import { DateComponent } from './date.component';
 import { DialogComponent } from './dialog.component';
 import { EmptyComponent } from './empty.component';
 import { FieldComponent } from './field.component';
@@ -24,6 +27,7 @@ import { TileComponent } from './tile.component';
 /** Everything a page needs: `imports: [UI]`. */
 export const UI = [
   ButtonComponent,
+  DateComponent,
   DialogComponent,
   EmptyComponent,
   FieldComponent,

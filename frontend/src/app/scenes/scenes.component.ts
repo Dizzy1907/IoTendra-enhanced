@@ -51,6 +51,10 @@ export class ScenesComponent implements OnInit {
   private readonly auth = inject(AuthService);
   private readonly toast = inject(ToastService);
 
+  protected openPicker(e: Event): void {
+    try { (e.target as HTMLInputElement).showPicker(); } catch { /* already open, or not supported */ }
+  }
+
   protected readonly isAdmin = this.auth.isAdmin();
   /** The old page had no role checks; children now only see and switch scenes. */
   protected readonly canManage = this.auth.isAdmin() || this.auth.isAdult();
@@ -334,6 +338,30 @@ export class ScenesComponent implements OnInit {
     }
   }
 
+  /** Undo for a delete: the same scene is created again (it gets a new id). */
+  private restore(scene: SmartScene): void {
+    let config: SmartSceneConfig | undefined;
+    try { config = scene.configJson ? JSON.parse(scene.configJson) : undefined; } catch { config = undefined; }
+    this.api.create({
+      name: scene.name,
+      roomName: scene.roomName,
+      templateType: scene.templateType,
+      actionCommand: scene.actionCommand,
+      cronExpression: scene.cronExpression,
+      imageUrl: scene.imageUrl,
+      description: scene.description,
+      allowedRoleIds: scene.allowedRoleIds,
+      config,
+    }).subscribe({
+      next: id => {
+        if (!scene.isEnabled && id) this.api.toggle(id, false).subscribe({ complete: () => this.refresh() });
+        else this.refresh();
+        this.toast.show(`${scene.name} is back`);
+      },
+      error: () => this.toast.show(`Could not bring ${scene.name} back. Create it again from Add scene.`, 'error'),
+    });
+  }
+
   // Delete
   protected confirmDelete(): void {
     const scene = this.deleting();
@@ -342,7 +370,7 @@ export class ScenesComponent implements OnInit {
     this.api.delete(scene.id).subscribe({
       next: () => {
         this.scenes.update(l => l.filter(s => s.id !== scene.id));
-        this.toast.show(`${scene.name} deleted`, 'info');
+        this.toast.show(`${scene.name} deleted`, 'info', { label: 'Undo', run: () => this.restore(scene) });
       },
       error: () => this.toast.show(`Could not delete ${scene.name}. Try again.`, 'error'),
     });

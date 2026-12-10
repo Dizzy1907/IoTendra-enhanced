@@ -97,10 +97,11 @@ namespace IoTendra.Infrastructure.Services
             return true;
         }
 
-        public async Task<bool> UpdateRoleAsync(Guid roleId, string name, string? description, bool isActive, string[]? allowedRooms, string[]? allowedDevices)
+        public async Task<bool> UpdateRoleAsync(Guid roleId, string name, string? description, bool isActive, string[]? allowedRooms, string[]? allowedDevices, RoleType? type = null)
         {
             var role = await _context.Roles.FindAsync(roleId);
             if (role == null) return false;
+            if (type != null) role.ChangeType(type.Value);
 
             // Update details (name and description)
             role.UpdateDetails(name, description);

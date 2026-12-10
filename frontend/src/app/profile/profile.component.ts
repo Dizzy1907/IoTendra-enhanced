@@ -66,26 +66,35 @@ const ACCENT_NAMES: Record<Accent, string> = { amber: 'Amber', sage: 'Sage', sky
 
       <section aria-labelledby="h-notify">
         <h2 id="h-notify">Notifications</h2>
-        <div class="rows">
-          <div class="row">
-            <ui-switch [checked]="notify().notifications" (checkedChange)="saveNotify({ notifications: $event })">Send me alerts</ui-switch>
+        <div class="master" [class.is-on]="notify().notifications">
+          <ui-switch [checked]="notify().notifications" (checkedChange)="saveNotify({ notifications: $event })">
+            <span class="master-title">Send me alerts</span>
+          </ui-switch>
+          <p class="master-hint">{{ notify().notifications ? 'Choose how you want to hear about them.' : 'Alerts are off. Turn this on to choose how you hear about them.' }}</p>
+        </div>
+        @if (!isChild()) {
+          <div class="ways" [class.is-open]="notify().notifications" [attr.inert]="notify().notifications ? null : ''">
+            <div class="ways-in">
+              <div class="rows sub">
+                <div class="row">
+                  <ui-switch [checked]="notify().notifyByEmail" (checkedChange)="saveNotify({ notifyByEmail: $event })">By email</ui-switch>
+                </div>
+                <div class="row">
+                  <ui-switch [checked]="notify().notifyBySms" (checkedChange)="saveNotify({ notifyBySms: $event })">By text message</ui-switch>
+                </div>
+                <div class="row">
+                  <ui-switch [checked]="notify().notifyByWeb" (checkedChange)="saveNotify({ notifyByWeb: $event })">In the browser</ui-switch>
+                </div>
+              </div>
+            </div>
           </div>
-          @if (!isChild()) {
-            <div class="row">
-              <ui-switch [checked]="notify().notifyByEmail" (checkedChange)="saveNotify({ notifyByEmail: $event })">By email</ui-switch>
-            </div>
-            <div class="row">
-              <ui-switch [checked]="notify().notifyBySms" (checkedChange)="saveNotify({ notifyBySms: $event })">By text message</ui-switch>
-            </div>
-            <div class="row">
-              <ui-switch [checked]="notify().notifyByWeb" (checkedChange)="saveNotify({ notifyByWeb: $event })">In the browser</ui-switch>
-            </div>
+          <div class="rows">
             <div class="row">
               <span class="row-label">Temperature unit</span>
               <ui-segmented label="Temperature unit" [options]="units" [value]="notify().tempUnit" (valueChange)="saveNotify({ tempUnit: $any($event) })" />
             </div>
-          }
-        </div>
+          </div>
+        }
         @if (notifyError()) {
           <ui-status kind="alert">{{ notifyError() }}</ui-status>
         }
@@ -98,6 +107,9 @@ const ACCENT_NAMES: Record<Accent, string> = { amber: 'Amber', sage: 'Sage', sky
             <div class="group">
               <span class="group-label">Mode</span>
               <ui-segmented label="Mode" [options]="modes" [value]="theme.state().mode" (valueChange)="setMode($event)" />
+              @if (theme.state().mode === 'system') {
+                <p class="hint">Follows your device: {{ theme.effectiveMode() }} right now.</p>
+              }
             </div>
 
             <fieldset class="group">
@@ -130,7 +142,7 @@ const ACCENT_NAMES: Record<Accent, string> = { amber: 'Amber', sage: 'Sage', sky
                 <span class="cb-lit" aria-hidden="true">Lights on</span>
               }
             </div>
-            <ui-switch variant="lamp" [checked]="lampOn()" (checkedChange)="lampOn.set($event)">Ceiling light</ui-switch>
+            <ui-switch variant="accent" [checked]="lampOn()" (checkedChange)="lampOn.set($event)">Ceiling light</ui-switch>
             <ui-status kind="ok">Front door locked</ui-status>
           </ui-tile>
         </div>
@@ -139,7 +151,7 @@ const ACCENT_NAMES: Record<Accent, string> = { amber: 'Amber', sage: 'Sage', sky
   `,
   styles: `
     :host { display: block; }
-    .frame { max-width: 720px; margin: 0 auto; padding: 28px 16px 48px; }
+    .frame { max-width: 880px; margin: 0 auto; padding: 28px 16px 48px; }
     h1 { font-size: var(--text-xl); font-weight: var(--weight-semibold); margin-bottom: 8px; }
     section { padding: 24px 0; border-top: var(--border-w) solid var(--line); }
     h2 { font-size: var(--text-lg); font-weight: var(--weight-semibold); margin-bottom: 16px; }
@@ -153,6 +165,16 @@ const ACCENT_NAMES: Record<Accent, string> = { amber: 'Amber', sage: 'Sage', sky
     .actions { display: flex; gap: 8px; }
 
     .rows { display: flex; flex-direction: column; }
+    /* The main switch is a card of its own; the ways to be told open under it only while it is on. */
+    .master { padding: 14px 16px; border: var(--border-w) solid var(--line); border-radius: var(--radius-tile); background: var(--surface-2); transition: border-color var(--dur-med) var(--ease), background-color var(--dur-med) var(--ease); }
+    .master.is-on { border-color: var(--focus); background: var(--accent-fill); color: var(--accent-ink); }
+    .master-title { font-size: var(--text-md); font-weight: var(--weight-semibold); }
+    .master-hint { margin: 4px 0 0 56px; font-size: var(--text-sm); color: var(--muted); }
+    .master.is-on .master-hint { color: inherit; opacity: 0.85; }
+    .ways { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows 360ms var(--ease), opacity 240ms var(--ease); }
+    .ways.is-open { grid-template-rows: 1fr; opacity: 1; }
+    .ways-in { min-height: 0; overflow: hidden; }
+    .sub { margin: 4px 0 8px 20px; padding-left: 16px; border-left: 2px solid var(--line); }
     .row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 10px 0; border-bottom: var(--border-w) solid var(--line); }
     .rows .row:last-child { border-bottom: 0; }
 
@@ -173,16 +195,16 @@ const ACCENT_NAMES: Record<Accent, string> = { amber: 'Amber', sage: 'Sage', sky
 
     .preview { position: sticky; top: calc(var(--sheet-top, 64px) + 12px); }
     .mini { position: relative; align-self: stretch; display: flex; flex-direction: column; gap: 2px; min-height: 84px; padding: 12px; border: var(--border-w) solid var(--wall); border-radius: var(--radius-wall); background: var(--surface-2); }
-    .mini.is-lit { background: var(--lit); }
+    .mini.is-lit { background: var(--accent-fill); border-color: var(--accent-strong); }
     .mini-name { font-weight: var(--weight-semibold); }
     .mini-meta { color: var(--muted); font-size: var(--text-sm); }
-    .lamp { position: absolute; top: 12px; right: 12px; width: 10px; height: 10px; border-radius: 50%; background: var(--lamp); box-shadow: 0 0 0 4px color-mix(in srgb, var(--lamp) 22%, transparent); }
+    .lamp { position: absolute; top: 12px; right: 12px; width: 10px; height: 10px; border-radius: 50%; background: var(--accent-strong); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent-strong) 28%, transparent); }
     .cb-lit { display: none; }
     :host-context([data-cb='on']) .mini.is-lit {
-      background-image: repeating-linear-gradient(135deg, transparent 0 7px, color-mix(in srgb, var(--lamp) 40%, transparent) 7px 8.5px);
+      background-image: repeating-linear-gradient(135deg, transparent 0 7px, color-mix(in srgb, var(--accent-strong) 40%, transparent) 7px 8.5px);
     }
     :host-context([data-cb='on']) .mini.is-lit .mini-meta { color: var(--ink); }
-    :host-context([data-cb='on']) .cb-lit { display: inline; align-self: flex-start; margin-top: 4px; padding: 1px 8px; border: 1px solid var(--lamp); border-radius: var(--radius-chip); background: var(--surface); font-size: var(--text-xs); font-weight: var(--weight-medium); }
+    :host-context([data-cb='on']) .cb-lit { display: inline; align-self: flex-start; margin-top: 4px; padding: 1px 8px; border: 1px solid var(--accent-strong); border-radius: var(--radius-chip); background: var(--surface); font-size: var(--text-xs); font-weight: var(--weight-medium); }
 
     @media (max-width: 640px) {
       .appearance { grid-template-columns: minmax(0, 1fr); }

@@ -53,6 +53,10 @@ namespace IoTendra.Api.Controllers
             {
                 return Forbid(ex.Message);
             }
+            catch (IoTendra.Application.Common.Exceptions.ValidationException ex)
+            {
+                return BadRequest(new { Message = ex.Message });
+            }
             catch (Exception ex)
             {
                 return StatusCode(500, new { Message = "Error creating rule: " + ex.Message });
@@ -68,7 +72,9 @@ namespace IoTendra.Api.Controllers
         {
             if (!ModelState.IsValid) return BadRequest(ModelState);
 
-            var success = await _mediator.Send(new UpdateRuleCommand(id, request));
+            bool success;
+            try { success = await _mediator.Send(new UpdateRuleCommand(id, request)); }
+            catch (IoTendra.Application.Common.Exceptions.ValidationException ex) { return BadRequest(new { Message = ex.Message }); }
 
             if (!success) return NotFound(new { Message = "Kural bulunamadı!" });
 

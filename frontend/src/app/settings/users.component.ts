@@ -4,7 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { environment } from '../../environments/environment';
 import { Room, Role, RoleService } from '../services/role.service';
 import { AuthService } from '../services/auth.service';
-import { UI, ToastService } from '../ui';
+import { UI, ToastService, recall, remember } from '../ui';
 import { SettingsRolesComponent } from './roles.component';
 
 interface UserRow { id: string; userName: string; email: string; role: string; status: string; roleId: string; }
@@ -16,7 +16,7 @@ interface UserRow { id: string; userName: string; email: string; role: string; s
   imports: [UI, FormsModule, SettingsRolesComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <ui-segmented label="Show" [options]="tabs" [value]="tab()" (valueChange)="tab.set($event)" />
+    <ui-segmented label="Show" [options]="tabs" [value]="tab()" (valueChange)="chooseTab($event)" />
 
     @if (tab() === 'roles') {
       <app-settings-roles />
@@ -35,7 +35,7 @@ interface UserRow { id: string; userName: string; email: string; role: string; s
       }
 
       @if (!loaded()) {
-        <p class="note" role="status">Loading users...</p>
+        <div class="skeleton" role="status" aria-label="Loading users"><span class="bone"></span><span class="bone"></span><span class="bone"></span></div>
       } @else if (failed()) {
         <div class="notice bad" role="alert"><ui-icon name="alert" /><p>Users could not be loaded. Refresh the page to try again.</p></div>
       } @else {
@@ -125,7 +125,12 @@ export class SettingsUsersComponent {
   private readonly api = `${environment.apiUrl || 'http://localhost:5083/api'}`;
 
   protected readonly tabs = [{ value: 'users', label: 'Users' }, { value: 'roles', label: 'Roles' }];
-  protected readonly tab = signal('users');
+  protected readonly tab = signal(recall<string>('users.tab', 'users'));
+
+  protected chooseTab(value: string): void {
+    this.tab.set(value);
+    remember('users.tab', value);
+  }
   protected readonly users = signal<UserRow[]>([]);
   protected readonly roles = signal<Role[]>([]);
   protected readonly rooms = signal<Room[]>([]);
@@ -139,8 +144,8 @@ export class SettingsUsersComponent {
   protected readonly busy = signal(false);
   protected form = { userName: '', email: '', roleId: '', rooms: [] as string[] };
   private readonly formRoleId = signal('');
-  protected readonly isChild = computed(() => this.roles().find(r => r.id === this.formRoleId())?.name === 'Child');
-  protected readonly isAdminRole = computed(() => this.roles().find(r => r.id === this.formRoleId())?.name === 'Admin');
+  protected readonly isChild = computed(() => this.roles().find(r => r.id === this.formRoleId())?.category === 'Child');
+  protected readonly isAdminRole = computed(() => this.roles().find(r => r.id === this.formRoleId())?.category === 'Admin');
   private readonly me = inject(AuthService).currentUser?.id;
 
   protected canEdit(u: UserRow): boolean {
@@ -169,7 +174,7 @@ export class SettingsUsersComponent {
   protected startAdd(): void {
     this.form = { userName: '', email: '', roleId: '', rooms: [] };
     // Never start on Admin: that should be a deliberate choice.
-    this.setRole(this.roles().find(r => r.name !== 'Admin')?.id ?? '');
+    this.setRole(this.roles().find(r => r.category !== 'Admin')?.id ?? '');
     this.errors.set({});
     this.sheet.set('add');
   }

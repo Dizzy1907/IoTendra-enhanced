@@ -1,10 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { ActivatedRoute } from '@angular/router';
 import { Device, DeviceService } from '../services/device.service';
 import { SubAccount, SubAccountService } from '../services/sub-account.service';
-import { UI, ToastService } from '../ui';
+import { UI, ToastService, recall, remember } from '../ui';
 import { ACTUATOR_KIND_OPTIONS, SENSOR_KIND_OPTIONS, boardValue, groupByRoom, removeWarning } from './device-groups';
 import { HttpErrorResponse } from '@angular/common/http';
+import { catchError, forkJoin, map, of } from 'rxjs';
 
 /** Settings > Devices: add and remove devices; rename, room and kind are edited in the row. */
 @Component({
@@ -28,16 +30,51 @@ import { HttpErrorResponse } from '@angular/common/http';
       </div>
     }
 
+    @if (loaded() && !failed() && devices().length) {
+      <div class="tools">
+        <ui-field label="Search devices">
+          <input type="search" name="q" autocomplete="off" placeholder="Name or room" [ngModel]="query()" (ngModelChange)="query.set($event)" />
+        </ui-field>
+        @if (unsetCount()) {
+          <button ui-button type="button" [attr.aria-pressed]="onlyUnset()" (click)="onlyUnset.set(!onlyUnset())">
+            <ui-icon name="warning" [size]="16" />
+            {{ onlyUnset() ? 'Show all devices' : unsetCount() + (unsetCount() === 1 ? ' device has' : ' devices have') + ' no kind yet' }}
+          </button>
+        }
+      </div>
+      @if ((query() || onlyUnset()) && shown().length) {
+        <div class="bulk">
+          <ui-field [label]="'Set the kind of the ' + shown().length + ' shown'">
+            <select name="bulk" [(ngModel)]="bulkKind">
+              <option value="">Choose a kind</option>
+              <optgroup label="Things you switch">
+                @for (k of actuatorKinds; track k.value) { <option [value]="'Actuator:' + k.value">{{ k.label }}</option> }
+              </optgroup>
+              <optgroup label="Sensors">
+                @for (k of sensorKinds; track k.value) { <option [value]="'Sensor:' + k.value">{{ k.label }} sensor</option> }
+              </optgroup>
+            </select>
+          </ui-field>
+          <button ui-button variant="primary" type="button" [disabled]="!bulkKind || bulkBusy()" (click)="applyBulk()">Apply to all shown</button>
+        </div>
+      }
+    }
+
     @if (!loaded()) {
-      <p class="note" role="status">Loading devices...</p>
+      <div class="skeleton" role="status" aria-label="Loading devices">
+        @for (i of [1, 2, 3, 4]; track i) { <span class="bone"></span> }
+      </div>
     } @else if (failed()) {
       <ui-status kind="alert">Devices could not be loaded. Refresh the page to try again.</ui-status>
     } @else if (devices().length === 0) {
       <ui-empty icon="home" message="No devices yet. Add one here. A new sensor that sends data also appears here." />
     } @else {
       @for (g of groups(); track g.id) {
-        <section class="group" [attr.aria-label]="g.title">
-          <h2>{{ g.title }} <span class="count">{{ g.devices.length }}</span></h2>
+        <details class="group" [open]="!!query() || onlyUnset() || !collapsed().has(g.id)" (toggle)="remember(g.id, $event)">
+          <summary>
+            <ui-icon name="chevron" [size]="16" class="caret" />
+            <h2>{{ g.title }} <span class="count">{{ g.devices.length }}</span></h2>
+          </summary>
           <ul class="list">
             @for (d of g.devices; track d.id) {
               <li class="row">
@@ -62,7 +99,7 @@ import { HttpErrorResponse } from '@angular/common/http';
                   }
                 </div>
                 <div class="selects">
-                  <ui-field label="Room">
+                  <ui-field quiet label="Room">
                     <select (change)="setRoom(d, $event)">
                       <option value="" [selected]="!d.subAccountId">No room</option>
                       @for (r of rooms(); track r.id) {
@@ -70,7 +107,7 @@ import { HttpErrorResponse } from '@angular/common/http';
                       }
                     </select>
                   </ui-field>
-                  <ui-field label="Kind">
+                  <ui-field quiet label="Kind">
                     <select (change)="setSensorType(d, $event)">
                       <option value="" [selected]="!d.sensorType">Not set</option>
                       @for (k of kindsFor(d); track k.value) {
@@ -82,7 +119,9 @@ import { HttpErrorResponse } from '@angular/common/http';
               </li>
             }
           </ul>
-        </section>
+        </details>
+      } @empty {
+        <p class="note">No device matches that.</p>
       }
     }
 
@@ -91,6 +130,12 @@ import { HttpErrorResponse } from '@angular/common/http';
         <ui-field label="Device name" [error]="addError()" hint="For example: Desk lamp">
           <input name="name" autocomplete="off" [(ngModel)]="form.name" />
         </ui-field>
+        @if (heard().length && form.kind.startsWith('Sensor:')) {
+          <p class="note">Boards are sending these names, but no sensor was added for them yet. Tap one to use it:</p>
+          <div class="heard">
+            @for (n of heard(); track n) { <button ui-button variant="ghost" type="button" (click)="form.name = n">{{ n }}</button> }
+          </div>
+        }
         <ui-field label="Kind">
           <select name="kind" [(ngModel)]="form.kind">
             <optgroup label="Things you switch">
@@ -121,13 +166,23 @@ import { HttpErrorResponse } from '@angular/common/http';
   styles: `
     :host { display: block; }
     .note { color: var(--muted); margin: 0; }
+    .heard { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 12px; }
     .head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 16px; }
     .added { display: flex; align-items: flex-start; gap: 10px; padding: 12px; margin-bottom: 16px; border: var(--border-w) solid var(--ok); border-radius: var(--radius-control); color: var(--ok-ink); background: var(--ok-tint); }
     .added p { margin: 0; flex: 1; overflow-wrap: anywhere; }
     .addform { display: flex; flex-direction: column; gap: 16px; }
     .buttons { display: flex; gap: 8px; }
-    .group { margin-bottom: 28px; }
-    h2 { font-size: var(--text-md); font-weight: var(--weight-semibold); margin-bottom: 6px; }
+    .tools { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; margin-bottom: 16px; }
+    .tools ui-field { flex: 1 1 220px; max-width: 320px; }
+    .tools [aria-pressed='true'] { border-color: var(--focus); }
+    .bulk { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; margin: -4px 0 16px; padding: 12px; border: var(--border-w) solid var(--line); border-radius: var(--radius-control); background: var(--surface-2); }
+    .bulk ui-field { flex: 1 1 240px; max-width: 320px; }
+    .group { margin-bottom: 20px; }
+    summary { display: flex; align-items: center; gap: 6px; padding: 6px 0; cursor: pointer; list-style: none; }
+    summary::-webkit-details-marker { display: none; }
+    .caret { color: var(--muted); transition: transform var(--dur-med) var(--ease); }
+    details[open] > summary .caret { transform: rotate(90deg); }
+    h2 { font-size: var(--text-md); font-weight: var(--weight-semibold); margin: 0; }
     .count { color: var(--muted); font-weight: var(--weight-regular); margin-left: 4px; }
     .list { list-style: none; margin: 0; padding: 0; border-top: var(--border-w) solid var(--line); }
     .row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; padding: 12px 0; border-bottom: var(--border-w) solid var(--line); }
@@ -137,8 +192,8 @@ import { HttpErrorResponse } from '@angular/common/http';
     .rename { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; width: 100%; }
     .rename ui-field { flex: 1 1 180px; }
     .selects { display: flex; flex-wrap: wrap; gap: 12px; }
-    .selects ui-field { width: 160px; }
-    @media (max-width: 520px) { .selects, .selects ui-field { width: 100%; } }
+    .selects ui-field { width: 150px; }
+    @media (max-width: 520px) { .selects { display: grid; grid-template-columns: 1fr 1fr; width: 100%; } .selects ui-field { width: 100%; } }
   `,
 })
 export class SettingsDevicesComponent {
@@ -152,6 +207,7 @@ export class SettingsDevicesComponent {
   protected readonly saving = signal(false);
   protected readonly addError = signal('');
   protected readonly added = signal<Device | null>(null);
+  protected readonly heard = signal<string[]>([]);
   protected readonly removing = signal<{ device: Device; warning: string } | null>(null);
   protected form = { name: '', kind: 'Actuator:Light', roomId: '' };
   protected readonly devices = signal<Device[]>([]);
@@ -161,7 +217,50 @@ export class SettingsDevicesComponent {
   protected readonly editingId = signal<string | null>(null);
   protected draft = '';
 
-  protected readonly groups = computed(() => groupByRoom(this.devices(), this.rooms()));
+  protected readonly query = signal(inject(ActivatedRoute).snapshot.queryParamMap.get('q') ?? '');
+  protected readonly onlyUnset = signal(false);
+  protected readonly collapsed = signal<Set<string>>(new Set(recall<string[]>('devices.collapsed', [])));
+  protected readonly unsetCount = computed(() => this.devices().filter(d => !d.sensorType).length);
+  protected readonly groups = computed(() => {
+    const q = this.query().trim().toLowerCase();
+    const roomName = (id?: string) => this.rooms().find(r => r.id === id)?.name.toLowerCase() ?? '';
+    const shown = this.devices().filter(d => (!this.onlyUnset() || !d.sensorType) && (!q || d.name.toLowerCase().includes(q) || roomName(d.subAccountId).includes(q)));
+    return groupByRoom(shown, this.rooms());
+  });
+
+  protected bulkKind = '';
+  protected readonly bulkBusy = signal(false);
+  /** Every device the search and filter leave on screen. */
+  protected readonly shown = computed(() => this.groups().flatMap(g => g.devices));
+
+  /** One kind for every shown device it fits (switches take switch kinds, sensors take sensor kinds). Undo puts the old kinds back. */
+  protected applyBulk(): void {
+    const [type, kind] = this.bulkKind.split(':');
+    const targets = this.shown().filter(d => (d.type === 'Sensor') === (type === 'Sensor'));
+    if (!targets.length) return void this.toast.show(`None of the shown devices is a ${type === 'Sensor' ? 'sensor' : 'switch'}.`, 'error');
+    const before = new Map(targets.map(d => [d.id, d.sensorType ?? '']));
+    const send = (pairs: [string, string][]) =>
+      forkJoin(pairs.map(([id, k]) => this.deviceService.updateSensorType(id, k || null).pipe(map(() => id), catchError(() => of(null)))));
+    this.bulkBusy.set(true);
+    send(targets.map(d => [d.id, kind] as [string, string])).subscribe(done => {
+      this.bulkBusy.set(false);
+      const ok = done.filter((id): id is string => !!id);
+      for (const id of ok) this.patch(id, { sensorType: kind });
+      this.bulkKind = '';
+      this.toast.show(`${ok.length} device${ok.length === 1 ? '' : 's'} set to ${kind}${ok.length < targets.length ? `, ${targets.length - ok.length} failed` : ''}`, ok.length ? 'info' : 'error', ok.length ? {
+        label: 'Undo',
+        run: () => send(ok.map(id => [id, before.get(id)!] as [string, string])).subscribe(back => { for (const id of back) if (id) this.patch(id, { sensorType: before.get(id) || undefined }); }),
+      } : undefined);
+    });
+  }
+
+  protected remember(id: string, e: Event): void {
+    // Only a person's own toggle counts, not the search or filter opening everything.
+    if (this.query() || this.onlyUnset()) return;
+    const open = (e.target as HTMLDetailsElement).open;
+    this.collapsed.update(s => { const n = new Set(s); if (open) n.delete(id); else n.add(id); return n; });
+    remember('devices.collapsed', [...this.collapsed()]);
+  }
 
   constructor() {
     let pending = 2;
@@ -179,6 +278,8 @@ export class SettingsDevicesComponent {
     this.form = { name: '', kind: 'Actuator:Light', roomId: this.rooms()[0]?.id ?? '' };
     this.addError.set('');
     this.added.set(null);
+    this.heard.set([]);
+    this.deviceService.getHeard().subscribe({ next: names => this.heard.set(names), error: () => this.heard.set([]) });
     this.adding.set(true);
   }
 

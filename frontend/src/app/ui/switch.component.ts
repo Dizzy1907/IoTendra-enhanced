@@ -73,6 +73,9 @@ import { IconComponent } from './icon.component';
       cursor: pointer;
       transition: background-color var(--dur-med) var(--ease), border-color var(--dur-med) var(--ease);
     }
+    @media (pointer: coarse) {
+      .track::after { content: ''; position: absolute; inset: -10px -4px; }
+    }
     .knob {
       position: absolute;
       top: 50%;

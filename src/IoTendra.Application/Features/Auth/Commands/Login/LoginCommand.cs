@@ -5,7 +5,7 @@ namespace IoTendra.Application.Features.Auth.Commands.Login
     /// <summary>
     /// Login command for user authentication.
     /// </summary>
-    public record LoginCommand(string Username, string Password, Guid? SelectedUserId) 
+    public record LoginCommand(string Username, string Password, Guid? SelectedUserId, string? ClientIp = null)  
         : IRequest<LoginResponse>;
 
     /// <summary>

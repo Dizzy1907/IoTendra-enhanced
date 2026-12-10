@@ -1,9 +1,12 @@
-import { ChangeDetectionStrategy, Component, ElementRef, input, model, viewChildren } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, effect, input, model, signal, viewChildren } from '@angular/core';
+import { IconComponent, IconName } from './icon.component';
 import { rovingIndex } from './keys';
 
 export interface SegmentOption {
   value: string;
   label: string;
+  /** Optional line icon before the label. */
+  icon?: IconName;
 }
 
 /**
@@ -14,6 +17,7 @@ export interface SegmentOption {
 @Component({
   selector: 'ui-segmented',
   standalone: true,
+  imports: [IconComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     role: 'radiogroup',
@@ -22,6 +26,7 @@ export interface SegmentOption {
     '(keydown)': 'onKey($event)',
   },
   template: `
+    <span class="thumb" [class.ready]="thumb().ready" aria-hidden="true" [style.width.px]="thumb().w" [style.transform]="'translateX(' + thumb().x + 'px)'"></span>
     @for (o of options(); track o.value; let i = $index) {
       <button
         #seg
@@ -33,12 +38,14 @@ export interface SegmentOption {
         [disabled]="disabled()"
         (click)="select(i)"
       >
+        @if (o.icon) { <ui-icon [name]="o.icon" [size]="15" /> }
         {{ o.label }}
       </button>
     }
   `,
   styles: `
     :host {
+      position: relative;
       display: inline-flex;
       max-width: 100%;
       gap: 2px;
@@ -48,7 +55,26 @@ export interface SegmentOption {
       border-radius: var(--radius-control);
       background: var(--surface-2);
     }
+    /* The raised box that slides to the chosen segment. */
+    .thumb {
+      position: absolute;
+      top: 3px;
+      bottom: 3px;
+      left: 0;
+      box-sizing: border-box;
+      border: var(--border-w) solid var(--focus);
+      border-radius: calc(var(--radius-control) - 3px);
+      background: var(--surface);
+      pointer-events: none;
+    }
+    .thumb.ready { transition: transform var(--dur-med) var(--ease), width var(--dur-med) var(--ease); }
+    @media (prefers-reduced-motion: reduce) { .thumb.ready { transition: none; } }
     .seg {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      position: relative;
       flex: 1 1 auto;
       min-width: 0;
       min-height: 30px;
@@ -67,10 +93,11 @@ export interface SegmentOption {
     .seg:hover {
       color: var(--ink);
     }
+    .seg[aria-checked='true'] ui-icon {
+      color: var(--focus);
+    }
     .seg[aria-checked='true'] {
-      background: var(--surface);
-      /* Selected = --focus outline (>= 3:1, the accent marks selection) + fill + heavier text. */
-      border-color: var(--focus);
+      /* Selected = the thumb (--focus outline, >= 3:1, the accent marks selection) + fill + heavier text. */
       color: var(--ink);
       font-weight: var(--weight-semibold);
     }
@@ -97,6 +124,19 @@ export class SegmentedComponent {
   readonly label = input('');
 
   private readonly segs = viewChildren<ElementRef<HTMLButtonElement>>('seg');
+  protected readonly thumb = signal({ x: 0, w: 0, ready: false });
+
+  constructor() {
+    // Put the box under the chosen segment; the first placement jumps, later ones slide.
+    effect(() => {
+      const i = this.options().findIndex(o => o.value === this.value());
+      const segs = this.segs();
+      requestAnimationFrame(() => {
+        const el = segs[i]?.nativeElement;
+        if (el) this.thumb.update(t => ({ x: el.offsetLeft, w: el.offsetWidth, ready: t.w > 0 }));
+      });
+    });
+  }
 
   protected tabStop(): number {
     const i = this.options().findIndex(o => o.value === this.value());

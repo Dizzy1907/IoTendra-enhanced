@@ -36,13 +36,8 @@ namespace IoTendra.Api.Controllers
             _passwordValidator = passwordValidator;
         }
 
-        [HttpPost("register")]
-        [AllowAnonymous]
-        public async Task<IActionResult> Register([FromBody] RegisterRequest request)
-        {
-            // TODO: Create RegisterCommand and handler
-            return Ok(new { message = "Registration endpoint - needs CQRS implementation" });
-        }
+        private static readonly IoTendra.Application.Common.Services.FailedAttempts CodeFailures = new();
+        private string CodeKey(string email) => $"{HttpContext?.Connection.RemoteIpAddress}|{email}";
 
         [HttpPost("login")]
         [AllowAnonymous]
@@ -53,7 +48,8 @@ namespace IoTendra.Api.Controllers
                 var command = new IoTendra.Application.Features.Auth.Commands.Login.LoginCommand(
                     request.Username,
                     request.Password,
-                    request.SelectedUserId
+                    request.SelectedUserId,
+                    HttpContext.Connection.RemoteIpAddress?.ToString()
                 );
 
                 var response = await _mediator.Send(command);
@@ -80,6 +76,22 @@ namespace IoTendra.Api.Controllers
             }
         }
 
+        /// <summary>Hands a signed-in person a fresh token, so someone who keeps using the app is never signed out. A bad or expired token never gets here.</summary>
+        [HttpPost("refresh")]
+        [Authorize]
+        public IActionResult Refresh([FromServices] IJwtTokenGenerator jwt)
+        {
+            var id = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+            var email = User.FindFirst(System.Security.Claims.ClaimTypes.Email)?.Value;
+            var name = User.FindFirst(System.Security.Claims.ClaimTypes.Name)?.Value;
+            var role = User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value;
+            if (id == null || email == null || name == null || role == null) return Unauthorized();
+            // A session can be renewed for 30 days after the real sign-in, then the person logs in again.
+            var since = long.TryParse((User.FindFirst("sid_iat") ?? User.FindFirst("iat"))?.Value, out var s) ? s : 0;
+            if (DateTimeOffset.UtcNow.ToUnixTimeSeconds() - since > 30L * 24 * 3600) return Unauthorized();
+            return Ok(new { token = jwt.GenerateToken(id, email, name, role, since) });
+        }
+
         [HttpPost("initiate-activation")]
         [AllowAnonymous]
         public async Task<IActionResult> InitiateActivation([FromBody] InitiateActivationRequest request)
@@ -88,19 +100,11 @@ namespace IoTendra.Api.Controllers
             {
                 // Find user by email
                 var user = await _context.Users
-                    .FirstOrDefaultAsync(u => u.Email.ToLower() == request.Email.ToLower());
+                    .FirstOrDefaultAsync(u => u.Email.ToLower() == request.Email.ToLowerInvariant());
 
-                if (user == null)
-                {
-                    // Don't reveal if user exists or not for security
-                    return Ok(new { success = true, message = "If an account exists with this email, an activation code has been sent." });
-                }
-
-                // Check if user is in pending activation state
-                if (user.State != UserState.Pending_Activation)
-                {
-                    return BadRequest(new { success = false, message = "This account is already activated or disabled." });
-                }
+                // One answer for an unknown email and for an account that is not waiting for activation: nothing tells them apart.
+                if (user == null || user.State != UserState.Pending_Activation)
+                    return Ok(new { success = true, message = "If this account is waiting for activation, a code has been sent to its email." });
 
                 // Generate a 6-digit activation code using cryptographic RNG
                 var activationCode = RandomNumberGenerator.GetInt32(100000, 1000000).ToString();
@@ -115,7 +119,7 @@ namespace IoTendra.Api.Controllers
 
                 _logger.LogInformation("Activation code sent to {Email}", user.Email);
 
-                return Ok(new { success = true, message = "Activation code sent to your email." });
+                return Ok(new { success = true, message = "If this account is waiting for activation, a code has been sent to its email." });
             }
             catch (Exception ex)
             {
@@ -130,12 +134,16 @@ namespace IoTendra.Api.Controllers
         {
             try
             {
+                if (CodeFailures.IsLocked(CodeKey(request.Email), DateTime.UtcNow))
+                    return BadRequest(new { success = false, message = "Too many wrong codes. Try again in 15 minutes." });
+
                 // Find user by email
                 var user = await _context.Users
-                    .FirstOrDefaultAsync(u => u.Email.ToLower() == request.Email.ToLower());
+                    .FirstOrDefaultAsync(u => u.Email.ToLower() == request.Email.ToLowerInvariant());
 
                 if (user == null)
                 {
+                    CodeFailures.Failed(CodeKey(request.Email), DateTime.UtcNow);
                     return BadRequest(new { success = false, message = "Invalid email or activation code." });
                 }
 
@@ -146,8 +154,10 @@ namespace IoTendra.Api.Controllers
                 }
 
                 // Verify activation code
-                if (string.IsNullOrEmpty(user.ActivationCode) || user.ActivationCode != request.Code)
+                if (string.IsNullOrEmpty(user.ActivationCode) || request.Code == null
+                    || !CryptographicOperations.FixedTimeEquals(System.Text.Encoding.UTF8.GetBytes(user.ActivationCode), System.Text.Encoding.UTF8.GetBytes(request.Code)))
                 {
+                    CodeFailures.Failed(CodeKey(request.Email), DateTime.UtcNow);
                     return BadRequest(new { success = false, message = "Invalid activation code." });
                 }
 
@@ -170,6 +180,7 @@ namespace IoTendra.Api.Controllers
                 var passwordHash = _passwordHasher.Hash(request.NewPassword);
                 user.Activate(passwordHash);
                 await _context.SaveChangesAsync(CancellationToken.None);
+                CodeFailures.Clear(CodeKey(request.Email));
 
                 _logger.LogInformation("User {Username} activated successfully", user.UserName);
 
@@ -180,27 +191,6 @@ namespace IoTendra.Api.Controllers
                 _logger.LogError(ex, "Error completing activation for {Email}", request.Email);
                 return StatusCode(500, new { success = false, message = "Failed to activate account. Please try again." });
             }
-        }
-
-        [HttpPost("request-email-code")]
-        public async Task<IActionResult> RequestEmailCode([FromBody] RequestEmailCodeRequest request)
-        {
-            // TODO: Create RequestEmailCodeCommand and handler
-            return Ok(new { message = "Email code endpoint - needs CQRS implementation" });
-        }
-
-        [HttpPost("verify-email-code")]
-        public async Task<IActionResult> VerifyEmailCode([FromBody] VerifyEmailCodeRequest request)
-        {
-            // TODO: Create VerifyEmailCodeCommand and handler
-            return Ok(new { message = "Verify email endpoint - needs CQRS implementation" });
-        }
-
-        [HttpPost("verify-otp")]
-        public async Task<IActionResult> VerifyOtp([FromBody] VerifyOtpRequest request)
-        {
-            // TODO: Create VerifyOtpCommand and handler
-            return Ok(new { message = "Verify OTP endpoint - needs CQRS implementation" });
         }
 
 #if DEBUG

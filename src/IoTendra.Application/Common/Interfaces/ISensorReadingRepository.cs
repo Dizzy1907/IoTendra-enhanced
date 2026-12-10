@@ -47,5 +47,8 @@ namespace IoTendra.Application.Common.Interfaces
         /// Deletes readings older than the specified date (for data cleanup).
         /// </summary>
         Task<long> DeleteOlderThanAsync(DateTime olderThan, CancellationToken cancellationToken = default);
+
+        /// <summary>Makes "latest reading of a device" fast however many readings there are.</summary>
+        Task EnsureIndexesAsync(CancellationToken cancellationToken = default);
     }
 }

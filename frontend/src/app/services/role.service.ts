@@ -35,6 +35,8 @@ export interface UpdateRoleRequest {
     name: string;
     description: string;
     isActive: boolean;
+    /** What the role works like: Adult (the whole home) or Child (only chosen rooms). */
+    category?: string;
     permissions: {
         canManageUsers: boolean;
         canManageRoles: boolean;
@@ -61,6 +63,10 @@ export class RoleService {
 
     getRoleById(id: string): Observable<Role> {
         return this.http.get<Role>(`${this.apiUrl}/${id}`);
+    }
+
+    createRole(role: { name: string; description: string; category: string }): Observable<Role> {
+        return this.http.post<Role>(this.apiUrl, role);
     }
 
     updateRole(id: string, role: UpdateRoleRequest): Observable<any> {

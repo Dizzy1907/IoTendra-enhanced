@@ -46,41 +46,6 @@ namespace IoTendra.Api.Controllers
         }
 
         /// <summary>
-        /// Tüm sensör verilerini getir
-        /// </summary>
-        [HttpGet]
-        public async Task<ActionResult> GetAll([FromQuery] int page = 1, [FromQuery] int size = 500, [FromQuery] int minutes = 1440, [FromQuery] int? hours = null)
-        {
-            // If hours provided, it takes precedence over minutes
-            if (hours.HasValue) minutes = hours.Value * 60;
-
-            var to = DateTime.UtcNow;
-            var from = DateTime.UtcNow.AddMinutes(-minutes);
-            
-            // Calculate appropriate limit based on time range
-            // With 2-second intervals and 5 devices: 
-            // 10min = ~1500, 1h = ~9000, 6h = ~54000, 24h = ~216000, 1w = ~1.5M
-            int calculatedLimit = minutes <= 10 ? 2000 :      // 10m
-                                 minutes <= 60 ? 10000 :       // 1h
-                                 minutes <= 360 ? 60000 :      // 6h  
-                                 minutes <= 1440 ? 250000 :    // 24h
-                                 1000000;                      // 1w
-            
-            var readings = await _sensorRepository.GetByTimeRangeAsync(from, to, calculatedLimit);
-            
-            var mine = await _permissions.GetAccessibleDeviceIdsAsync(_currentUser.UserId);
-            var result = readings.Where(r => mine.Contains(r.DeviceId)).Select(r => new {
-                r.Id,
-                r.Value,
-                r.Unit,
-                r.Timestamp,
-                DeviceId = r.DeviceId
-            });
-
-            return Ok(result);
-        }
-
-        /// <summary>
         /// Cihaza göre sensör verilerini getir
         /// </summary>
         [HttpGet("device/{deviceName}")]
@@ -119,14 +84,15 @@ namespace IoTendra.Api.Controllers
             var sensors = (await _context.Devices.ToListAsync()).Where(AlarmAudience.IsSafety).ToList();
             var rooms = await _context.SubAccounts.ToDictionaryAsync(r => r.Id, r => r.Name);
             var result = new List<object>();
-            foreach (var device in sensors)
+            // All at once: with one query after the other a slow database makes the red bar wait for each in turn.
+            var latest = await Task.WhenAll(sensors.Select(d => _sensorRepository.GetLatestByDeviceAsync(d.Id)));
+            foreach (var (device, reading) in sensors.Zip(latest))
             {
-                var reading = await _sensorRepository.GetLatestByDeviceAsync(device.Id);
                 if (reading == null) continue;
                 result.Add(new {
                     DeviceId = device.Id,
                     DeviceName = device.Name,
-                    Kind = $"{device.SensorType} {device.Name}".Contains("smoke", StringComparison.OrdinalIgnoreCase) ? "smoke" : "leak",
+                    Kind = AlarmAudience.IsSmoke(device) ? "smoke" : "leak",
                     Room = device.SubAccountId is Guid id ? rooms.GetValueOrDefault(id) : null,
                     reading.Value,
                     reading.Timestamp
@@ -142,10 +108,10 @@ namespace IoTendra.Api.Controllers
             var mine = await _permissions.GetAccessibleDeviceIdsAsync(_currentUser.UserId);
             var devices = await _context.Devices.Where(d => mine.Contains(d.Id)).ToListAsync();
             var latestReadings = new List<object>();
-            
-            foreach (var device in devices)
+            var latest = await Task.WhenAll(devices.Select(d => _sensorRepository.GetLatestByDeviceAsync(d.Id)));
+
+            foreach (var (device, reading) in devices.Zip(latest))
             {
-                var reading = await _sensorRepository.GetLatestByDeviceAsync(device.Id);
                 if (reading != null)
                 {
                     latestReadings.Add(new {

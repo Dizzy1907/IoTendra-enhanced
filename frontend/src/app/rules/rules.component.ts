@@ -85,7 +85,6 @@ export class RulesComponent implements OnInit {
         ]
       : [
           { value: 'threshold', label: 'Passes a limit' },
-          { value: 'spike', label: 'Changes suddenly' },
           { value: 'no_data', label: 'Stops sending data' },
         ],
   );
@@ -268,6 +267,14 @@ export class RulesComponent implements OnInit {
     }
   }
 
+  /** Undo for a delete: the same rule is created again (it gets a new id). */
+  private restore(rule: AutomationRule): void {
+    this.api.createRule({ ...rule, id: undefined }).subscribe({
+      next: () => { this.refresh(); this.toast.show('Rule is back'); },
+      error: () => this.toast.show('Could not bring the rule back. Create it again from Add rule.', 'error'),
+    });
+  }
+
   // Delete
   protected confirmDelete(): void {
     const rule = this.deleting();
@@ -276,7 +283,7 @@ export class RulesComponent implements OnInit {
     this.api.deleteRule(rule.id).subscribe({
       next: () => {
         this.rules.update(l => l.filter(r => r.id !== rule.id));
-        this.toast.show('Rule deleted', 'info');
+        this.toast.show('Rule deleted', 'info', { label: 'Undo', run: () => this.restore(rule) });
       },
       error: () => this.toast.show('Could not delete the rule. Try again.', 'error'),
     });

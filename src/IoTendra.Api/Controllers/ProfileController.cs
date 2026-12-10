@@ -59,7 +59,7 @@ namespace IoTendra.Api.Controllers
             {
                 UserName = user.UserName,
                 Email = user.Email,
-                Role = user.UserRole?.Name ?? "User",
+                Role = user.UserRole?.Type.ToString() ?? "User",
                 ProfilePictureUrl = user.ProfilePictureUrl,
                 Preferences = user.Preferences // Return the raw JSON string or object if strictly typed
             });
@@ -76,9 +76,16 @@ namespace IoTendra.Api.Controllers
                     return Unauthorized("User not found");
                 }
 
+                var newName = request.UserName?.Trim();
+                if (newName?.Length > 100 || request.ProfilePictureUrl?.Length > 300 || request.PhoneNumber?.Length > 30)
+                    return BadRequest(new { message = "Too long." });
+                if (!string.IsNullOrEmpty(newName) && newName != user.UserName
+                    && await _context.Users.AnyAsync(u => u.UserName == newName && u.Id != user.Id))
+                    return Conflict(new { message = "This name is already taken." });
+
                 // Use domain method to update profile
                 user.UpdateProfile(
-                    request.UserName ?? user.UserName,
+                    newName ?? user.UserName,
                     request.ProfilePictureUrl,
                     request.PhoneNumber
                 );
@@ -107,15 +114,28 @@ namespace IoTendra.Api.Controllers
         {
             if (file == null || file.Length == 0)
                 return BadRequest("No file uploaded.");
+            // Served as is from our own address, so only picture types (never .html or .svg, which can run scripts).
+            var extension = Path.GetExtension(file.FileName).ToLowerInvariant();
+            if (!new[] { ".jpg", ".jpeg", ".png", ".webp" }.Contains(extension))
+                return BadRequest("Only .jpg, .png or .webp pictures.");
+            if (file.Length > 2 * 1024 * 1024)
+                return BadRequest("The picture is larger than 2 MB.");
+
+            // The name can lie, so the first bytes must really be a picture.
+            var head = new byte[12];
+            await using (var peek = file.OpenReadStream()) { await peek.ReadAtLeastAsync(head, head.Length, false); }
+            var isPicture = IoTendra.Application.Common.Services.PictureCheck.IsPicture(head);
+            if (!isPicture) return BadRequest("That file is not a picture.");
 
             string webRootPath = _env.WebRootPath ?? Path.Combine(Directory.GetCurrentDirectory(), "wwwroot");
             var uploadsFolder = Path.Combine(webRootPath, "uploads");
             
             if (!Directory.Exists(uploadsFolder)) Directory.CreateDirectory(uploadsFolder);
 
-            // Sanitize filename to prevent directory traversal
-            var fileName = Path.GetFileName(file.FileName);
-            var uniqueFileName = Guid.NewGuid().ToString() + "_" + fileName;
+            // The name is ours, never the caller's. One file per user, so uploads cannot pile up (the latest wins).
+            var owner = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? "unknown";
+            var uniqueFileName = $"{owner}-{Guid.NewGuid():N}{extension}";
+            foreach (var previous in Directory.GetFiles(uploadsFolder, owner + "-*")) System.IO.File.Delete(previous);
             var filePath = Path.Combine(uploadsFolder, uniqueFileName);
 
             using (var stream = new FileStream(filePath, FileMode.Create))

@@ -3,15 +3,6 @@ using System;
 namespace IoTendra.Application.DTOs
 {
     /// <summary>
-    /// Request DTO for adding a security email
-    /// </summary>
-    public class AddSecurityEmailRequest
-    {
-        public string Email { get; set; } = string.Empty;
-        public string Description { get; set; } = string.Empty;
-    }
-
-    /// <summary>
     /// Request DTO for creating a new user
     /// </summary>
     public class CreateUserRequest

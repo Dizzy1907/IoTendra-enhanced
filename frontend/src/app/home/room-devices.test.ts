@@ -91,12 +91,17 @@ test('houseSentence', () => {
             },
             { name: 'Hall', devices: [dev('Hall Chandelier', { isActive: true }), dev('Hall Front Door')] },
         ]),
-        '3 lights on, Kitchen window open, all doors locked',
+        '3 lights on; Kitchen window open; all doors locked',
     );
     assert.equal(
         houseSentence([{ name: 'Hall', devices: [dev('Hall Front Door', { isActive: true })] }]),
         '1 door unlocked',
     );
+});
+
+test('houseSentence names several open windows in one phrase', () => {
+    const open = (name: string) => ({ name, devices: [dev(name + ' Window 1', { isActive: true })] });
+    assert.equal(houseSentence([open('Kids Room'), open('Parent Bedroom'), open('Kitchen')]), 'windows open in Kids Room, Parent Bedroom and Kitchen');
 });
 
 test('houseSentence tolerates missing room and unknown devices', () => {
@@ -145,4 +150,9 @@ test('a chosen kind wins over the name', () => {
     assert.equal(deviceKind(d('Door light', 'Actuator', 'Light')), 'light');
     assert.equal(deviceKind(d('Smoke corner', 'Sensor', 'Motion')), 'motion');
     assert.equal(deviceKind(d('Brightness smoke', 'Sensor', 'Light')), 'other');
+});
+
+test('a readings device is never taken for smoke, whatever its name says', () => {
+    const d = { id: 'r', name: 'Kitchen Smoke Readings', serialNumber: 's', isActive: false, type: 'Sensor', sensorType: 'Readings' };
+    assert.equal(deviceKind(d), 'other');
 });

@@ -83,6 +83,24 @@ export class AuthService {
   ) {
     const normalizedBase = (baseUrl ?? 'http://localhost:5083').replace(/\/+$/, '');
     this.authRoot = `${normalizedBase}/api/auth`;
+    this.keepSignedIn();
+  }
+
+  private lastRefresh = 0;
+
+  /** Swaps the token for a fresh one now, every 30 minutes, and when the tab comes back, so using the app never signs you out. */
+  private keepSignedIn(): void {
+    const refresh = () => {
+      if (!this.token || Date.now() - this.lastRefresh < 10 * 60_000) return;
+      this.lastRefresh = Date.now();
+      this.http.post<{ token?: string }>(`${this.authRoot}/refresh`, {}).subscribe({
+        next: r => { if (r.token) localStorage.setItem(this.STORAGE_TOKEN, r.token); },
+        error: () => { this.lastRefresh = 0; },
+      });
+    };
+    refresh();
+    setInterval(refresh, 30 * 60_000);
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refresh(); });
   }
 
   login(request: LoginRequest): Observable<AuthResponse> {

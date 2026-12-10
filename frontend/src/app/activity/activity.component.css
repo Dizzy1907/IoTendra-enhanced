@@ -1,5 +1,5 @@
 :host { display: block; }
-.activity { max-width: 1040px; margin: 0 auto; padding: 28px 16px 40px; }
+.activity { max-width: 880px; margin: 0 auto; padding: 28px 16px 40px; }
 .head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
 .head h1 { font-size: var(--text-xl); font-weight: var(--weight-semibold); }
 
@@ -12,6 +12,10 @@
 .log { width: 100%; border-collapse: collapse; font-size: var(--text-sm); }
 .log th { text-align: left; color: var(--muted); font-weight: var(--weight-medium); padding: 8px 12px 8px 0; border-bottom: var(--border-w) solid var(--line); }
 .log td { padding: 10px 12px 10px 0; border-bottom: var(--border-w) solid var(--line); vertical-align: top; overflow-wrap: anywhere; }
+.who { white-space: nowrap; }
+.ago { display: block; font-size: var(--text-xs); }
+.more summary { cursor: pointer; color: var(--ink); margin-top: 4px; }
+.more p { margin: 4px 0 0; }
 .time { white-space: nowrap; color: var(--muted); font-variant-numeric: tabular-nums; }
 .what ui-icon { vertical-align: -3px; margin-right: 4px; }
 .det, .by { color: var(--muted); }

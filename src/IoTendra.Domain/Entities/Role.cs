@@ -55,6 +55,12 @@ namespace IoTendra.Domain.Entities
             Description = description;
         }
 
+        /// <summary>Only a role an Admin made can change what it works like, and never into Admin.</summary>
+        public void ChangeType(RoleType type)
+        {
+            if (!IsSystemRole && type != RoleType.Admin) { Type = type; UrlPrefix = type.ToString().ToLowerInvariant(); }
+        }
+
         public void UpdateAccessLists(string[]? allowedRooms, string[]? allowedDevices)
         {
             AllowedRoomIds = allowedRooms != null && allowedRooms.Length > 0 

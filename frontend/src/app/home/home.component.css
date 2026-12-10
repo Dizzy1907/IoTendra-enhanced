@@ -5,21 +5,85 @@
 .home {
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 12px;
   max-width: 1120px;
   margin: 0 auto;
-  padding: 28px 32px 40px;
+  padding: 16px 32px 16px;
 }
 
-/* The plan fills the width but never pushes past the window height. */
-.plan {
-  width: min(100%, calc((100dvh - var(--bar-h, 64px) - 220px) * 1.5));
-  min-width: min(100%, 560px);
+/* Everything on the page shares the plan's width and sits in the middle: the plan fills the width but never pushes past the window height. */
+.home {
+  --w: min(100%, calc((100dvh - var(--bar-h, 56px) - 280px) * 1.5));
 }
-
 /* Edit mode adds the tray (220px + 24px gap) beside the plan. */
-.plan.is-editing {
-  width: min(100%, calc((100dvh - var(--bar-h, 64px) - 260px) * 1.5 + 244px));
+.home:has(.setup) {
+  --w: min(100%, calc((100dvh - var(--bar-h, 56px) - 320px) * 1.5));
+}
+.home:has(.plan.is-editing) {
+  --w: min(100%, calc((100dvh - var(--bar-h, 56px) - 280px) * 1.5 + 244px));
+}
+.home > * {
+  width: var(--w);
+  min-width: min(100%, 560px);
+  margin-inline: auto;
+}
+
+.setup {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+  padding: 4px 6px 4px 14px;
+  border: var(--border-w) solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+}
+.setup h2 {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
+.setup ol {
+  flex: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.setup li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--text-sm);
+}
+.setup li.is-done {
+  color: var(--muted);
+}
+.setup .step {
+  all: unset;
+  cursor: pointer;
+  color: var(--accent-ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.setup .step:focus-visible {
+  outline: var(--focus-w) solid var(--focus);
+  outline-offset: 2px;
+}
+
+.quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-right: auto;
+}
+.quick .count {
+  margin-left: 2px;
+  padding: 0 7px;
+  border-radius: var(--radius-chip);
+  background: var(--surface-2);
+  font-size: var(--text-xs);
 }
 
 .plan-bar {
@@ -75,9 +139,12 @@
     gap: 16px;
     padding: 20px 16px 32px;
   }
-  .plan,
-  .plan.is-editing {
-    width: 100%;
+  .home,
+  .home:has(.setup),
+  .home:has(.plan.is-editing) {
+    --w: 100%;
+  }
+  .home > * {
     min-width: 0;
   }
   .plan-bar {

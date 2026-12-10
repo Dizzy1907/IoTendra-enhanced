@@ -14,14 +14,42 @@
     <ui-status kind="alert">Can't update right now. Devices and alarms may be out of date.</ui-status>
   }
 
+  @if (setup().length && !editing()) {
+    <section class="setup" aria-labelledby="setup-title">
+      <h2 id="setup-title">Next steps</h2>
+      <ol>
+        @for (s of setup(); track s.label) {
+          <li [class.is-done]="s.done">
+            <ui-icon [name]="s.done ? 'check' : 'chevron'" [size]="16" />
+            @if (s.done) { <span>{{ s.label }}</span> } @else { <button type="button" class="step" (click)="goSetup(s.go)">{{ s.label }}</button> }
+          </li>
+        }
+      </ol>
+      <button ui-button variant="ghost" type="button" (click)="hideSetup()">Hide</button>
+    </section>
+  }
+
   @if (roomState() === 'failed') {
     <ui-status kind="alert">Rooms could not be loaded.</ui-status>
     <button ui-button type="button" (click)="loadRooms()">Try again</button>
   } @else if (roomState() === 'ready') {
     @if (rooms().length) {
-      @if (isAdmin) {
+      @if (isAdmin || quick().length) {
         <div class="plan-bar" [class.is-editing]="editing()">
-          @if (editing()) {
+          @if (!editing() && quick().length) {
+            <div class="quick" role="group" aria-label="Quick actions">
+              @for (q of quick(); track q.kind) {
+                <button ui-button type="button" [disabled]="quickBusy()" (click)="runQuick(q)">
+                  <ui-icon [name]="q.icon" [size]="16" />
+                  {{ q.label }}
+                  <span class="num count">{{ q.devices.length }}</span>
+                </button>
+              }
+            </div>
+          }
+          @if (!isAdmin) {
+            <!-- people who cannot edit the layout only get the quick actions -->
+          } @else if (editing()) {
             <h2 class="plan-bar-title">Editing layout</h2>
             <button ui-button variant="ghost" type="button" [disabled]="saving()" (click)="cancelEdit()">
               <ui-icon name="close" [size]="16" />
@@ -32,6 +60,9 @@
               {{ saving() ? 'Saving layout' : 'Save layout' }}
             </button>
           } @else {
+            @if (setupHiddenLeft()) {
+              <button ui-button variant="ghost" type="button" (click)="showSetup()">Show next steps</button>
+            }
             <button ui-button variant="ghost" type="button" (click)="startEdit()">
               <ui-icon name="edit" [size]="16" />
               Edit layout
@@ -50,7 +81,10 @@
         [unplaced]="draftUnplaced()"
         (select)="select($event)"
         (place)="placeRoom($event)"
+        (toggleLights)="toggleRoomLights($event)"
       />
+
+
 
       @if (!editing() && layout().unplaced.length) {
         <section class="unplaced" aria-labelledby="unplaced-title">

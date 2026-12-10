@@ -3,17 +3,17 @@
     <h1>Rules</h1>
     @if (rows().length > 0) {
       <button ui-button variant="primary" type="button" (click)="openCreate()">
-        <ui-icon name="plus" /> New rule
+        <ui-icon name="plus" /> Add rule
       </button>
     }
   </header>
 
   @if (!loaded()) {
-    <p class="note" role="status">Loading rules...</p>
+    <div class="skeleton" role="status" aria-label="Loading rules"><span class="bone"></span><span class="bone"></span><span class="bone"></span></div>
   } @else if (loadFailed()) {
     <ui-status kind="alert">Rules could not be loaded. Refresh the page to try again.</ui-status>
   } @else if (rows().length === 0) {
-    <ui-empty icon="rules" message="No rules yet. A rule watches a sensor and notifies you or switches a device." actionLabel="Create a rule" (action)="openCreate()" />
+    <ui-empty icon="rules" message="No rules yet. A rule watches a sensor and notifies you or switches a device." actionLabel="Add a rule" (action)="openCreate()" />
   } @else {
     <ul class="list">
       @for (r of rows(); track r.rule.id) {
@@ -39,7 +39,7 @@
   }
 </section>
 
-<ui-sheet [open]="sheetOpen()" [heading]="editing() ? 'Edit rule' : 'New rule'" (close)="closeSheet()">
+<ui-sheet [open]="sheetOpen()" [heading]="editing() ? 'Edit rule' : 'Add rule'" (close)="closeSheet()">
   <form class="form" (submit)="$event.preventDefault(); save()" novalidate>
     @if (devicesFailed()) {
       <ui-status kind="alert">Devices could not be loaded, so the pickers are empty. Close this panel and refresh the page.</ui-status>
@@ -119,7 +119,7 @@
 
     <div class="actions">
       <button ui-button variant="ghost" type="button" (click)="closeSheet()">Cancel</button>
-      <button ui-button variant="primary" type="submit" [disabled]="saving()">{{ saving() ? 'Saving...' : editing() ? 'Save changes' : 'Create rule' }}</button>
+      <button ui-button variant="primary" type="submit" [disabled]="saving()">{{ saving() ? 'Saving...' : editing() ? 'Save changes' : 'Add rule' }}</button>
     </div>
   </form>
 </ui-sheet>

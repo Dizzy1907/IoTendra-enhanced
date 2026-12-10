@@ -41,6 +41,7 @@ export const SENSOR_KIND_OPTIONS: KindOption[] = [
   { value: 'Smoke', label: 'Smoke' },
   { value: 'Leak', label: 'Water leak' },
   { value: 'Light', label: 'Light level' },
+  { value: 'Readings', label: 'Other readings' },
 ];
 
 /** What the installer puts in the board code for this device. */

@@ -412,6 +412,9 @@ namespace IoTendra.Infrastructure.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("PlanCells")
+                        .HasColumnType("TEXT");
+
                     b.Property<int?>("PlanH")
                         .HasColumnType("INTEGER");
 

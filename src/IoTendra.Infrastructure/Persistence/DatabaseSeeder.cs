@@ -95,27 +95,10 @@ namespace IoTendra.Infrastructure.Persistence
             }
             else
             {
-                // Ensure password is always 123456 and role is correct
-                var passwordHash = HashPassword("123456");
-                adminUser.SetPassword(passwordHash);
+                // The password is never reset here: the owner has changed it.
                 adminUser.UpdateRole(systemAdminRole.Id);
             }
 
-            // 4. Ensure Manager User Exists (as reported by user)
-            var managerUser = await context.Users.FirstOrDefaultAsync(u => u.UserName == "manager");
-            if (managerUser == null)
-            {
-                // Find or create Manager Role
-                var managerRole = await context.Roles.FirstOrDefaultAsync(r => r.Name == "Manager");
-                if (managerRole != null) 
-                {
-                    var passwordHash = HashPassword("123456");
-                    managerUser = new User("manager", "manager@iotendra.com", managerRole.Id);
-                    managerUser.SetPassword(passwordHash);
-                    context.Users.Add(managerUser);
-                }
-            }
-            
             await context.SaveChangesAsync();
         }
 

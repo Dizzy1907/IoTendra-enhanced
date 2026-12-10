@@ -1,0 +1,9 @@
+# admin = the backend. board = the Arduino boards: they may only send readings and reports, and listen for commands.
+user admin
+topic readwrite #
+
+user board
+topic write home/sensors/#
+topic write home/status/#
+topic read home/commands/#
+topic read home/alerts/#
