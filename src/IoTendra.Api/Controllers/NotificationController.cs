@@ -1,3 +1,4 @@
+using IoTendra.Api.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -19,7 +20,7 @@ namespace IoTendra.Api.Controllers
             _context = context;
         }
 
-        private string CurrentUserId => User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? "";
+        private string CurrentUserId => User.UserId().ToString();
 
         [HttpGet]
         public async Task<IActionResult> GetNotifications()

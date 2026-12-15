@@ -65,7 +65,7 @@ namespace IoTendra.Application.Features.Auth.Commands.Login
             var verified = _passwordHasher.Verify(request.Password, realHash ?? (_dummyHash ??= _passwordHasher.Hash("dummy-password")));
             var isValidPassword = realHash != null && verified;
 
-            if (!isValidPassword)
+            if (user == null || !isValidPassword)
             {
                 // The name can be a password typed in the wrong box, so it stays out of the normal log.
                 _logger.LogWarning("Failed login attempt from {Ip}", request.ClientIp);

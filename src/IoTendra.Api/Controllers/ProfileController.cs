@@ -1,3 +1,4 @@
+using IoTendra.Api.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
@@ -46,9 +47,8 @@ namespace IoTendra.Api.Controllers
 
         private async Task<User?> GetCurrentUserAsync()
         {
-            var userIdClaim = User.FindFirst("id")?.Value ?? User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-            if (string.IsNullOrEmpty(userIdClaim) || !Guid.TryParse(userIdClaim, out var userId))
-                return null;
+            var userId = User.UserId();
+            if (userId == Guid.Empty) return null;
 
             return await _context.Users
                 .Include(u => u.UserRole)
@@ -59,7 +59,7 @@ namespace IoTendra.Api.Controllers
         public async Task<IActionResult> GetProfile()
         {
             var user = await GetCurrentUserAsync();
-            if (user == null) return Unauthorized("User not found");
+            if (user == null) return Unauthorized();
 
             return Ok(new
             {
@@ -77,7 +77,7 @@ namespace IoTendra.Api.Controllers
             var user = await GetCurrentUserAsync();
             if (user == null)
             {
-                return Unauthorized("User not found");
+                return Unauthorized();
             }
 
             var newName = request.UserName?.Trim();
@@ -141,19 +141,19 @@ namespace IoTendra.Api.Controllers
         public async Task<IActionResult> UploadPhoto(IFormFile file)
         {
             if (file == null || file.Length == 0)
-                return BadRequest("No file uploaded.");
+                return BadRequest(new { message = "No file uploaded." });
             // Served as is from our own address, so only picture types (never .html or .svg, which can run scripts).
             var extension = Path.GetExtension(file.FileName).ToLowerInvariant();
             if (!new[] { ".jpg", ".jpeg", ".png", ".webp" }.Contains(extension))
-                return BadRequest("Only .jpg, .png or .webp pictures.");
+                return BadRequest(new { message = "Only .jpg, .png or .webp pictures." });
             if (file.Length > 2 * 1024 * 1024)
-                return BadRequest("The picture is larger than 2 MB.");
+                return BadRequest(new { message = "The picture is larger than 2 MB." });
 
             // The name can lie, so the first bytes must really be a picture.
             var head = new byte[12];
             await using (var peek = file.OpenReadStream()) { await peek.ReadAtLeastAsync(head, head.Length, false); }
             var isPicture = IoTendra.Application.Common.Services.PictureCheck.IsPicture(head);
-            if (!isPicture) return BadRequest("That file is not a picture.");
+            if (!isPicture) return BadRequest(new { message = "That file is not a picture." });
 
             string webRootPath = _env.WebRootPath ?? Path.Combine(Directory.GetCurrentDirectory(), "wwwroot");
             var uploadsFolder = Path.Combine(webRootPath, "uploads");
@@ -161,7 +161,7 @@ namespace IoTendra.Api.Controllers
             if (!Directory.Exists(uploadsFolder)) Directory.CreateDirectory(uploadsFolder);
 
             // The name is ours, never the caller's. One file per user, so uploads cannot pile up (the latest wins).
-            var owner = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? "unknown";
+            var owner = User.UserId().ToString();
             var uniqueFileName = $"{owner}-{Guid.NewGuid():N}{extension}";
             foreach (var previous in Directory.GetFiles(uploadsFolder, owner + "-*")) System.IO.File.Delete(previous);
             var filePath = Path.Combine(uploadsFolder, uniqueFileName);

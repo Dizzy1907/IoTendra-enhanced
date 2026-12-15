@@ -54,7 +54,7 @@ namespace IoTendra.Application.Features.Readings.Commands
 
         public async Task<Guid> Handle(CreateReadingCommand request, CancellationToken cancellationToken)
         {
-            // 1. Cihazı Bul veya Oluştur (SQLite - reference data)
+            // 1. Find the device (SQLite)
             var name = request.DeviceName.Trim();
             var device = await FindAsync(name, cancellationToken);
 
@@ -81,7 +81,7 @@ namespace IoTendra.Application.Features.Readings.Commands
             if (device == null)
             {
                 // The other half of a device that is ours (see above): at most three per added sensor.
-                // Cihaz yoksa yeni oluştur (Topic formatı: home/{isim})
+                // A device that is not there yet is made (topic: home/{name})
                 // Auto-provisioning: Generate a random Serial Number for now
                 var serialNumber = Guid.NewGuid().ToString().ToUpper();
                 device = new Device(name, serialNumber, $"home/{name}", DeviceType.Sensor);
@@ -115,7 +115,7 @@ namespace IoTendra.Application.Features.Readings.Commands
             if (request.SafetyKind != null)
                 await _ruleEngine.RaiseSafetyAlarmAsync(device, request.Value, request.SafetyKind, cancellationToken);
 
-            // 3. Sensör Verisini MongoDB'ye Kaydet (high-frequency data)
+            // 3. Store the reading (MongoDB)
             var reading = new SensorReading(device.Id, request.Value, request.Unit);
             var stored = false;
             try
@@ -129,11 +129,11 @@ namespace IoTendra.Application.Features.Readings.Commands
                 _logger.LogError(ex, "Reading of {Device} was not stored", device.Name);
             }
 
-            // 4. Kural Motorunu Çalıştır
+            // 4. Run the rules
             var alreadyAlarmed = request.SafetyKind != null && request.Value > 0;
             await _ruleEngine.EvaluateRulesAsync(device.Name, request.Value, cancellationToken, alreadyAlarmed);
 
-            // Oluşan ID'yi döndür (empty when the reading was not stored)
+            // Empty when the reading was not stored
             return stored ? reading.Id : Guid.Empty;
         }
     }

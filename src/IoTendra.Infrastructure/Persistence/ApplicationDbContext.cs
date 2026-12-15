@@ -46,7 +46,6 @@ namespace IoTendra.Infrastructure.Persistence
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
-            modelBuilder.Ignore<BaseEvent>();
 
             modelBuilder.Entity<SubAccount>()
                 .HasMany(s => s.Users)

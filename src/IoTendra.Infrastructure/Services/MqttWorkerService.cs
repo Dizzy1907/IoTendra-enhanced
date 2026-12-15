@@ -6,7 +6,7 @@ using Microsoft.Extensions.Configuration;
 using MQTTnet;
 using MQTTnet.Client;
 using MQTTnet.Extensions.ManagedClient;
-using MQTTnet.Packets; // <-- BU ÇOK ÖNEMLİ (Filtreler için)
+using MQTTnet.Packets;
 using System.Text;
 using System.Text.Json;
 using IoTendra.Infrastructure.Services.PayloadProcessors;
@@ -37,7 +37,7 @@ namespace IoTendra.Infrastructure.Services
             var topic = e.ApplicationMessage.Topic;
             var payload = Encoding.UTF8.GetString(e.ApplicationMessage.PayloadSegment);
             
-            _logger.LogDebug($"📥 MESAJ YAKALANDI: {topic} | İçerik: {payload}");
+            _logger.LogDebug("Message on {Topic}: {Payload}", topic, payload);
 
             try
             {
@@ -57,7 +57,7 @@ namespace IoTendra.Infrastructure.Services
 
                     if (!root.TryGetAnyCase("DeviceName", out var deviceNameElement) || deviceNameElement.GetString() == null)
                     {
-                        _logger.LogWarning("Gelen MQTT mesajında 'DeviceName' bulunamadı.");
+                        _logger.LogWarning("MQTT message without a 'DeviceName'.");
                         return;
                     }
                     var deviceName = deviceNameElement.GetString()!;
@@ -78,23 +78,23 @@ namespace IoTendra.Infrastructure.Services
 
                     if (!commands.Any())
                     {
-                        _logger.LogWarning($"'{deviceName}' cihazından gelen mesaj için uygun bir işlemci bulunamadı.");
+                        _logger.LogWarning("No processor understands the message from {Device}.", deviceName);
                         return;
                     }
                         
-                    // Tüm komutları işle
+                    // Handle every command
                     await ReadingBatch.SendAllAsync(commands, async command =>
                     {
                         var id = await mediator.Send(command);
                         if (id != Guid.Empty)
-                            _logger.LogDebug($"✅ Veritabanına Yazıldı. ID: {id}, Cihaz: {command.DeviceName}, Değer: {command.Value} {command.Unit}");
+                            _logger.LogDebug("Stored {Id}: {Device} = {Value} {Unit}", id, command.DeviceName, command.Value, command.Unit);
                         return id;
-                    }, (command, ex) => _logger.LogError($"❌ Okuma işlenemedi ({command.DeviceName}): {ex.Message}"));
+                    }, (command, ex) => _logger.LogError(ex, "Reading from {Device} failed", command.DeviceName));
                 }
             }
             catch (Exception ex)
             {
-                _logger.LogError($"❌ Mesaj İşleme Hatası: {ex.Message}");
+                _logger.LogError(ex, "MQTT message failed");
             }
         }
         
@@ -112,22 +112,19 @@ namespace IoTendra.Infrastructure.Services
             await scope.ServiceProvider.GetRequiredService<IDeviceCommands>().ReportAsync(deviceTopic, on, commandId);
         }
 
-        // MQTT mesajı için DTO sınıfı - ARTIK KULLANILMIYOR
-        // private class SensorDataDto ...
 
         protected override async Task ExecuteAsync(CancellationToken stoppingToken)
         {
-            _logger.LogInformation("🚀 MQTT Servisi Başlatılıyor...");
+            _logger.LogInformation("MQTT service starting");
 
-            // Mesaj olayını bağla
+            // Messages
             _mqttClient.ApplicationMessageReceivedAsync += HandleMessage;
 
-            // Bağlantı olaylarını bağla
+            // Connection events
             _mqttClient.ConnectedAsync += async e => 
             {
-                _logger.LogInformation("🔗 Broker'a Bağlanıldı! Abonelikler yenileniyor...");
+                _logger.LogInformation("Connected to the broker; subscribing");
                 
-                // --- KESİN ÇÖZÜM: Topic Filter Builder Kullanımı ---
                 await _mqttClient.SubscribeAsync(new List<MqttTopicFilter>
                 {
                     new MqttTopicFilterBuilder()
@@ -140,13 +137,13 @@ namespace IoTendra.Infrastructure.Services
                         .Build()
                 });
 
-                _logger.LogInformation("👂 Abonelik Tamamlandı: home/sensors/#");
+                _logger.LogInformation("Subscribed to home/sensors/#");
             };
 
             _mqttClient.ConnectingFailedAsync += async e => 
-                _logger.LogError($"❌ Bağlantı Başarısız: {e.Exception.Message}");
+                _logger.LogError(e.Exception, "Broker connection failed");
 
-            // Ayarlar
+            // Settings
             var mqttHost = _configuration["Mqtt:Host"] ?? "127.0.0.1";
             var mqttPort = int.Parse(_configuration["Mqtt:Port"] ?? "1883");
             var mqttUsername = _configuration["Mqtt:Username"] ?? "admin";
@@ -163,7 +160,7 @@ namespace IoTendra.Infrastructure.Services
 
             await _mqttClient.StartAsync(options);
 
-            // Servisi canlı tut
+            // Keep the service running
             while (!stoppingToken.IsCancellationRequested)
             {
                 await Task.Delay(1000, stoppingToken);

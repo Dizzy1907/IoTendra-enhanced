@@ -46,6 +46,13 @@ You need the .NET 8 SDK, Node.js and Docker Desktop. The broker passwords and th
 - [MQTT and rules reference](docs/MQTT.md): message formats, alarms, device commands
 - [Arduino guide](arduino/README.md): sketches and wiring
 
+## Code conventions
+
+- The web layer (`Api`) stays thin: a change with real rules goes in a MediatR handler in `Application`. Simple reads and edits may use `IApplicationDbContext` in the controller.
+- An error is answered as `{ "message": "..." }`, in English.
+- The signed-in person's ID is `User.UserId()`.
+- Style is set in `.editorconfig`.
+
 ## Project layout
 
 ```

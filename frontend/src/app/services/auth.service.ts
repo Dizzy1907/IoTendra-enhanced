@@ -44,8 +44,8 @@ export interface CompleteActivationRequest {
 }
 
 /**
- * Backend bazen token/role gibi ekstra alanlar döndürebilir.
- * Bu yüzden response'u esnek tutuyoruz.
+ * The backend may send extra fields, such as token or role,
+ * so the response type is kept loose.
  */
 export type AuthResponse = {
   status?: string; // SUCCESS or FIRST_LOGIN_REQUIRED

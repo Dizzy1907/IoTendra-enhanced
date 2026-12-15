@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 using IoTendra.Application.Common.Interfaces;
 using IoTendra.Application.Features.Readings.Commands;
@@ -9,7 +10,7 @@ namespace IoTendra.Infrastructure.Services.PayloadProcessors
         public string SensorDataKey => "Door";
         public string Unit => "bool";
 
-        public bool TryProcess(JsonElement sensorData, string deviceName, out CreateReadingCommand? command)
+        public bool TryProcess(JsonElement sensorData, string deviceName, [NotNullWhen(true)] out CreateReadingCommand? command)
         {
             command = null;
             if (sensorData.TryGetAnyCase(SensorDataKey, out var property))

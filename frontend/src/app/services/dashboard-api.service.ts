@@ -5,7 +5,7 @@ import { Observable, of, BehaviorSubject } from 'rxjs';
 import type { SafetyReading } from '../home/alerts';
 
 /**
- * İstersen app.config.ts / app.module.ts tarafında override edebil:
+ * To override it in app.config.ts:
  * providers: [{ provide: API_BASE_URL, useValue: 'http://localhost:5083' }]
  */
 export const API_BASE_URL = new InjectionToken<string>('API_BASE_URL');
@@ -56,7 +56,7 @@ export interface NotificationDto {
 export class DashboardApiService {
   /**
    * Default: http://localhost:5083/api
-   * API_BASE_URL token ile base’i değiştirebilirsin.
+   * The API_BASE_URL token changes the base address.
    */
   private readonly apiRoot: string;
 

@@ -101,7 +101,7 @@ namespace IoTendra.Api.Controllers
         public async Task<ActionResult> Assign(Guid id, [FromBody] AssignDeviceRequestDto request)
         {
             var success = await _mediator.Send(new AssignDeviceCommand(id, request.SubAccountId));
-            if (!success) return BadRequest("Assignment failed.");
+            if (!success) return BadRequest(new { message = "Assignment failed." });
             
             return Ok(new { message = "Device assigned successfully" });
         }
@@ -111,7 +111,7 @@ namespace IoTendra.Api.Controllers
         public async Task<ActionResult> Unassign(Guid id)
         {
             var success = await _mediator.Send(new UnassignDeviceCommand(id));
-            if (!success) return BadRequest("Unassignment failed.");
+            if (!success) return BadRequest(new { message = "Unassignment failed." });
             
             return Ok(new { message = "Device unassigned successfully" });
         }
@@ -139,7 +139,7 @@ namespace IoTendra.Api.Controllers
         public async Task<ActionResult> Rename(Guid id, [FromBody] RenameDeviceRequestDto request)
         {
             var success = await _mediator.Send(new RenameDeviceCommand(id, request.NewName));
-            if (!success) return BadRequest("Could not rename device. Each device needs its own name.");
+            if (!success) return BadRequest(new { message = "Could not rename device. Each device needs its own name." });
             
             return Ok(new { message = "Device renamed successfully" });
         }
@@ -149,7 +149,7 @@ namespace IoTendra.Api.Controllers
         public async Task<ActionResult> UpdateSensorType(Guid id, [FromBody] UpdateSensorTypeRequestDto request)
         {
             var success = await _mediator.Send(new UpdateSensorTypeCommand(id, request.SensorType));
-            if (!success) return BadRequest("Could not update sensor type.");
+            if (!success) return BadRequest(new { message = "Could not update sensor type." });
             
             return Ok(new { message = "Sensor type updated successfully" });
         }

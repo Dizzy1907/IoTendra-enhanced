@@ -4,8 +4,7 @@
 
 | File | What it does |
 |---|---|
-| `IoTendra_Arduino.ino` | Door servo, night light and alarm buzzer |
-| `IoTendra_Arduino_Complete.ino` | The same, plus BME280, motion and light sensors. Drives a continuous rotation servo |
+| `IoTendra_Arduino_Complete.ino` | The board program: door servo (continuous rotation), night light, alarm buzzer, BME280, motion and light sensors |
 | `Servo_Test_Calibration.ino` | Finds the speed and time for a quarter turn of a continuous rotation servo |
 | `HC_SR04_Test.ino` | Checks an ultrasonic distance sensor |
 
@@ -13,11 +12,11 @@ Open one sketch at a time in the Arduino IDE; each needs its own folder with the
 
 ## Libraries
 
-Install from **Sketch > Include Library > Manage Libraries**: `PubSubClient`, `ArduinoJson`, `ESP32Servo`. The complete sketch also needs `Adafruit BME280` and `Adafruit Unified Sensor`.
+Install from **Sketch > Include Library > Manage Libraries**: `PubSubClient`, `ArduinoJson`, `ESP32Servo`, `Adafruit BME280` and `Adafruit Unified Sensor`.
 
 ## Settings to change
 
-At the top of the sketch:
+At the top of the board program:
 
 ```cpp
 const char* WIFI_SSID = "YOUR_WIFI_SSID";
@@ -31,29 +30,29 @@ const char* MQTT_PASSWORD = "BOARD_PASSWORD";
 
 ## Match the board to the app
 
-**Devices.** The sketches listen for a door and a night light:
+**Devices.** The board program listens for a door and a night light:
 
 ```cpp
-const char* TOPIC_DOOR_COMMAND = "home/commands/hall/door/1";
-const char* TOPIC_NIGHTLIGHT_COMMAND = "home/commands/parent_bedroom/light/3";
+const char* TOPIC_DOOR_CMD = "home/commands/hall/door/1";
+const char* TOPIC_NIGHTLIGHT_CMD = "home/commands/parent_bedroom/light/3";
 ```
 
-(The complete sketch calls them `TOPIC_DOOR_CMD` and `TOPIC_NIGHTLIGHT_CMD`.) Add the two devices in the app, then replace the part after `home/commands/` with each device's **Board address** from Settings > Devices.
+Add the two devices in the app, then replace the part after `home/commands/` with each device's **Board address** from Settings > Devices.
 
-**Sensors** (complete sketch). Add sensors named exactly `Temperature Sensor`, `Humidity Sensor`, `Light Sensor` and `Motion Sensor`, or change the names in the sketch.
+**Sensors.** Add sensors named exactly `Temperature Sensor`, `Humidity Sensor`, `Light Sensor` and `Motion Sensor`, or change the names in the sketch.
 
-Smoke and water leak sensors are not in these sketches. The [MQTT reference](../docs/MQTT.md) gives the message format and how often to send it.
+Smoke and water leak sensors are not in this program. The [MQTT reference](../docs/MQTT.md) gives the message format and how often to send it.
 
 ## Wiring
 
 | ESP32 pin | Part | Used by |
 |---|---|---|
-| GPIO 13 | Servo signal | both |
-| GPIO 12 | LED, through a 220 Ω resistor | both |
-| GPIO 14 | Active buzzer (+) | both |
-| GPIO 21 / 22 | BME280 SDA / SCL | complete |
-| GPIO 27 | PIR motion sensor output | complete |
-| GPIO 34 | Light sensor (LDR) voltage divider | complete |
+| GPIO 13 | Servo signal | board program |
+| GPIO 12 | LED, through a 220 Ω resistor | board program |
+| GPIO 14 | Active buzzer (+) | board program |
+| GPIO 21 / 22 | BME280 SDA / SCL | board program |
+| GPIO 27 | PIR motion sensor output | board program |
+| GPIO 34 | Light sensor (LDR) voltage divider | board program |
 | GPIO 32 / 33 | HC-SR04 TRIG / ECHO | distance test |
 
 Light sensor divider:

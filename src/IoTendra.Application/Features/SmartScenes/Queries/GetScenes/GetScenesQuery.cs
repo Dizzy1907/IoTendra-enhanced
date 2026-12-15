@@ -59,7 +59,7 @@ namespace IoTendra.Application.Features.SmartScenes.Queries.GetScenes
                     CronExpression = s.CronExpression,
                     TargetDeviceId = s.TargetDeviceId,
                     ActionCommand = s.ActionCommand,
-                    ConfigJson = s.ConfigJson,
+                    ConfigJson = s.ConfigJson ?? "{}",
                     AllowedRoleIds = s.GetAllowedRoleIds()
                 }).ToList();
             

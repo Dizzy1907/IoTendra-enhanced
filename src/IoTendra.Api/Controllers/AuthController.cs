@@ -1,3 +1,4 @@
+using IoTendra.Api.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Authorization;
 using MediatR;
@@ -63,16 +64,16 @@ namespace IoTendra.Api.Controllers
             }
             catch (IoTendra.Application.Common.Exceptions.UnauthorizedException ex)
             {
-                return Unauthorized(new { success = false, message = ex.Message });
+                return Unauthorized(new { message = ex.Message });
             }
             catch (IoTendra.Application.Common.Exceptions.ValidationException ex)
             {
-                return BadRequest(new { success = false, message = ex.Message });
+                return BadRequest(new { message = ex.Message });
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Login error");
-                return StatusCode(500, new { success = false, message = "An error occurred during login" });
+                return StatusCode(500, new { message = "An error occurred during login" });
             }
         }
 
@@ -81,16 +82,16 @@ namespace IoTendra.Api.Controllers
         [Authorize]
         public IActionResult Refresh([FromServices] IJwtTokenGenerator jwt)
         {
-            var id = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+            var id = User.UserId();
             var email = User.FindFirst(System.Security.Claims.ClaimTypes.Email)?.Value;
             var name = User.FindFirst(System.Security.Claims.ClaimTypes.Name)?.Value;
             var role = User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value;
             var stamp = User.FindFirst(IoTendra.Application.Common.PasswordStamp.Claim)?.Value;
-            if (id == null || email == null || name == null || role == null || stamp == null) return Unauthorized();
+            if (id == Guid.Empty || email == null || name == null || role == null || stamp == null) return Unauthorized();
             // A session can be renewed for 30 days after the real sign-in, then the person logs in again.
             var since = long.TryParse((User.FindFirst("sid_iat") ?? User.FindFirst("iat"))?.Value, out var s) ? s : 0;
             if (DateTimeOffset.UtcNow.ToUnixTimeSeconds() - since > 30L * 24 * 3600) return Unauthorized();
-            return Ok(new { token = jwt.GenerateToken(id, email, name, role, stamp, since) });
+            return Ok(new { token = jwt.GenerateToken(id.ToString(), email, name, role, stamp, since) });
         }
 
         [HttpPost("initiate-activation")]
@@ -125,7 +126,7 @@ namespace IoTendra.Api.Controllers
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error initiating activation for {Email}", request.Email);
-                return StatusCode(500, new { success = false, message = "Failed to send activation code. Please try again." });
+                return StatusCode(500, new { message = "Failed to send activation code. Please try again." });
             }
         }
 
@@ -136,7 +137,7 @@ namespace IoTendra.Api.Controllers
             try
             {
                 if (CodeFailures.IsLocked(CodeKey(request.Email), DateTime.UtcNow))
-                    return BadRequest(new { success = false, message = "Too many wrong codes. Try again in 15 minutes." });
+                    return BadRequest(new { message = "Too many wrong codes. Try again in 15 minutes." });
 
                 // Find user by email
                 var user = await _context.Users
@@ -145,13 +146,13 @@ namespace IoTendra.Api.Controllers
                 if (user == null)
                 {
                     CodeFailures.Failed(CodeKey(request.Email), DateTime.UtcNow);
-                    return BadRequest(new { success = false, message = "Invalid email or activation code." });
+                    return BadRequest(new { message = "Invalid email or activation code." });
                 }
 
                 // Check if user is in pending activation state
                 if (user.State != UserState.Pending_Activation)
                 {
-                    return BadRequest(new { success = false, message = "This account is already activated." });
+                    return BadRequest(new { message = "This account is already activated." });
                 }
 
                 // Verify activation code
@@ -159,20 +160,19 @@ namespace IoTendra.Api.Controllers
                     || !CryptographicOperations.FixedTimeEquals(System.Text.Encoding.UTF8.GetBytes(user.ActivationCode), System.Text.Encoding.UTF8.GetBytes(request.Code)))
                 {
                     CodeFailures.Failed(CodeKey(request.Email), DateTime.UtcNow);
-                    return BadRequest(new { success = false, message = "Invalid activation code." });
+                    return BadRequest(new { message = "Invalid activation code." });
                 }
 
                 // Check if code is expired
                 if (user.ActivationCodeExpires.HasValue && user.ActivationCodeExpires.Value < DateTime.UtcNow)
                 {
-                    return BadRequest(new { success = false, message = "Activation code has expired. Please request a new one." });
+                    return BadRequest(new { message = "Activation code has expired. Please request a new one." });
                 }
 
                 // Validate password strength (using injected validator - DIP compliant)
                 if (!_passwordValidator.IsStrong(request.NewPassword))
                 {
                     return BadRequest(new {
-                        success = false,
                         message = _passwordValidator.GetRequirementsMessage()
                     });
                 }
@@ -190,7 +190,7 @@ namespace IoTendra.Api.Controllers
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error completing activation for {Email}", request.Email);
-                return StatusCode(500, new { success = false, message = "Failed to activate account. Please try again." });
+                return StatusCode(500, new { message = "Failed to activate account. Please try again." });
             }
         }
 

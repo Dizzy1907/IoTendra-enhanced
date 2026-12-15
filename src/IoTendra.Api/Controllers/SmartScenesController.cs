@@ -1,3 +1,4 @@
+using IoTendra.Api.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Authorization;
@@ -24,9 +25,7 @@ namespace IoTendra.Api.Controllers
         [HttpGet]
         public async Task<ActionResult<List<SmartSceneDto>>> GetAll()
         {
-            var userIdClaim = User.FindFirst("userId") ?? User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier);
-            var userId = userIdClaim != null ? Guid.Parse(userIdClaim.Value) : Guid.Empty;
-            
+            var userId = User.UserId();
             var result = await _mediator.Send(new IoTendra.Application.Features.SmartScenes.Queries.GetScenes.GetScenesQuery(userId));
             return Ok(result);
         }
@@ -92,7 +91,7 @@ namespace IoTendra.Api.Controllers
         private async Task<bool> HiddenFromMeAsync(Guid id, IoTendra.Application.Common.Interfaces.IApplicationDbContext db)
         {
             if (User.IsInRole("Admin")) return false;
-            var userId = Guid.Parse(User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)!.Value);
+            var userId = User.UserId();
             var user = await db.Users.Include(u => u.UserRole).FirstOrDefaultAsync(u => u.Id == userId);
             var scene = await db.SmartScenes.FindAsync(id);
             return scene != null && (user?.UserRole == null || !scene.IsVisibleTo(user.UserRole));
@@ -102,7 +101,7 @@ namespace IoTendra.Api.Controllers
         public async Task<ActionResult> Toggle(Guid id, [FromBody] ToggleSmartSceneRequestDto request)
         {
             var success = await _mediator.Send(new IoTendra.Application.Features.SmartScenes.Commands.ToggleScene.ToggleSceneCommand(id, request.IsEnabled,
-                Guid.Parse(User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)!.Value)));
+                User.UserId()));
             if (!success) return NotFound();
             return Ok(new { id, isEnabled = request.IsEnabled });
         }

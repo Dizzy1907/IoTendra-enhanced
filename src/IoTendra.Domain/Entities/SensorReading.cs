@@ -1,4 +1,3 @@
-// Dosya: src/IoTendra.Domain/Entities/SensorReading.cs
 
 using IoTendra.Domain.Common;
 

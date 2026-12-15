@@ -35,18 +35,18 @@ namespace IoTendra.Api.Controllers
         }
 
         /// <summary>
-        /// Yeni sensör verisi ekle
+        /// Saves a sensor reading
         /// </summary>
         [HttpPost]
         [Authorize(Roles = "Admin")]
         public async Task<ActionResult<Guid>> Create(CreateReadingCommand command)
         {
             var id = await _mediator.Send(command);
-            return Ok(new { id, message = "Sensör verisi başarıyla kaydedildi" });
+            return Ok(new { id, message = "Reading saved" });
         }
 
         /// <summary>
-        /// Cihaza göre sensör verilerini getir
+        /// Readings of one device
         /// </summary>
         [HttpGet("device/{deviceName}")]
         public async Task<ActionResult> GetByDevice(string deviceName, [FromQuery] double hours = 24)
@@ -58,7 +58,7 @@ namespace IoTendra.Api.Controllers
             
             // Someone else's sensor looks the same as a missing one.
             if (device == null || !await _permissions.CanAccessDeviceAsync(_currentUser.UserId, device.Id))
-                return NotFound($"Device '{deviceName}' not found");
+                return NotFound(new { message = $"Device '{deviceName}' not found" });
 
             hours = Math.Clamp(hours, 1, 168);
             var since = DateTime.UtcNow.AddHours(-hours);
@@ -72,7 +72,7 @@ namespace IoTendra.Api.Controllers
         }
 
         /// <summary>
-        /// Son sensör verilerini getir (her cihazdan son veri)
+        /// The latest reading of every device
         /// </summary>
         /// <summary>
         /// Latest value of every smoke and water leak sensor, for every signed-in user: these are shown to

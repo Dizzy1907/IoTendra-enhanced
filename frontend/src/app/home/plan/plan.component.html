@@ -1,0 +1,146 @@
+<div class="editor" (pointermove)="onPointerMove($event)" (pointerup)="onPointerUp($event)" (pointercancel)="cancelDrag()">
+  <div
+    #grid
+    class="plan"
+    [class.is-editing]="editing()"
+    [class.is-reshaping]="!!reshaping()"
+    role="group"
+    [attr.aria-label]="editing() ? 'Floor plan, editing layout' : 'Floor plan'"
+    (keydown)="onKey($event)"
+  >
+    @for (room of placed(); track room.id) {
+      <button
+        #roomBtn
+        type="button"
+        class="room"
+        [attr.data-id]="room.id"
+        [class.is-lit]="!editing() && lit().has(room.id)"
+        [class.is-selected]="!editing() && room.id === selectedId()"
+        [class.is-dragging]="drag()?.room?.id === room.id && !!ghost()"
+        [class.is-shaped]="!!room.cells"
+        [style.grid-column]="room.rect!.x + 1 + ' / span ' + room.rect!.w"
+        [style.grid-row]="room.rect!.y + 1 + ' / span ' + room.rect!.h"
+        [attr.aria-label]="editing() ? editName(room) : accessibleName(room)"
+        [attr.aria-pressed]="editing() ? null : room.id === selectedId()"
+        [attr.aria-describedby]="editing() ? helpId : null"
+        [tabindex]="editing() || room.id === tabStop() ? 0 : -1"
+        (focus)="focused.set(room.id)"
+        (pointerdown)="startDrag($event, room, 'move'); holdStart(room.id)"
+        (pointerup)="holdEnd()"
+        (pointerleave)="holdEnd()"
+        (pointercancel)="holdEnd()"
+        (contextmenu)="holding && $event.preventDefault()"
+        (click)="onRoomClick(room.id)"
+      >
+        @if (room.cells) {
+          <svg class="shape" aria-hidden="true" preserveAspectRatio="none" [attr.viewBox]="'0 0 ' + room.rect!.w + ' ' + room.rect!.h">
+            <path fill-rule="evenodd" [attr.d]="outline(room)" />
+          </svg>
+        }
+        <span
+          class="label"
+          [style.left.%]="box(room).x"
+          [style.top.%]="box(room).y"
+          [style.width.%]="box(room).w"
+          [style.height.%]="box(room).h"
+        >
+          <span class="name">{{ room.name }}</span>
+          @if (editing()) {
+            <span class="summary">{{ room.cells ? 'Custom shape' : room.rect!.w + ' × ' + room.rect!.h }}</span>
+          } @else {
+            @if (summaries()[room.id]) {
+              <span class="summary">{{ summaries()[room.id] }}</span>
+            }
+            @if (lit().has(room.id)) {
+              <span class="lamp" aria-hidden="true"></span>
+              <span class="cb-lit" aria-hidden="true">Lights on</span>
+            }
+          }
+        </span>
+        @if (editing() && !room.cells) {
+          <span class="handle" aria-hidden="true" (pointerdown)="startDrag($event, room, 'resize'); $event.stopPropagation()"></span>
+        }
+      </button>
+    }
+    @if (reshaping(); as rid) {
+      <div class="cells" role="group" [attr.aria-label]="'Squares of ' + roomName(rid) + '. Press a square to add it to the room or take it away.'" (keydown)="onCellKey($event)">
+        @for (c of allSquares; track c) {
+          <button
+            type="button"
+            class="cell"
+            [attr.data-c]="c"
+            [class.is-mine]="mine().has(c)"
+            [class.is-other]="others().has(c)"
+            [attr.aria-label]="squareName(c)"
+            [attr.aria-pressed]="mine().has(c)"
+            [tabindex]="c === cellStop() ? 0 : -1"
+            (focus)="cellStop.set(c)"
+            (click)="onSquare(c)"
+          ></button>
+        }
+      </div>
+    }
+    @if (editing()) {
+      <div class="lines" aria-hidden="true"></div>
+      @if (ghost(); as g) {
+        <div
+          class="ghost"
+          [class.is-blocked]="!g.ok"
+          [style.grid-column]="g.rect.x + 1 + ' / span ' + g.rect.w"
+          [style.grid-row]="g.rect.y + 1 + ' / span ' + g.rect.h"
+          aria-hidden="true"
+        >
+          @if (!g.ok) {
+            <span class="ghost-note"><ui-icon name="alert" [size]="14" /><span class="ghost-text">{{ g.note }}</span></span>
+          }
+        </div>
+      }
+    }
+  </div>
+
+  @if (editing()) {
+    <aside class="tray" aria-label="Layout tools">
+      <p class="help" [id]="helpId">
+        Drag a room to move it, or drag its corner to resize. Arrow keys move the focused room; Shift with arrow keys resizes it.
+        For a shape that is not a box, pick a room, press Reshape room, then click squares to add or remove them.
+        Rooms can't overlap, so make space first.
+      </p>
+      <button
+        ui-button
+        variant="secondary"
+        type="button"
+        [attr.aria-pressed]="!!reshaping()"
+        [disabled]="!reshaping() && !reshapeTarget()"
+        (click)="toggleReshape()"
+      >{{ reshaping() ? 'Done reshaping' : 'Reshape room' }}</button>
+      <p class="status" [class.is-blocked]="statusBlocked()" role="status">
+        @if (statusBlocked()) {
+          <ui-icon name="alert" [size]="16" />
+        }
+        {{ status() }}
+      </p>
+      <h3 class="tray-title">Not on the plan</h3>
+      @if (unplaced().length) {
+        <ul class="chips">
+          @for (room of unplaced(); track room.id) {
+            <li>
+              <button
+                ui-button
+                type="button"
+                class="chip"
+                [attr.aria-label]="'Add ' + room.name + ' to the plan'"
+                (pointerdown)="startDrag($event, room, 'add')"
+                (click)="onChipClick(room)"
+              >
+                <ui-icon name="plus" [size]="16" />
+                {{ room.name }}
+              </button>
+            </li>
+          }
+        </ul>
+      } @else {
+        <p class="empty">Every room is on the plan.</p>
+      }
+    </aside>
+  }
+</div>

@@ -48,6 +48,13 @@ Ayrıntılı belgeler İngilizcedir.
 - [MQTT ve kural referansı](docs/MQTT.md): mesaj biçimleri, alarmlar, cihaz komutları
 - [Arduino rehberi](arduino/README.md): kodlar ve kablolama
 
+## Kod kuralları
+
+- Web katmanı (`Api`) ince kalır: gerçek kuralı olan bir değişiklik `Application` içindeki bir MediatR işleyicisine yazılır. Basit okuma ve düzenlemeler denetleyicide `IApplicationDbContext` kullanabilir.
+- Hatalar İngilizce olarak `{ "message": "..." }` biçiminde döner.
+- Oturum açan kişinin kimliği `User.UserId()` ile alınır.
+- Biçim kuralları `.editorconfig` dosyasındadır.
+
 ## Klasör yapısı
 
 ```

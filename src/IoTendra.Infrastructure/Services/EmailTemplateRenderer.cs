@@ -32,13 +32,13 @@ namespace IoTendra.Infrastructure.Services
 
             return $@"
                 <div style='font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;'>
-                    <h2 style='color: #3b82f6;'>Merhaba {safeUserName},</h2>
-                    <p>IoTendra hesabınız için aktivasyon kodunuz:</p>
+                    <h2 style='color: #3b82f6;'>Hello {safeUserName},</h2>
+                    <p>Your IoTendra activation code:</p>
                     <div style='text-align: center; margin: 30px 0;'>
                         <span style='font-size: 32px; font-weight: bold; color: #3b82f6; background: #f1f5f9; padding: 20px 40px; border-radius: 8px; display: inline-block;'>{safeCode}</span>
                     </div>
-                    <p style='color: #ef4444;'><strong>Bu kod 15 dakika içinde geçerliliğini yitirecektir.</strong></p>
-                    <p>İyi günler,<br><strong>IoTendra Ekibi</strong></p>
+                    <p style='color: #ef4444;'><strong>This code stops working after 15 minutes.</strong></p>
+                    <p>Regards,<br><strong>The IoTendra team</strong></p>
                 </div>
             ";
         }

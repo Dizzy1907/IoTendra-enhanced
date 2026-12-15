@@ -24,7 +24,7 @@ namespace IoTendra.Api.Controllers
         public async Task<IActionResult> GetSubAccounts()
         {
             // Get current user to check permissions
-            var userId = Guid.Parse(User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? Guid.Empty.ToString());
+            var userId = User.UserId();
             var permissionService = HttpContext.RequestServices.GetRequiredService<IPermissionService>();
             
             // Get accessible room IDs for this user
@@ -50,14 +50,26 @@ namespace IoTendra.Api.Controllers
             return Ok(subAccounts);
         }
 
+        private async Task<string?> CheckNameAsync(string name, Guid? except)
+        {
+            if (name.Length is < 1 or > 60) return "Give the room a name of 1 to 60 characters.";
+            var lower = name.ToLowerInvariant();
+            return await _context.SubAccounts.AnyAsync(s => s.Name.ToLower() == lower && s.Id != except)
+                ? "A room with this name already exists."
+                : null;
+        }
+
         [HttpPost]
         [Authorize(Roles = "Admin")]
         public async Task<IActionResult> CreateSubAccount([FromBody] CreateSubAccountRequest request)
         {
+            var name = request.Name?.Trim() ?? "";
+            if (await CheckNameAsync(name, null) is string problem) return BadRequest(new { message = problem });
+
             var subAccount = new SubAccount
             {
                 Id = Guid.NewGuid(),
-                Name = request.Name,
+                Name = name,
                 Description = request.Description,
                 CreatedAt = DateTime.UtcNow
             };
@@ -77,7 +89,9 @@ namespace IoTendra.Api.Controllers
 
             if (subAccount == null) return NotFound();
 
-            subAccount.Name = request.Name;
+            var name = request.Name?.Trim() ?? "";
+            if (await CheckNameAsync(name, id) is string problem) return BadRequest(new { message = problem });
+            subAccount.Name = name;
             subAccount.Description = request.Description;
 
             await _context.SaveChangesAsync(CancellationToken.None);

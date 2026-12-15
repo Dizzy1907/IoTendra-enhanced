@@ -3,12 +3,12 @@ using Microsoft.AspNetCore.SignalR;
 
 namespace IoTendra.Api.Hubs
 {
-    // Frontend buraya bağlanacak
+    // The web app connects here.
     [Authorize] // alarms go to signed-in users only
     public class IotHub : Hub
     {
-        // Şimdilik boş kalabilir.
-        // Frontend sadece dinleyici (Listener) olacak, bize veri göndermeyecek.
-        // Biz Backend'den Frontend'e "Push" yapacağız.
+        // Empty on purpose:
+        // clients only listen; they send nothing.
+        // The server pushes to them.
     }
 }

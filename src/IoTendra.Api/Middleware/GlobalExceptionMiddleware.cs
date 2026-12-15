@@ -39,7 +39,7 @@ namespace IoTendra.Api.Middleware
             var response = new
             {
                 statusCode = context.Response.StatusCode,
-                message = "Bir hata oluştu. Lütfen daha sonra tekrar deneyiniz.",
+                message = "Something went wrong. Please try again later.",
                 detail = _env.IsDevelopment() ? exception.Message : "An unexpected error occurred."
             };
 

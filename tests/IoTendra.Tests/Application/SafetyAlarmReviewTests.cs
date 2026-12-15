@@ -5,7 +5,6 @@ using IoTendra.Api.Services;
 using IoTendra.Application.Common.Interfaces;
 using IoTendra.Application.Features.Readings;
 using IoTendra.Application.Common.Services;
-using IoTendra.Application.Features.Readings;
 using IoTendra.Application.Features.Readings.Commands;
 using IoTendra.Domain.Entities;
 using IoTendra.Infrastructure.Persistence;

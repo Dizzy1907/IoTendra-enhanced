@@ -1,0 +1,131 @@
+<a class="skip" href="#main" (click)="skip($event)">Skip to content</a>
+
+<header class="bar">
+  <a class="name" [routerLink]="['/', role(), 'home']">IoTendra</a>
+
+  <nav class="pages" aria-label="Pages">
+    @for (item of items(); track item.path) {
+      <a
+        class="page"
+        [routerLink]="['/', role(), item.path]"
+        routerLinkActive="is-active"
+        ariaCurrentWhenActive="page"
+      >
+        <ui-icon [name]="icon(item.icon)" [size]="18" />
+        {{ item.label }}
+      </a>
+    }
+  </nav>
+
+  <div class="tools">
+    <button ui-button variant="ghost" icon-only type="button" aria-label="Search (press /)" aria-keyshortcuts="/" (click)="paletteOpen.set(true)">
+      <ui-icon name="search" />
+    </button>
+    <button
+      ui-button
+      variant="ghost"
+      type="button"
+      class="bell"
+      [attr.aria-label]="unread() ? 'Notifications, ' + unread() + ' unread' : 'Notifications'"
+      (click)="notesOpen.set(true)"
+    >
+      <ui-icon name="bell" />
+      @if (unread()) {
+        <span class="count num" aria-hidden="true">{{ unread() > 99 ? '99+' : unread() }}</span>
+      }
+    </button>
+
+    <div class="menu-wrap" #menuWrap (focusout)="onMenuFocusOut($event)">
+      <button
+        ui-button
+        variant="ghost"
+        type="button"
+        class="me"
+        [attr.aria-expanded]="menuOpen()"
+        aria-controls="profile-menu"
+        [attr.aria-label]="'Account menu, ' + userName()"
+        (click)="menuOpen.set(!menuOpen())"
+      >
+        <span class="avatar" aria-hidden="true">{{ initial() }}</span>
+        <span class="me-name">{{ userName() }}</span>
+        <ui-icon name="chevron" [size]="16" class="chev" />
+      </button>
+
+      @if (menuOpen()) {
+        <div class="menu" id="profile-menu">
+          <div class="who">
+            <span class="who-name">{{ userName() }}</span>
+            <span class="who-role">{{ role() }}</span>
+          </div>
+          <a class="item" [routerLink]="['/', role(), 'profile']" (click)="closeMenu()">
+            <ui-icon name="user" [size]="16" />
+            Profile
+          </a>
+          <a class="item" [routerLink]="['/', role(), 'support']" (click)="closeMenu()">
+            <ui-icon name="help" [size]="16" />
+            Support
+          </a>
+          <div class="mode">
+            <ui-segmented label="Appearance" [options]="modes" [value]="theme.effectiveMode()" (valueChange)="setMode($event)" />
+          </div>
+          <button type="button" class="item" (click)="logout()">
+            <ui-icon name="logout" [size]="16" />
+            Log out
+          </button>
+        </div>
+      }
+    </div>
+  </div>
+</header>
+
+<main id="main" class="main" [class.has-stack]="stack().length > 0" tabindex="-1" #main>
+  <router-outlet />
+</main>
+
+<nav class="tabs" aria-label="Pages">
+  @for (item of items(); track item.path) {
+    <a
+      class="tab"
+      [routerLink]="['/', role(), item.path]"
+      routerLinkActive="is-active"
+      ariaCurrentWhenActive="page"
+    >
+      <span class="tab-icon"><ui-icon [name]="icon(item.icon)" /></span>
+      {{ item.label }}
+    </a>
+  }
+</nav>
+
+<app-command-palette [role]="role()" [isAdmin]="isAdminUser()" [(open)]="paletteOpen" />
+
+<app-notification-stack [items]="stack()" [away]="notesOpen()" (dismiss)="dismissStack($event)" (snooze)="snoozeStack($event)" (dismissAll)="clearAll()" (openList)="notesOpen.set(true)" />
+
+<ui-sheet heading="Notifications" [open]="notesOpen()" (close)="notesOpen.set(false)">
+  @if (notes().length) {
+    <ul class="notes">
+      @for (n of notes(); track n.id) {
+        <li class="note" [class.is-alert]="n.type === 'alert'">
+          <div class="note-text">
+            <span class="note-title">
+              @if (n.type === 'alert') {
+                <ui-icon name="alert" [size]="16" label="Alert" />
+              } @else if (n.type === 'warning') {
+                <ui-icon name="warning" [size]="16" label="Warning" />
+              }
+              {{ n.title }}
+              @if (tierLabel(n); as tier) { <span class="note-tier">{{ tier }}</span> }
+            </span>
+            <span class="note-msg">{{ n.message }}</span>
+            <span class="note-time">{{ n.time }}</span>
+          </div>
+          <button ui-button variant="ghost" type="button" (click)="dismiss(n.id)" [attr.aria-label]="'Dismiss ' + n.title">
+            Dismiss
+          </button>
+        </li>
+      }
+    </ul>
+    <button ui-button variant="secondary" type="button" class="clear" (click)="clearAll()">Clear all</button>
+  } @else {
+    <p class="none">No notifications. Alarms and rule alerts show up here.</p>
+  }
+</ui-sheet>

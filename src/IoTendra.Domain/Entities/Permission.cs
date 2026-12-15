@@ -5,21 +5,21 @@ namespace IoTendra.Domain.Entities
 {
     public enum PermissionCategory
     {
-        System,         // Sistem yönetimi
-        User,           // Kullanıcı yönetimi  
-        Device,         // Cihaz yönetimi
-        SubAccount,     // Alt hesap yönetimi
-        Sensor,         // Sensör verileri
-        Control,        // Cihaz kontrolü
+        System,
+        User,
+        Device,
+        SubAccount,
+        Sensor,
+        Control,
         Report,         // Raporlar
-        Profile         // Profil yönetimi
+        Profile
     }
 
     public class Permission : BaseEntity
     {
         [Required]
         [MaxLength(100)]
-        public string Name { get; private set; } // device:view, device:control, user:create
+        public string Name { get; private set; } = null!; // device:view, device:control, user:create
         
         [MaxLength(200)]
         public string? Description { get; private set; }

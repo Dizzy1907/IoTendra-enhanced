@@ -32,7 +32,7 @@ namespace IoTendra.Application.Features.Rules.Queries.GetRules
             {
                 Id = r.Id,
                 Name = r.Name,
-                TriggerDevice = r.TriggerDevice,
+                TriggerDevice = r.TriggerDevice ?? "",
                 Condition = r.Condition,
                 ActionDevice = r.ActionDevice,
                 Action = r.Action,

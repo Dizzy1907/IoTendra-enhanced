@@ -1,3 +1,4 @@
+using IoTendra.Api.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Authorization;
 using MediatR;
@@ -56,7 +57,7 @@ namespace IoTendra.Api.Controllers
             return Ok(result);
         }
 
-        private Guid CurrentUserId => Guid.Parse(User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)!.Value);
+        private Guid CurrentUserId => User.UserId();
 
         [HttpDelete("user/{id}")]
         [Authorize(Roles = "Admin")]

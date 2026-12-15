@@ -22,15 +22,8 @@ namespace IoTendra.Api.Controllers
         [Authorize(Roles = "Admin,Adult")]
         public async Task<IActionResult> ClearBuzzer()
         {
-            try
-            {
-                await _mqttPublisher.PublishAlertAsync(false);
-                return Ok(new { success = true, message = "Buzzer alert cleared" });
-            }
-            catch (Exception ex)
-            {
-                return StatusCode(500, new { success = false, message = ex.Message });
-            }
+            await _mqttPublisher.PublishAlertAsync(false); // a failure is logged and answered by GlobalExceptionMiddleware
+            return Ok(new { success = true, message = "Buzzer alert cleared" });
         }
     }
 }

@@ -151,7 +151,7 @@ export class SettingsRoomsComponent {
     if (this.invalid()) return;
     this.api.create({ name: this.draft.trim() }).subscribe({
       next: room => { this.rooms.update(l => [...l, room]); this.adding.set(false); this.toast.show('Room added'); },
-      error: () => this.toast.show("Couldn't add the room. Try again.", 'error'),
+      error: err => this.toast.show(err.error?.message ?? "Couldn't add the room. Try again.", 'error'),
     });
   }
 
@@ -161,7 +161,7 @@ export class SettingsRoomsComponent {
     // Description is sent back unchanged so renaming never clears it.
     this.api.update(r.id, { name, description: r.description }).subscribe({
       next: () => { this.rooms.update(l => l.map(x => (x.id === r.id ? { ...x, name } : x))); this.editingId.set(null); },
-      error: () => this.toast.show(`Couldn't rename ${r.name}. Try again.`, 'error'),
+      error: err => this.toast.show(err.error?.message ?? `Couldn't rename ${r.name}. Try again.`, 'error'),
     });
   }
 

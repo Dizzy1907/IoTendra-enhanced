@@ -83,7 +83,7 @@ namespace IoTendra.Api.Controllers
             {
                 Id = d.Id.ToString(),
                 Name = d.Name,
-                Room = d.Room
+                Room = d.Room ?? ""
             }).ToList();
             
             return Ok(result);

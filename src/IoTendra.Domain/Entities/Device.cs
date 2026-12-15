@@ -1,4 +1,3 @@
-// Dosya: src/IoTendra.Domain/Entities/Device.cs
 
 using IoTendra.Domain.Common;
 
@@ -19,13 +18,13 @@ namespace IoTendra.Domain.Entities
         public Guid? SubAccountId { get; private set; }
         public virtual SubAccount? SubAccount { get; private set; }
 
-        // Cihazın son görüldüğü zaman (Health check için kritik)
+        // Used by the health checks
         public DateTime? LastSeen { get; private set; }
 
         public Device(string name, string serialNumber, string mqttTopic, DeviceType type, string? room = null, string? sensorType = null)
         {
-            if (string.IsNullOrWhiteSpace(name)) throw new ArgumentException("Cihaz adı boş olamaz.");
-            if (string.IsNullOrWhiteSpace(serialNumber)) throw new ArgumentException("Seri numarası boş olamaz.");
+            if (string.IsNullOrWhiteSpace(name)) throw new ArgumentException("A device needs a name.");
+            if (string.IsNullOrWhiteSpace(serialNumber)) throw new ArgumentException("A device needs a serial number.");
 
             Name = name;
             SerialNumber = serialNumber;
@@ -83,7 +82,7 @@ namespace IoTendra.Domain.Entities
 
     public enum DeviceType
     {
-        Sensor,   // Veri üreten (Sıcaklık, Nem)
-        Actuator  // Komut alan (Röle, Lamba)
+        Sensor,
+        Actuator
     }
 }

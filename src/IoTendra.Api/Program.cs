@@ -1,10 +1,9 @@
-// Dosya: src/IoTendra.Api/Program.cs
 using IoTendra.Application.Common.Services;
 using System.Security.Claims;
 using IoTendra.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using IoTendra.Application.Common.Interfaces;
-using System.Reflection; // Assembly için gerekli
+using System.Reflection;
 using IoTendra.Api.Hubs;
 using IoTendra.Api.Services;
 using IoTendra.Infrastructure.Services.PayloadProcessors;
@@ -19,7 +18,7 @@ using IoTendra.Domain.Entities;
 using AspNetCoreRateLimit;
 using MediatR;
 
-// Serilog Yapılandırması
+// Logging
 Log.Logger = new LoggerConfiguration()
     // ASP.NET's request lines are at Information and print the whole address, including ?access_token= of the live channel.
     .MinimumLevel.Information()
@@ -41,7 +40,7 @@ builder.Services.Configure<IpRateLimitOptions>(builder.Configuration.GetSection(
 builder.Services.AddInMemoryRateLimiting();
 builder.Services.AddSingleton<IRateLimitConfiguration, RateLimitConfiguration>();
 
-// --- 1. CORS Ayarı (Frontend Erişimi İçin) ---
+// --- CORS (lets the web app call the API) ---
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("AllowAngularApp",
@@ -81,10 +80,9 @@ builder.Services.AddCors(options =>
 });
 
 
-// --- 1. Altyapı Servislerinin Kaydı ---
+// --- Infrastructure services ---
 
-// SQLite Veritabanı Bağlantısı (Reference Data: Device, User, AutomationRule)
-// Bağlantı dizesi appsettings.json dosyasından okunmalıdır.
+// SQLite: users, devices, rules.
 // Read when first needed, not here: tests replace it after this line has run.
 static string Sqlite(IServiceProvider services) =>
     services.GetRequiredService<IConfiguration>().GetConnectionString("DefaultConnection") ?? "Data Source=IoTendra_Local.db";
@@ -109,7 +107,7 @@ builder.Services.AddSingleton<IMongoClient>(sp =>
 builder.Services.AddScoped<ISensorReadingRepository, MongoSensorReadingRepository>();
 builder.Services.AddScoped<IAuditLogRepository, MongoAuditLogRepository>();
 
-// Arayüzü somut sınıfa bağla (Dependency Injection)
+// Handlers use the database through its interface.
 builder.Services.AddScoped<IApplicationDbContext>(provider => provider.GetRequiredService<ApplicationDbContext>());
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<IoTendra.Application.Interfaces.ICurrentUserService, IoTendra.Infrastructure.Services.CurrentUserService>();
@@ -118,7 +116,7 @@ builder.Services.AddScoped<IoTendra.Application.Interfaces.ICurrentUserService, 
 builder.Services.AddScoped<IRoleService, IoTendra.Infrastructure.Services.RoleService>();
 builder.Services.AddScoped<IPermissionService, IoTendra.Infrastructure.Services.PermissionService>();
 
-// ==== SENSOR PAYLOAD PROCESSORS - Tüm sensör tipleri için ====
+// One processor per sensor type.
 builder.Services.AddScoped<ISensorPayloadProcessor, TemperatureProcessor>();
 builder.Services.AddScoped<ISensorPayloadProcessor, HumidityProcessor>();
 builder.Services.AddScoped<ISensorPayloadProcessor, IoTendra.Infrastructure.Services.PayloadProcessors.MotionProcessor>();
@@ -131,7 +129,7 @@ builder.Services.AddScoped<ISensorPayloadProcessor, IoTendra.Infrastructure.Serv
 builder.Services.AddScoped<ISensorPayloadProcessor, IoTendra.Infrastructure.Services.PayloadProcessors.DistanceProcessor>();
 
 
-// MQTT Arka Plan Servisi - Fiziksel sensör bağlantısı için
+// Background services: MQTT, scheduled scenes, health checks, clean-up.
 builder.Services.AddSingleton<IoTendra.Application.Common.Interfaces.IDeviceCommands, IoTendra.Infrastructure.Services.DeviceCommandService>();
 builder.Services.AddHostedService<IoTendra.Infrastructure.Services.MqttWorkerService>();
 builder.Services.AddHostedService<IoTendra.Infrastructure.Services.SceneSchedulerService>();
@@ -141,7 +139,7 @@ builder.Services.AddHostedService<IoTendra.Infrastructure.Services.DataMaintenan
 // MQTT Publisher Service - For sending commands to physical devices (Arduino, ESP32)
 builder.Services.AddSingleton<IoTendra.Application.Common.Interfaces.IMqttPublisher, IoTendra.Infrastructure.Services.MqttPublisherService>();
 
-// MediatR servisini kaydet (Application katmanındaki tüm Handler'ları bulur)
+// Finds every handler in the Application project.
 builder.Services.AddMediatR(cfg =>
 {
     cfg.RegisterServicesFromAssembly(typeof(IoTendra.Application.Features.Readings.Commands.CreateReadingCommand).Assembly);
@@ -225,12 +223,12 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         };
     });
 
-// --- 3. SignalR ve Notification Service Kaydı ---
+// --- SignalR and notifications ---
 builder.Services.AddSignalR();
 builder.Services.AddScoped<INotificationService, SignalRNotificationService>();
 
 
-// --- 2. API Servislerinin Kaydı ---
+// --- Web API ---
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(options =>
@@ -266,7 +264,7 @@ builder.Services.AddHealthChecks()
 
 var app = builder.Build();
 
-// --- 3. Başlangıç İşlemleri (Initialization) ---
+// --- Start-up work ---
 using (var scope = app.Services.CreateScope())
 {
     var services = scope.ServiceProvider;
@@ -289,7 +287,7 @@ using (var scope = app.Services.CreateScope())
     }
 }
 
-// --- 4. HTTP İstek Hattı (Pipeline) ---
+// --- Request pipeline ---
 app.UseMiddleware<IoTendra.Api.Middleware.GlobalExceptionMiddleware>();
 
 // Behind a reverse proxy every caller would otherwise look like the proxy, and share one login limit and one lockout.
@@ -314,7 +312,7 @@ if (app.Environment.IsDevelopment())
 }
 
 // app.UseHttpsRedirection(); // HTTPS redirection disabled for dev
-app.UseCors("AllowAngularApp"); // CORS politikası ekle
+app.UseCors("AllowAngularApp");
 app.UseStaticFiles(new StaticFileOptions { OnPrepareResponse = c => c.Context.Response.Headers["X-Content-Type-Options"] = "nosniff" });
 
 app.UseIpRateLimiting();
@@ -377,13 +375,12 @@ app.Use(async (context, next) =>
     await next();
 });
 
-// Development için authentication bypass
 // Bypass removed for security
 app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
-app.MapHub<IotHub>("/hubs/iot"); // Frontend bu adrese bağlanacak
+app.MapHub<IotHub>("/hubs/iot");
 app.MapHealthChecks("/health");
 
 

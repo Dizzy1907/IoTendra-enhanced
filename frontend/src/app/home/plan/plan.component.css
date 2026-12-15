@@ -1,0 +1,399 @@
+:host {
+  display: block;
+  --wall-w: 5px;
+}
+:host(.is-editing) .editor {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 220px;
+  gap: 24px;
+  align-items: start;
+}
+.plan {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  grid-template-rows: repeat(8, minmax(0, 1fr));
+  gap: 1px;
+  aspect-ratio: 3 / 2;
+  padding: 1px;
+  border: var(--wall-w) solid var(--wall);
+  border-radius: var(--radius-wall);
+  background: var(--bg);
+}
+
+.room {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  /* Labels sit in the middle of the room, as on an architect's plan. */
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  /* Inner walls: each room draws a 1px line into the 1px gap, so shared walls stay single. */
+  box-shadow: 0 0 0 1px var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+  overflow: hidden;
+  transition: background-color var(--dur-fast) var(--ease);
+}
+.room:hover {
+  background: var(--surface-2);
+}
+/* The name, summary and lamp sit in a box of their own: the whole room, or the biggest block of a shaped one. */
+.label {
+  position: absolute;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  padding: 12px 22px;
+  pointer-events: none;
+}
+
+/* A room that is not a plain box: drawn as its outline; only the outline takes clicks. */
+.room.is-shaped {
+  pointer-events: none;
+  overflow: visible;
+  /* The outline carries the colour; the box around it must never show (lit, hover, selected, colorblind). */
+  background: none !important;
+  box-shadow: none !important;
+}
+.shape {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+.shape path {
+  fill: var(--surface);
+  stroke: var(--wall);
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+  stroke-linejoin: round;
+  pointer-events: all;
+  cursor: pointer;
+  transition: fill var(--dur-fast) var(--ease);
+}
+.shape path:hover { fill: var(--surface-2); }
+.room.is-shaped.is-lit .shape path { fill: var(--lit); }
+.room.is-shaped.is-selected .shape path { stroke: var(--focus); stroke-width: 3; }
+.room.is-shaped:focus-visible { outline: none; }
+.room.is-shaped:focus-visible .shape path { stroke: var(--focus); stroke-width: 3; stroke-dasharray: 6 3; }
+.plan.is-editing .room.is-shaped .shape path { fill: color-mix(in srgb, var(--surface) 72%, transparent); stroke: var(--control-line); cursor: grab; }
+.plan.is-editing .room.is-shaped::before { display: none; }
+:host-context([data-cb='on']) .room.is-shaped.is-lit .shape path { stroke: var(--lamp); stroke-width: 3; }
+
+/* Reshape: one button per square over the plan; rooms underneath stop taking clicks. */
+.plan.is-reshaping .room,
+.plan.is-reshaping .shape path { pointer-events: none; }
+.cells {
+  position: absolute;
+  inset: 1px;
+  z-index: 5;
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  grid-template-rows: repeat(8, minmax(0, 1fr));
+  gap: 1px;
+}
+.cell {
+  position: relative;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.cell:hover { background: color-mix(in srgb, var(--accent-fill) 80%, transparent); }
+.cell.is-mine { background: color-mix(in srgb, var(--accent-strong) 50%, transparent); box-shadow: inset 0 0 0 2px var(--focus); }
+.cell.is-mine::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 8px;
+  height: 4px;
+  border-left: 2px solid var(--ink);
+  border-bottom: 2px solid var(--ink);
+  transform: translateY(-1px) rotate(-45deg);
+}
+.cell.is-other { cursor: not-allowed; background: color-mix(in srgb, var(--surface-2) 70%, transparent); }
+.cell:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: -3px; }
+.room:focus-visible {
+  z-index: 2;
+  outline: var(--focus-w) solid var(--focus);
+  outline-offset: -6px;
+}
+.name {
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+  line-height: 1.25;
+}
+.summary {
+  color: var(--muted);
+  font-size: var(--text-sm);
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+}
+
+.room.is-lit {
+  background: var(--lit);
+}
+.room.is-lit:hover {
+  background: color-mix(in srgb, var(--lit) 85%, var(--lamp));
+}
+.lamp {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--lamp);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--lamp) 22%, transparent);
+}
+.cb-lit {
+  display: none;
+}
+
+/* Selected: an accent wall drawn inside the room, plus heavier name; never colour alone. */
+.room.is-selected {
+  z-index: 1;
+  box-shadow: 0 0 0 1px var(--line), inset 0 0 0 calc(var(--border-w) + 1px) var(--focus);
+}
+.room.is-selected .name {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+  text-decoration-color: var(--focus);
+}
+
+/* Colorblind: lit rooms also get hatching and words. */
+:host-context([data-cb='on']) .room.is-lit {
+  background-image: repeating-linear-gradient(
+    135deg,
+    transparent 0 7px,
+    color-mix(in srgb, var(--lamp) 40%, transparent) 7px 8.5px
+  );
+}
+:host-context([data-cb='on']) .cb-lit {
+  display: inline;
+  margin-top: 4px;
+  padding: 1px 8px;
+  border: 1px solid var(--lamp);
+  border-radius: var(--radius-chip);
+  background: var(--surface);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+}
+
+/* ---- Edit mode: grid lines over the plan, drag targets, a ghost of where the room would go. */
+.plan.is-editing {
+  overflow: clip;
+  user-select: none;
+  -webkit-user-select: none;
+}
+/* Rooms go see-through so the cell lines behind them show; each room keeps a solid outline. */
+.plan.is-editing .room {
+  z-index: 1;
+  background: color-mix(in srgb, var(--surface) 72%, transparent);
+  cursor: grab;
+  touch-action: none;
+}
+.plan.is-editing .room:hover {
+  background: color-mix(in srgb, var(--surface-2) 80%, transparent);
+}
+.plan.is-editing .room:focus-visible {
+  z-index: 2;
+}
+.plan.is-editing .room::before {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  border: var(--border-w) solid var(--control-line);
+  border-radius: 4px;
+  pointer-events: none;
+}
+.plan.is-editing .room:active {
+  cursor: grabbing;
+}
+.plan.is-editing .room.is-dragging {
+  background: color-mix(in srgb, var(--surface-2) 80%, transparent);
+}
+.room.is-dragging::before {
+  border-style: dashed;
+}
+.lines {
+  position: absolute;
+  inset: 1px;
+  z-index: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(to right, var(--wall) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--wall) 1px, transparent 1px);
+  background-size: calc(100% / 12) calc(100% / 8);
+}
+/* Corner grip: a bigger hit area than it looks. */
+.handle {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  z-index: 1;
+  width: 28px;
+  height: 28px;
+  cursor: nwse-resize;
+  touch-action: none;
+}
+.handle::after {
+  content: '';
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  width: 10px;
+  height: 10px;
+  border-right: 2px solid var(--muted);
+  border-bottom: 2px solid var(--muted);
+  border-bottom-right-radius: 3px;
+}
+.room:focus-visible .handle::after,
+.room:hover .handle::after {
+  border-color: var(--focus);
+}
+.ghost {
+  position: relative;
+  z-index: 4;
+  pointer-events: none;
+  border: 2px dashed var(--focus);
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--accent-fill) 55%, transparent);
+}
+/* Blocked: alert outline plus hatching and a note, never colour alone. */
+.ghost.is-blocked {
+  border: 2px solid var(--alert);
+  background-color: color-mix(in srgb, var(--alert-tint) 70%, transparent);
+  background-image: repeating-linear-gradient(
+    135deg,
+    transparent 0 7px,
+    color-mix(in srgb, var(--alert) 35%, transparent) 7px 8.5px
+  );
+}
+.ghost-note {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border: 1px solid var(--alert);
+  border-radius: var(--radius-chip);
+  background: var(--alert-tint);
+  color: var(--alert-ink);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+  /* Small ghosts cut the note short; the full reason is in the tray status. */
+  max-width: calc(100% - 12px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ghost-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ghost-note ui-icon {
+  flex: none;
+}
+
+.tray {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.help {
+  color: var(--muted);
+  font-size: var(--text-sm);
+  line-height: 1.45;
+}
+.status {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  min-height: 1.45em;
+  font-size: var(--text-sm);
+  line-height: 1.45;
+}
+.status.is-blocked {
+  color: var(--alert-ink);
+}
+.status ui-icon {
+  flex: none;
+  margin-top: 2px;
+}
+.tray-title {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.chip {
+  cursor: grab;
+  touch-action: none;
+}
+.empty {
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+@media (max-width: 899.98px) {
+  :host {
+    --wall-w: 4px;
+  }
+  :host(.is-editing) .editor {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  .plan {
+    aspect-ratio: 1 / 1;
+  }
+  .label {
+    padding: 8px 10px;
+  }
+  .name {
+    font-size: var(--text-sm);
+  }
+  .summary {
+    font-size: var(--text-xs);
+  }
+  .lamp {
+    top: 10px;
+    right: 9px;
+    width: 8px;
+    height: 8px;
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--lamp) 22%, transparent);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .room {
+    transition: none;
+  }
+  .ghost {
+    transition: none;
+  }
+}

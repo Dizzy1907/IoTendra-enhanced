@@ -7,12 +7,12 @@ namespace IoTendra.Domain.Entities
     public class AuditLog : BaseEntity
     {
         [Required]
-        public string Username { get; set; } // Who is the event about?
+        public string Username { get; set; } = null!; // Who is the event about?
 
         public string? ActorUsername { get; set; } // Who performed the action? (null if same as Username)
 
         [Required]
-        public string EventType { get; set; } // LOGIN, LOGOUT, ADMIN_ACTION
+        public string EventType { get; set; } = null!; // LOGIN, LOGOUT, ADMIN_ACTION
 
         public DateTime Timestamp { get; set; } = DateTime.UtcNow;
 

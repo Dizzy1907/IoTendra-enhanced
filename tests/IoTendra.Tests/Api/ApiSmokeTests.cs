@@ -52,6 +52,8 @@ namespace IoTendra.Tests.Api
                 BaseUrl = real.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.First();
                 _real = real;
                 testHost.Start();
+                // Both apps share the factory's "started" signal, so Start() can return before this one is up.
+                testHost.Services.GetRequiredService<IHostApplicationLifetime>().ApplicationStarted.WaitHandle.WaitOne(TimeSpan.FromSeconds(30));
                 return testHost;
             }
 

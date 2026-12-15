@@ -42,12 +42,10 @@ namespace IoTendra.Api.Controllers
         [Authorize(Roles = "Admin")]
         public async Task<ActionResult<Guid>> Create([FromBody] CreateRuleCommandDto request)
         {
-            if (!ModelState.IsValid) return BadRequest(ModelState);
-
             try
             {
                 var id = await _mediator.Send(new CreateRuleCommand(request));
-                return Ok(new { Message = "Kural Eklendi!", RuleId = id });
+                return Ok(new { message = "Rule added.", RuleId = id });
             }
             catch (UnauthorizedAccessException ex)
             {
@@ -55,11 +53,7 @@ namespace IoTendra.Api.Controllers
             }
             catch (IoTendra.Application.Common.Exceptions.ValidationException ex)
             {
-                return BadRequest(new { Message = ex.Message });
-            }
-            catch (Exception ex)
-            {
-                return StatusCode(500, new { Message = "Error creating rule: " + ex.Message });
+                return BadRequest(new { message = ex.Message });
             }
         }
 
@@ -70,15 +64,13 @@ namespace IoTendra.Api.Controllers
         [Authorize(Roles = "Admin")]
         public async Task<ActionResult> Update(Guid id, [FromBody] UpdateRuleCommandDto request)
         {
-            if (!ModelState.IsValid) return BadRequest(ModelState);
-
             bool success;
             try { success = await _mediator.Send(new UpdateRuleCommand(id, request)); }
-            catch (IoTendra.Application.Common.Exceptions.ValidationException ex) { return BadRequest(new { Message = ex.Message }); }
+            catch (IoTendra.Application.Common.Exceptions.ValidationException ex) { return BadRequest(new { message = ex.Message }); }
 
-            if (!success) return NotFound(new { Message = "Kural bulunamadı!" });
+            if (!success) return NotFound(new { message = "Rule not found." });
 
-            return Ok(new { Message = "Kural güncellendi!", RuleId = id });
+            return Ok(new { message = "Rule updated.", RuleId = id });
         }
 
         /// <summary>
@@ -90,9 +82,9 @@ namespace IoTendra.Api.Controllers
         {
             var success = await _mediator.Send(new DeleteRuleCommand(id));
 
-            if (!success) return NotFound(new { Message = "Kural bulunamadı!" });
+            if (!success) return NotFound(new { message = "Rule not found." });
 
-            return Ok(new { Message = "Kural silindi!" });
+            return Ok(new { message = "Rule deleted." });
         }
     }
 }

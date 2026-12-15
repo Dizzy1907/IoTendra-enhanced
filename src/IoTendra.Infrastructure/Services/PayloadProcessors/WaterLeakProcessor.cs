@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 // src/IoTendra.Infrastructure/Services/PayloadProcessors/WaterLeakProcessor.cs
 using System.Text.Json;
 using IoTendra.Application.Common.Interfaces;
@@ -10,7 +11,7 @@ namespace IoTendra.Infrastructure.Services.PayloadProcessors
         public string SensorDataKey => "WaterLeak";
         public string Unit => "detected";
 
-        public bool TryProcess(JsonElement sensorData, string deviceName, out CreateReadingCommand command)
+        public bool TryProcess(JsonElement sensorData, string deviceName, [NotNullWhen(true)] out CreateReadingCommand? command)
         {
             command = null;
             if (sensorData.TryGetAnyCase(SensorDataKey, out var property))
